@@ -16,6 +16,7 @@ from core.i18n import t, tp
 from core.ui_base import TouchModuleView
 from modules.audio.models import AudioSessionInfo
 from modules.audio.service import AudioManager
+from modules.settings.config import AudioConfig, load_config
 from ui.widgets.touch_slider import TouchSlider
 
 AUDIO_QSS = """
@@ -300,6 +301,7 @@ class AudioMixerView(TouchModuleView):
         self.audio_manager = AudioManager()
         self.icon_provider = QFileIconProvider()
         self._session_cards: Dict[Optional[int], SessionCardWidget] = {}
+        self._audio_config: AudioConfig = load_config().audio
 
         self.setStyleSheet(AUDIO_QSS)
         self._init_ui()
@@ -433,7 +435,11 @@ class AudioMixerView(TouchModuleView):
 
     def _refresh_sessions(self, force_rebuild=False):
         """Обновление списка аудиосессий приложений."""
-        sessions = self.audio_manager.get_sessions()
+        hidden_set = {p.lower() for p in self._audio_config.hidden_process_names}
+        sessions = [
+            s for s in self.audio_manager.get_sessions()
+            if (s.process_name or "").lower() not in hidden_set
+        ]
         current_pids = {s.pid for s in sessions}
 
         if force_rebuild:
@@ -544,7 +550,24 @@ class AudioMixerView(TouchModuleView):
 
     def _on_switch_device_clicked(self) -> None:
         """Переключение устройства воспроизведения между целевыми устройствами."""
+        quick_ids = self._audio_config.quick_toggle_device_ids
+        if quick_ids:
+            devices = self.audio_manager.get_playback_devices()
+            candidates = [d for d in devices if d.id in quick_ids]
+            if len(candidates) >= 2:
+                curr_idx = next((i for i, d in enumerate(candidates) if d.is_default), -1)
+                next_dev = candidates[(curr_idx + 1) % len(candidates)]
+                self.audio_manager.set_default_playback_device(next_dev.id)
+                return
         self.audio_manager.toggle_playback_device(["Наушники", "Динамики"])
+
+    def _on_audio_config_updated(self, audio_data: dict) -> None:
+        """Реакция на обновление AudioConfig из SettingsCenter."""
+        try:
+            self._audio_config = AudioConfig.model_validate(audio_data)
+        except Exception:
+            return
+        self._refresh_sessions(force_rebuild=True)
 
     def _on_playback_device_changed(self, device_name: str, device_id: str) -> None:
         """Слот реакции на смену устройства вывода по шине событий."""
@@ -560,6 +583,7 @@ class AudioMixerView(TouchModuleView):
             return
         try:
             bus.playback_device_changed.connect(self._on_playback_device_changed)
+            bus.audio_config_updated.connect(self._on_audio_config_updated)
             self._eventbus_connected = True
         except Exception:
             pass
@@ -574,6 +598,10 @@ class AudioMixerView(TouchModuleView):
                 warnings.simplefilter("ignore", category=RuntimeWarning)
                 try:
                     bus.playback_device_changed.disconnect(self._on_playback_device_changed)
+                except Exception:
+                    pass
+                try:
+                    bus.audio_config_updated.disconnect(self._on_audio_config_updated)
                 except Exception:
                     pass
             self._eventbus_connected = False

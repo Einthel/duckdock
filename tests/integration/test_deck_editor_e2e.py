@@ -553,7 +553,7 @@ def test_deck_editor_full_runtime_integration_journey(qapp, qtbot, tmp_path):
       - Фаза E: Прием сигнала в боевом DeckView -> in-place обновление слота [0] с новым названием 'GitHub', иконкой и цветом #38bdf8.
     """
     from modules.deck.view import DeckView
-    from modules.deck.editor.manager import DeckEditorManager
+    from modules.settings.center.manager import SettingsCenterManager
     from modules.deck.editor.adapter import DeckConfigAdapter
     from modules.deck.models import DeckConfigLoader
 
@@ -577,11 +577,13 @@ def test_deck_editor_full_runtime_integration_journey(qapp, qtbot, tmp_path):
         qtbot.mouseClick(settings_btn, Qt.LeftButton)
         qapp.processEvents()
 
-        # DeckEditorManager открыл DeckEditorWindow
-        editor_win = DeckEditorManager.get_instance()
-        assert editor_win is not None
-        assert editor_win.width() == 1080
-        assert editor_win.height() == 740
+        # SettingsCenterManager открыл SettingsCenterWindow на вкладке 2 (DeckSettingsTab)
+        center_win = SettingsCenterManager.get_instance()
+        assert center_win is not None
+        assert center_win.active_tab_index() == 2
+        assert center_win.width() == 1120
+        assert center_win.height() == 800
+        editor_win = center_win._tabs[2].editor_widget
 
         # Направляем редактор на изолированный файл и загружаем слоты
         editor_win.load_configuration(config_path=str(cfg_file), page_id="default")
@@ -638,7 +640,7 @@ def test_deck_editor_full_runtime_integration_journey(qapp, qtbot, tmp_path):
         assert btn0.button_config.color_accent == "#38bdf8"
         assert view.focusPolicy() == Qt.NoFocus
     finally:
-        DeckEditorManager.close_editor()
+        SettingsCenterManager.reset_instance()
         view.cleanup()
         view.deleteLater()
         qapp.processEvents()

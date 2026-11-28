@@ -1,0 +1,187 @@
+"""
+Менеджер жизненного цикла окна Единого центра настроек (SettingsCenterManager).
+Реализует потокобезопасный паттерн Singleton по аналогии с DeckEditorManager:
+  - Открытие окна на основном мониторе (Primary 27" 2560x1440 dGPU).
+  - Центрирование окна (1160x760 px) в доступной рабочей области primaryScreen.
+  - Сохранение архитектурного инварианта Stealth Focus (WS_EX_NOACTIVATE на 7" iGPU).
+"""
+from __future__ import annotations
+
+import logging
+import threading
+from typing import Callable, Dict, Optional
+
+from PySide6.QtCore import QObject
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtWidgets import QWidget
+
+from modules.settings.center.base import BaseSettingsTab
+from modules.settings.center.styles import WINDOW_DEFAULT_SIZE
+
+logger = logging.getLogger("duckdock.settings.center.manager")
+
+
+def _is_widget_valid(widget: Optional[QWidget]) -> bool:
+    """Проверяет валидность C++ объекта QWidget (исключает сбои после deleteLater/close)."""
+    if widget is None:
+        return False
+    try:
+        import shiboken6
+
+        if not shiboken6.isValid(widget):
+            return False
+    except Exception:
+        pass
+    try:
+        _ = widget.windowTitle()
+        return True
+    except (RuntimeError, AttributeError):
+        return False
+
+
+class SettingsCenterManager:
+    """
+    Потокобезопасный синглтон-менеджер окна Единого центра настроек DuckDock.
+    """
+
+    _instance: Optional[SettingsCenterManager] = None
+    _center_window: Optional[QWidget] = None
+    _tab_factories: Dict[int, Callable[[], BaseSettingsTab]] = {}
+    _lock: threading.RLock = threading.RLock()
+
+    @classmethod
+    def register_tab_factory(
+        cls,
+        tab_index: int,
+        factory: Callable[[], BaseSettingsTab],
+    ) -> None:
+        """Зарегистрировать фабрику вкладки по индексу 0..4 без прямого импорта модулей."""
+        with cls._lock:
+            cls._tab_factories[tab_index] = factory
+
+    def __new__(cls, *args, **kwargs) -> SettingsCenterManager:
+        if cls._instance is None:
+            with cls._lock:
+                if cls._instance is None:
+                    cls._instance = super().__new__(cls)
+        return cls._instance
+
+    @classmethod
+    def open_settings(
+        cls,
+        tab_index: Optional[int] = None,
+    ) -> QWidget:
+        """
+        Открывает или выводит на передний план окно SettingsCenterWindow.
+
+        Инварианты:
+          - Создается без родителя (parent=None, независимое top-level окно ОС).
+          - Центрируется строго на доступной области основного экрана (primaryScreen).
+          - DuckDock на 7" экране сохраняет свойство WS_EX_NOACTIVATE и Qt.NoFocus.
+        """
+        with cls._lock:
+            if cls._center_window is not None and not _is_widget_valid(cls._center_window):
+                cls._center_window = None
+
+            if cls._center_window is None:
+                from modules.settings.center.general_tab import GeneralSettingsTab
+                from modules.settings.center.window import SettingsCenterWindow
+
+                window = SettingsCenterWindow(parent=None)
+                window.register_tab(4, GeneralSettingsTab())
+                for idx, factory in list(cls._tab_factories.items()):
+                    try:
+                        window.register_tab(idx, factory())
+                    except Exception as exc:
+                        logger.warning("Failed to build registered tab %s: %s", idx, exc)
+                window.destroyed.connect(cls._on_window_destroyed)
+                cls._center_window = window
+                logger.info("SettingsCenterWindow instance created.")
+
+            window = cls._center_window
+
+            cls._center_on_primary_screen(window)
+
+            if window.isMinimized():
+                window.showNormal()
+
+            window.show()
+            window.raise_()
+            window.activateWindow()
+
+            if tab_index is not None and hasattr(window, "set_active_tab"):
+                try:
+                    window.set_active_tab(int(tab_index))
+                except Exception as exc:
+                    logger.warning("Failed to set tab %s in SettingsCenterWindow: %s", tab_index, exc)
+
+            return window
+
+    @classmethod
+    def _center_on_primary_screen(cls, window: QWidget) -> None:
+        """Центрирует окно (1160x760) в пределах доступной геометрии primaryScreen."""
+        screen = QGuiApplication.primaryScreen()
+        target_w, target_h = WINDOW_DEFAULT_SIZE
+
+        if screen is not None:
+            avail_geo = screen.availableGeometry()
+            window.resize(target_w, target_h)
+            x = avail_geo.x() + (avail_geo.width() - target_w) // 2
+            y = avail_geo.y() + (avail_geo.height() - target_h) // 2
+            window.setGeometry(x, y, target_w, target_h)
+        else:
+            window.resize(target_w, target_h)
+
+    @classmethod
+    def get_instance(cls) -> Optional[QWidget]:
+        """Возвращает активный экземпляр SettingsCenterWindow или None, если окно закрыто."""
+        with cls._lock:
+            if cls._center_window is not None and _is_widget_valid(cls._center_window):
+                return cls._center_window
+            return None
+
+    @classmethod
+    def get_window(cls) -> Optional[QWidget]:
+        """Алиас для get_instance()."""
+        return cls.get_instance()
+
+    @classmethod
+    def get_manager(cls) -> SettingsCenterManager:
+        """Возвращает экземпляр синглтона SettingsCenterManager."""
+        return cls()
+
+    @classmethod
+    def close_settings(cls) -> None:
+        """Закрывает окно центра настроек и освобождает ссылку."""
+        with cls._lock:
+            if cls._center_window is not None:
+                if _is_widget_valid(cls._center_window):
+                    try:
+                        cls._center_window.close()
+                    except Exception as exc:
+                        logger.warning("Error while closing SettingsCenterWindow: %s", exc)
+                cls._center_window = None
+                logger.info("SettingsCenterWindow closed via manager.")
+
+    @classmethod
+    def reset_instance(cls) -> None:
+        """Сбросить синглтон и закрыть окно (для изоляции тестов)."""
+        with cls._lock:
+            if cls._center_window is not None and _is_widget_valid(cls._center_window):
+                try:
+                    setattr(cls._center_window, "_skip_close_dialog", True)
+                    cls._center_window.close()
+                except Exception:
+                    pass
+            cls._center_window = None
+            cls._instance = None
+
+    @classmethod
+    def _on_window_destroyed(cls, _obj: Optional[QObject] = None) -> None:
+        """Слот обработки разрушения C++ объекта окна."""
+        with cls._lock:
+            cls._center_window = None
+            logger.debug("SettingsCenterWindow destroyed signal received.")
+
+
+__all__ = ["SettingsCenterManager"]

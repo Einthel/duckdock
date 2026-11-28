@@ -713,12 +713,18 @@ class DeckRightSection(QFrame):
         """
         page_id = self._get_current_page_id()
         try:
-            from modules.deck.editor.manager import DeckEditorManager
+            from modules.deck.editor.settings_tab import DeckSettingsTab
+            from modules.settings.center.manager import SettingsCenterManager
 
-            DeckEditorManager.open_editor(page_id=page_id)
+            SettingsCenterManager.register_tab_factory(2, lambda: DeckSettingsTab())
+            win = SettingsCenterManager.open_settings(tab_index=2)
+            if page_id is not None and hasattr(win, "_tabs") and len(win._tabs) > 2:
+                deck_tab = win._tabs[2]
+                if hasattr(deck_tab, "editor_widget") and hasattr(deck_tab.editor_widget, "set_page"):
+                    deck_tab.editor_widget.set_page(page_id)
             self.show_notification(t("deck.interactive.opening_editor"))
         except Exception as exc:
-            logger.error("Failed to open Deck Editor via DeckEditorManager: %s", exc)
+            logger.error("Failed to open Deck Editor via SettingsCenterManager: %s", exc)
             self.show_notification(t("deck.interactive.settings_in_dev"))
 
     def _subscribe_eventbus(self) -> None:

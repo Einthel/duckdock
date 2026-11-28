@@ -10,7 +10,7 @@ import sys
 from typing import Dict, Optional
 
 from PySide6.QtCore import QObject, QUrl
-from PySide6.QtMultimedia import QSoundEffect
+from PySide6.QtMultimedia import QAudioDevice, QMediaDevices, QSoundEffect
 
 from modules.deck.models import SoundSettings
 
@@ -36,11 +36,13 @@ class DeckSoundEngine(QObject):
         self,
         sound_settings: Optional[SoundSettings] = None,
         base_dir: Optional[str] = None,
+        device_id: Optional[str] = None,
         parent: Optional[QObject] = None,
     ):
         super().__init__(parent)
         self.base_dir = base_dir or self._detect_base_dir()
         self._settings = sound_settings or SoundSettings()
+        self._audio_device_id: Optional[str] = device_id or None
         self._effects: Dict[str, QSoundEffect] = {}
         self._sound_paths: Dict[str, str] = {}
         self._soundboard_pool: list[QSoundEffect] = []
@@ -88,6 +90,49 @@ class DeckSoundEngine(QObject):
         logger.debug("Звуковой файл не найден: %s (base_dir=%s)", path, self.base_dir)
         return None
 
+    @staticmethod
+    def _resolve_audio_device(device_id: Optional[str]) -> Optional[QAudioDevice]:
+        """Разрешает строковый ID устройства в объект QAudioDevice (или системное по умолчанию)."""
+        try:
+            if not device_id:
+                default_dev = QMediaDevices.defaultAudioOutput()
+                return default_dev if not default_dev.isNull() else None
+
+            for dev in QMediaDevices.audioOutputs():
+                dev_id = bytes(dev.id()).decode("utf-8", errors="ignore")
+                if dev_id == device_id or dev.description() == device_id:
+                    return dev
+        except Exception as exc:
+            logger.debug("Ошибка разрешения аудиоустройства '%s': %s", device_id, exc)
+        return None
+
+    def _apply_device_to_effect(self, effect: QSoundEffect) -> None:
+        """Назначает выбранное аудиоустройство экземпляру QSoundEffect."""
+        dev = self._resolve_audio_device(self._audio_device_id)
+        if dev is not None and not dev.isNull():
+            try:
+                effect.setAudioDevice(dev)
+            except Exception as exc:
+                logger.debug("Не удалось назначить аудиоустройство для QSoundEffect: %s", exc)
+
+    @property
+    def audio_device_id(self) -> Optional[str]:
+        """ID выбранного аудиоустройства вывода (None = системное по умолчанию)."""
+        return self._audio_device_id
+
+    def set_audio_device(self, device_id: Optional[str]) -> None:
+        """Устанавливает аудиоустройство вывода для всех звуков интерфейса и панели."""
+        normalized = device_id or None
+        if self._audio_device_id == normalized:
+            return
+        self._audio_device_id = normalized
+        for effect in self._effects.values():
+            self._apply_device_to_effect(effect)
+        for effect in self._soundboard_pool:
+            self._apply_device_to_effect(effect)
+        if self._preview_effect is not None:
+            self._apply_device_to_effect(self._preview_effect)
+
     def _load_effect(self, sound_key: str, file_path: Optional[str]) -> Optional[QSoundEffect]:
         """Создание и предзагрузка QSoundEffect в память."""
         abs_path = self.resolve_sound_path(file_path)
@@ -96,6 +141,7 @@ class DeckSoundEngine(QObject):
 
         try:
             effect = QSoundEffect(self)
+            self._apply_device_to_effect(effect)
             effect.setSource(QUrl.fromLocalFile(abs_path))
             effect.setVolume(self.volume)
             self._effects[sound_key] = effect
@@ -218,6 +264,7 @@ class DeckSoundEngine(QObject):
 
         try:
             effect = QSoundEffect(self)
+            self._apply_device_to_effect(effect)
             effect.setSource(QUrl.fromLocalFile(abs_path))
             clamped_vol = max(0.0, min(1.0, float(volume))) * self.volume
             effect.setVolume(clamped_vol)
@@ -254,6 +301,7 @@ class DeckSoundEngine(QObject):
 
         try:
             effect = QSoundEffect(self)
+            self._apply_device_to_effect(effect)
             effect.setSource(QUrl.fromLocalFile(abs_path))
             clamped_vol = max(0.0, min(1.0, float(volume))) * self.volume
             effect.setVolume(clamped_vol)

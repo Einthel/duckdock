@@ -31,12 +31,14 @@ ENV/
 
 # IDE & Editor
 .vscode/*
+.serena/
 !.vscode/settings.json
 !.vscode/launch.json
 !.vscode/extensions.json
 .idea/
 *.swp
 *.swo
+
 
 # Testing & Coverage
 .pytest_cache/

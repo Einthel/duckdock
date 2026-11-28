@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-11-28
+
+### Added
+- **Единый центр настроек `SettingsCenterWindow` (`.md/deck/setting.md`, Этапы 1–5)**:
+  - **Расширение Pydantic-схем (`modules/settings/config.py`)**: добавлены `MediaServiceConfig`, `MediaConfig`, `TelemetryCardConfig`, `TelemetryConfig`, `AudioConfig`, подключены в `AppConfig` через `Field(default_factory=...)` с обратной совместимостью для старых `config.json` и экспортом в `__all__`.
+  - **Новые сигналы `EventBus` (`core/event_bus.py`)**: `app_config_updated`, `media_config_updated`, `telemetry_config_updated`, `audio_config_updated` (`Signal(dict)`).
+  - **Каркас `modules/settings/center/`**: `BaseSettingsTab`, `PlaceholderSettingsTab`, `SettingsCenterWindow` (Dark Obsidian v2, `1160×760`, 5 вкладок, проверка `has_unsaved_changes()` в `closeEvent()`, реактивный `retranslate_ui()`), потокобезопасный синглтон `SettingsCenterManager` (`parent=None`, `register_tab_factory()`).
+  - **Точки входа на 7" экране**: кнопка `⚙` (`Qt.NoFocus`) в `ui/sidebar.py` (иконка `btn_showcase` обновлена на `📊`) и кнопка «Открыть полный центр настроек» в `modules/settings/view.py`.
+  - **Вкладка 1 (`MediaSettingsTab` + ленивый OAuth и статус учётных записей)**: в `WebProfileManager` и `AdBlockInterceptor` добавлены `set_adblock_enabled()`, `set_user_agent_mode()`, `clear_http_cache()`, `clear_cookies()`, `reload_cookies()`, отслеживание `QNetworkCookie` (`SIDCC`, `__Secure-*PSIDCC`, `Session_id`, `auth-token`) и кэш `accounts.json`; `YouTubeView` подписан на `bus.media_config_updated` (плюс фикс `runJavaScript(..., 0, ...)` для PySide6 6.7.2); в `MediaSettingsTab` добавлена таблица статусов авторизации и ленивый `MediaOAuthDialog`.
+  - **Вкладка 2 (`TelemetrySettingsTab` + конструктор `SensorsView`)**: в `TelemetryWorker` добавлен `set_interval()`, в `SensorsView` — `apply_telemetry_config()` (пресеты `noc_2_4` / `compact_6` / `hero_only` без пересоздания карточек, пороги `warn_temp`/`crit_temp`, `°C`/`°F`).
+  - **Вкладка 3 (`DeckEditorWidget` + `DeckSettingsTab`)**: выделен `DeckEditorWidget(QSplitter)` в `modules/deck/editor/widget.py` с `Qt.WidgetWithChildrenShortcut`, `dirty_changed` и `cleanup()`; `DeckEditorWindow` сохранён как полная обёртка; `DeckInteractivePanel` перенаправлен на `SettingsCenterManager.open_settings(tab_index=2)`.
+  - **Вкладка 4 (`AudioSettingsTab`) и `eCapture` стек**: в `device_switcher.py` вынесен общий `_enumerate_devices()` для `eRender`/`eCapture` (`{0.0.1.00000000}.`), добавлены `get_capture_devices()`, `get_default_capture_device_id()` и защита от `RPC_E_CHANGED_MODE`; в `AudioManager` добавлены `set_default_capture_device()` (с `invalidate_cache()`), `get_mic_volume()`, `set_mic_volume()`; `AudioMixerView` подписан на `bus.audio_config_updated` для фильтрации `hidden_process_names` и `quick_toggle_device_ids`.
+  - **Вкладка 5 (`GeneralSettingsTab`) и горячее применение**: редактирование `Language`, `DisplayConfig`, `StealthConfig`, `DimmerConfig`, `TrackedApps` и подписка `MainWindow` на `bus.app_config_updated`.
+
+### Changed
+- **Вынос темы заголовка Win32**: `apply_immersive_dark_titlebar()` перенесена в `core/window_theme.py` с re-export в `modules/deck/editor/styles.py` для соблюдения Dependency Rule и Sibling Isolation.
+- **Тестирование и локализация**: добавлены переводы `settings.center.*` (100% паритет RU/EN), тесты `tests/core/test_config.py`, `tests/ui/test_settings_center.py`, `tests/ui/test_general_settings_tab.py`, `tests/modules/media/test_media_settings_tab.py`, `tests/modules/telemetry/test_telemetry_settings_tab.py` и unit-тесты аудиостека; исправлен импорт `MarqueeLabel`/`MiniMediaBar` в `tests/modules/media/test_youtube_view.py`; полный прогон `pytest tests/` — **586 passed**.
+
 ## [0.6.1] - 2026-11-26
 
 ### Fixed

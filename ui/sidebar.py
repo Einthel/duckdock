@@ -14,10 +14,8 @@ from PySide6.QtWidgets import (
 
 from core.event_bus import bus
 from core.i18n import t
-from modules.media.widgets.mini_media_bar import MiniMediaBar
-from ui.widgets.marquee_label import MarqueeLabel
 
-__all__ = ["SidebarDock", "MiniMediaBar", "MarqueeLabel"]
+__all__ = ["SidebarDock"]
 
 SIDEBAR_QSS = """
 QFrame#sidebar {
@@ -106,7 +104,7 @@ class SidebarDock(QFrame):
 
         self._active_tab = 0
         self._buttons = []
-        self._input_locked = False
+        self._dynamic_buttons = []
 
         self._init_ui()
         self._is_i18n_connected = True
@@ -142,16 +140,7 @@ class SidebarDock(QFrame):
         self.btn_deck.setToolTip(t("sidebar.tabs.deck"))
         self.btn_audio.setToolTip(t("sidebar.tabs.audio"))
         self.btn_showcase.setToolTip(t("sidebar.tabs.showcase"))
-
-        lock_tooltip = (
-            t("sidebar.lock.interactive_tooltip")
-            if self._input_locked
-            else t("sidebar.lock.stealth_tooltip")
-        )
-        self.btn_lock.setToolTip(lock_tooltip)
-
-        if hasattr(self, "mini_media_bar") and hasattr(self.mini_media_bar, "retranslate_ui"):
-            self.mini_media_bar.retranslate_ui()
+        self.btn_settings.setToolTip(t("sidebar.tabs.settings"))
 
     def _sync_tab(self, index: int):
         if self._active_tab != index:
@@ -180,25 +169,49 @@ class SidebarDock(QFrame):
         layout.addWidget(self.btn_audio)
 
         # 5. Showcase / Diagnostics
-        self.btn_showcase = self._create_nav_button("⚙", t("sidebar.tabs.showcase"), 4)
+        self.btn_showcase = self._create_nav_button("📊", t("sidebar.tabs.showcase"), 4)
         layout.addWidget(self.btn_showcase)
 
-        # Распорка между навигацией и сервисными кнопками
+        # Распорка между навигацией (включая динамические вкладки) и настройками
+        self._dynamic_insert_index = layout.count()
         layout.addSpacerItem(QSpacerItem(20, 20, QSizePolicy.Minimum, QSizePolicy.Expanding))
 
-        # 6. Mini Media Bar (Сквозной плеер в сайдбаре)
-        self.mini_media_bar = MiniMediaBar(self)
-        layout.addWidget(self.mini_media_bar)
+        # 6. Settings Center (Открытие полного центра настроек на 27" экране)
+        self.btn_settings = QPushButton("⚙")
+        self.btn_settings.setObjectName("settings_toolB")
+        self.btn_settings.setProperty("class", "action-btn")
+        self.btn_settings.setFixedSize(QSize(64, 48))
+        self.btn_settings.setFocusPolicy(Qt.NoFocus)
+        self.btn_settings.setToolTip(t("sidebar.tabs.settings"))
+        self.btn_settings.clicked.connect(self._open_settings_center)
+        layout.addWidget(self.btn_settings)
 
-        # 7. Lock Focus (Stealth vs Text Input)
-        self.btn_lock = QPushButton("🔒")
-        self.btn_lock.setObjectName("lock_toolB")
-        self.btn_lock.setProperty("class", "action-btn")
-        self.btn_lock.setFixedSize(QSize(64, 48))
-        self.btn_lock.setFocusPolicy(Qt.NoFocus)
-        self.btn_lock.setToolTip(t("sidebar.lock.stealth_tooltip"))
-        self.btn_lock.clicked.connect(self._toggle_input_lock)
-        layout.addWidget(self.btn_lock)
+        self._update_button_states()
+
+    def set_dynamic_tabs(self, tabs: list[tuple[int, str]]) -> None:
+        """
+        Динамически добавляет/обновляет кнопки вкладок для отслеживаемых приложений (tab_index >= 5).
+        tabs: список кортежей (tab_index, app_name).
+        """
+        layout = self.layout()
+        for btn, idx in self._dynamic_buttons:
+            if (btn, idx) in self._buttons:
+                self._buttons.remove((btn, idx))
+            if layout is not None:
+                layout.removeWidget(btn)
+            btn.deleteLater()
+        self._dynamic_buttons.clear()
+
+        if layout is None:
+            return
+
+        insert_pos = self._dynamic_insert_index
+        for tab_index, app_name in sorted(tabs, key=lambda item: item[0]):
+            label = (app_name.strip()[:2].upper() if app_name and app_name.strip() else "🖥")
+            btn = self._create_nav_button(label, app_name or f"Tab {tab_index}", tab_index)
+            layout.insertWidget(insert_pos, btn)
+            self._dynamic_buttons.append((btn, tab_index))
+            insert_pos += 1
 
         self._update_button_states()
 
@@ -224,16 +237,7 @@ class SidebarDock(QFrame):
             btn.style().unpolish(btn)
             btn.style().polish(btn)
 
-    def _toggle_input_lock(self):
-        self._input_locked = not self._input_locked
-        self.btn_lock.setText("🔓" if self._input_locked else "🔒")
-        lock_tooltip = (
-            t("sidebar.lock.interactive_tooltip")
-            if self._input_locked
-            else t("sidebar.lock.stealth_tooltip")
-        )
-        self.btn_lock.setToolTip(lock_tooltip)
-        self.btn_lock.setProperty("toggled_state", "true" if self._input_locked else "false")
-        self.btn_lock.style().unpolish(self.btn_lock)
-        self.btn_lock.style().polish(self.btn_lock)
-        bus.input_lock_toggled.emit(self._input_locked)
+    def _open_settings_center(self):
+        from modules.settings.center.manager import SettingsCenterManager
+
+        SettingsCenterManager.open_settings(tab_index=self._active_tab)

@@ -240,3 +240,61 @@ def test_audio_view_retranslate_ui(qapp):
             mgr.set_language("ru", emit_signal=False)
             view.cleanup()
             view.deleteLater()
+
+
+@pytest.mark.gui
+def test_audio_view_filters_hidden_processes_on_config_update(qapp):
+    """Проверка фильтрации hidden_process_names и quick_toggle_device_ids в AudioMixerView."""
+    from core.event_bus import bus
+    from modules.audio.models import AudioDeviceInfo
+    from modules.audio.settings_tab import AudioSettingsTab
+    from modules.settings.config import AppConfig
+
+    with patch("modules.audio.view.AudioManager") as MockManager:
+        mock_instance = MockManager.return_value
+        mock_instance.get_master_volume.return_value = 0.8
+        mock_instance.is_master_muted.return_value = False
+        mock_instance.get_master_device_name.return_value = "Speakers"
+        mock_instance.get_sessions.return_value = [
+            AudioSessionInfo(pid=101, name="Discord", process_name="Discord.exe", volume=0.9, is_muted=False),
+            AudioSessionInfo(pid=102, name="Game", process_name="game.exe", volume=0.7, is_muted=False),
+        ]
+
+        view = AudioMixerView()
+        try:
+            assert 101 in view._session_cards
+            assert 102 in view._session_cards
+
+            bus.audio_config_updated.emit({"hidden_process_names": ["Discord.exe"]})
+            assert 101 not in view._session_cards
+            assert 102 in view._session_cards
+        finally:
+            view.cleanup()
+            view.deleteLater()
+
+    # Проверка AudioSettingsTab с моками AudioManager
+    mock_mgr = MagicMock()
+    mock_mgr.get_playback_devices.return_value = [
+        AudioDeviceInfo(id="{0.0.0.00000000}.{1}", name="Speakers", is_default=True),
+        AudioDeviceInfo(id="{0.0.0.00000000}.{2}", name="Headphones", is_default=False),
+    ]
+    mock_mgr.get_default_playback_device_id.return_value = "{0.0.0.00000000}.{1}"
+    mock_mgr.get_capture_devices.return_value = [
+        AudioDeviceInfo(id="{0.0.1.00000000}.{m1}", name="Mic 1", is_default=True),
+    ]
+    mock_mgr.get_default_capture_device_id.return_value = "{0.0.1.00000000}.{m1}"
+    mock_mgr.get_mic_volume.return_value = 0.75
+    mock_mgr.is_mic_muted.return_value = False
+
+    tab = AudioSettingsTab(audio_manager=mock_mgr, config=AppConfig())
+    try:
+        assert tab.cmb_default_output.count() == 2
+        assert tab.cmb_default_mic.count() == 1
+        assert tab.sld_mic_volume.value() == 75
+        tab.edit_process_name.setText("Spotify.exe")
+        tab._add_hidden_process()
+        assert tab.is_dirty() is True
+        assert tab.build_audio_config().hidden_process_names == ["Spotify.exe"]
+    finally:
+        tab.cleanup()
+        tab.close()

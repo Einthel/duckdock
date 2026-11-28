@@ -3,7 +3,18 @@
 """
 import pytest
 from pathlib import Path
-from core.config import load_config, AppConfig
+from pydantic import ValidationError
+from core.config import (
+    load_config,
+    AppConfig,
+    MediaServiceConfig,
+    MediaConfig,
+    TelemetryCardConfig,
+    TelemetryConfig,
+    AudioConfig,
+)
+from core.event_bus import bus
+
 
 @pytest.mark.unit
 def test_default_config_values():
@@ -14,6 +25,31 @@ def test_default_config_values():
     assert config.layout.workspace_width == 944
     assert config.stealth.enable_stealth_focus is True
     assert config.dimmer.night_mode_opacity == 0.50
+
+    # Дефолтные значения новых секций
+    assert isinstance(config.media, MediaConfig)
+    assert config.media.adblock_enabled is True
+    assert config.media.zoom_factor == 1.0
+    assert config.media.user_agent_mode == "chrome"
+    assert [s.id for s in config.media.services] == ["youtube_music", "youtube", "twitch"]
+    assert all(isinstance(s, MediaServiceConfig) and s.enabled for s in config.media.services)
+
+    assert isinstance(config.telemetry, TelemetryConfig)
+    assert config.telemetry.preset == "noc_2_4"
+    assert config.telemetry.poll_interval_ms == 1000
+    assert config.telemetry.temp_unit == "C"
+    assert config.telemetry.source_priority == "lhm"
+    assert [c.id for c in config.telemetry.cards] == [
+        "cpu", "gpu", "ram", "network", "nvme", "chassis"
+    ]
+    assert all(isinstance(c, TelemetryCardConfig) and c.visible for c in config.telemetry.cards)
+
+    assert isinstance(config.audio, AudioConfig)
+    assert config.audio.hidden_device_ids == []
+    assert config.audio.quick_toggle_device_ids == []
+    assert config.audio.preferred_mic_id is None
+    assert config.audio.hidden_process_names == []
+
 
 @pytest.mark.unit
 def test_load_config_from_file(tmp_path):
@@ -27,8 +63,64 @@ def test_load_config_from_file(tmp_path):
     assert cfg.display.width == 1024
     assert cfg.display.height == 768
     assert cfg.layout.sidebar_width == 100
-    # Проверка дефолтных значений для неуказанных полей
+    # Проверка дефолтных значений для неуказанных полей (обратная совместимость)
     assert cfg.stealth.enable_stealth_focus is True
+    assert cfg.media.zoom_factor == 1.0
+    assert len(cfg.media.services) == 3
+    assert cfg.telemetry.preset == "noc_2_4"
+    assert len(cfg.telemetry.cards) == 6
+    assert cfg.audio.preferred_mic_id is None
+
+
+@pytest.mark.unit
+def test_load_partial_new_sections(tmp_path):
+    test_json = tmp_path / "partial_config.json"
+    test_json.write_text("""{
+        "media": {"zoom_factor": 1.25, "adblock_enabled": false},
+        "telemetry": {"temp_unit": "F", "poll_interval_ms": 2000},
+        "audio": {"preferred_mic_id": "mic-1", "hidden_process_names": ["Discord.exe"]}
+    }""", encoding="utf-8")
+
+    cfg = load_config(test_json)
+    assert cfg.media.zoom_factor == 1.25
+    assert cfg.media.adblock_enabled is False
+    assert cfg.media.user_agent_mode == "chrome"
+    assert len(cfg.media.services) == 3
+
+    assert cfg.telemetry.temp_unit == "F"
+    assert cfg.telemetry.poll_interval_ms == 2000
+    assert cfg.telemetry.preset == "noc_2_4"
+    assert len(cfg.telemetry.cards) == 6
+
+    assert cfg.audio.preferred_mic_id == "mic-1"
+    assert cfg.audio.hidden_process_names == ["Discord.exe"]
+    assert cfg.audio.hidden_device_ids == []
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("zoom", [0.49, 2.01])
+def test_media_zoom_factor_bounds(zoom):
+    with pytest.raises(ValidationError):
+        MediaConfig(zoom_factor=zoom)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("interval", [249, 10001])
+def test_telemetry_poll_interval_bounds(interval):
+    with pytest.raises(ValidationError):
+        TelemetryConfig(poll_interval_ms=interval)
+
+
+@pytest.mark.unit
+def test_event_bus_settings_signals_exist():
+    for sig_name in (
+        "app_config_updated",
+        "media_config_updated",
+        "telemetry_config_updated",
+        "audio_config_updated",
+    ):
+        assert hasattr(bus, sig_name)
+
 
 @pytest.mark.unit
 def test_load_nonexistent_config():

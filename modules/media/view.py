@@ -12,8 +12,9 @@ from PySide6.QtCore import Qt, QUrl, QTimer
 from core.event_bus import bus
 from core.i18n import t
 from core.ui_base import TouchModuleView
-from modules.media.web_profile import WebProfileManager
 from modules.media.interceptor import DESKTOP_CHROME_UA, FIREFOX_UA
+from modules.media.web_profile import WebProfileManager
+from modules.settings.config import MediaConfig, MediaServiceConfig, load_config
 
 try:
     from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -123,11 +124,18 @@ class YouTubeView(TouchModuleView):
             "artist": "",
             "is_playing": False
         }
+        try:
+            self._media_config = load_config().media
+        except Exception:
+            self._media_config = MediaConfig()
+        self._service_buttons: list[QPushButton] = []
 
         self._init_ui()
+        self._apply_profile_settings(self._media_config)
 
         # Подписка на внешние запросы управления (от MiniMediaBar в сайдбаре)
         bus.media_action_requested.connect(self._handle_media_action)
+        bus.media_config_updated.connect(self._on_media_config_updated)
 
         # Таймер периодического опроса состояния плеера (1000 мс)
         self._state_poll_timer = QTimer(self)
@@ -149,23 +157,10 @@ class YouTubeView(TouchModuleView):
         quick_bar.addWidget(self.lbl_header)
         quick_bar.addStretch()
 
-        self.btn_ytm = QPushButton(t("media.nav.youtube_music"))
-        self.btn_ytm.setProperty("class", "quick-btn")
-        self.btn_ytm.setFocusPolicy(Qt.NoFocus)
-        self.btn_ytm.clicked.connect(lambda: self.navigate("https://music.youtube.com"))
-        quick_bar.addWidget(self.btn_ytm)
-
-        self.btn_yt = QPushButton(t("media.nav.youtube"))
-        self.btn_yt.setProperty("class", "quick-btn")
-        self.btn_yt.setFocusPolicy(Qt.NoFocus)
-        self.btn_yt.clicked.connect(lambda: self.navigate("https://www.youtube.com"))
-        quick_bar.addWidget(self.btn_yt)
-
-        self.btn_twitch = QPushButton(t("media.nav.twitch"))
-        self.btn_twitch.setProperty("class", "quick-btn")
-        self.btn_twitch.setFocusPolicy(Qt.NoFocus)
-        self.btn_twitch.clicked.connect(lambda: self.navigate("https://www.twitch.tv"))
-        quick_bar.addWidget(self.btn_twitch)
+        self._services_layout = QHBoxLayout()
+        self._services_layout.setSpacing(8)
+        quick_bar.addLayout(self._services_layout)
+        self._rebuild_service_buttons(self._media_config.services)
 
         self.btn_login = QPushButton(t("media.nav.login"))
         self.btn_login.setProperty("class", "quick-btn")
@@ -194,12 +189,15 @@ class YouTubeView(TouchModuleView):
             if profile:
                 self.web_page = DuckDockWebPage(profile, self.web_view)
                 self.web_view.setPage(self.web_page)
+                WebProfileManager.get_instance().reload_cookies()
 
             self.web_view.settings().setAttribute(
                 QWebEngineSettings.WebAttribute.PlaybackRequiresUserGesture, False
             )
             self.web_view.urlChanged.connect(self._on_url_changed)
-            self.web_view.setUrl(QUrl("https://music.youtube.com"))
+            self.web_view.loadFinished.connect(lambda _ok: WebProfileManager.get_instance().reload_cookies())
+            self.web_view.setZoomFactor(self._media_config.zoom_factor)
+            self.web_view.setUrl(QUrl(self._media_config.default_url or "https://music.youtube.com"))
             layout.addWidget(self.web_view)
         else:
             self._create_fallback_player(layout)
@@ -323,7 +321,7 @@ class YouTubeView(TouchModuleView):
                 "typeof window.__duckdock_get_media_state === 'function' "
                 "? window.__duckdock_get_media_state() : null;"
             )
-            self.web_view.page().runJavaScript(js_code, self._on_media_state_received)
+            self.web_view.page().runJavaScript(js_code, 0, self._on_media_state_received)
 
     def _on_media_state_received(self, result):
         """Обработка ответа JS Bridge со статусом трека."""
@@ -345,6 +343,53 @@ class YouTubeView(TouchModuleView):
                     self.btn_play_fallback.setText("⏸" if is_playing else "▶")
                 bus.media_state_changed.emit(self._current_media_state)
 
+    def _rebuild_service_buttons(self, services: list[MediaServiceConfig]) -> None:
+        """Перестраивает кнопки быстрого перехода по списку MediaConfig.services."""
+        while self._services_layout.count():
+            item = self._services_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+        self._service_buttons.clear()
+
+        for svc in services:
+            if not svc.enabled:
+                continue
+            btn = QPushButton(svc.label, self)
+            btn.setProperty("class", "quick-btn")
+            btn.setFocusPolicy(Qt.NoFocus)
+            target_url = svc.url
+            btn.clicked.connect(lambda _checked=False, u=target_url: self.navigate(u))
+            self._services_layout.addWidget(btn)
+            self._service_buttons.append(btn)
+            if svc.id == "youtube_music":
+                self.btn_ytm = btn
+            elif svc.id == "youtube":
+                self.btn_yt = btn
+            elif svc.id == "twitch":
+                self.btn_twitch = btn
+
+    def _apply_profile_settings(self, cfg: MediaConfig) -> None:
+        """Синхронизирует профиль WebProfileManager и масштаб страницы."""
+        mgr = WebProfileManager.get_instance()
+        mgr.set_adblock_enabled(cfg.adblock_enabled)
+        mgr.set_user_agent_mode(cfg.user_agent_mode)
+        if HAS_WEBENGINE and hasattr(self, "web_view"):
+            self.web_view.setZoomFactor(cfg.zoom_factor)
+
+    def _on_media_config_updated(self, payload: dict) -> None:
+        """Слот горячего применения MediaConfig из центра настроек."""
+        if not isinstance(payload, dict):
+            return
+        self.apply_media_config(payload)
+
+    def apply_media_config(self, payload: dict) -> None:
+        """Применяет обновлённую конфигурацию медиа без перезапуска."""
+        cfg = MediaConfig.model_validate(payload)
+        self._media_config = cfg
+        self._rebuild_service_buttons(cfg.services)
+        self._apply_profile_settings(cfg)
+
     def cleanup(self) -> None:
         """Очистка таймеров и отписка от шины EventBus."""
         try:
@@ -353,6 +398,10 @@ class YouTubeView(TouchModuleView):
             pass
         try:
             bus.media_action_requested.disconnect(self._handle_media_action)
+        except Exception:
+            pass
+        try:
+            bus.media_config_updated.disconnect(self._on_media_config_updated)
         except Exception:
             pass
 

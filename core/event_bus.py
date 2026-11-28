@@ -46,6 +46,12 @@ class EventBus(QObject):
     # Локализация и интернационализация (i18n)
     language_changed = Signal(str)  # код активного языка ("ru", "en")
 
+    # Единый центр настроек (SettingsCenter)
+    app_config_updated = Signal(dict)        # AppConfig.model_dump()
+    media_config_updated = Signal(dict)      # MediaConfig.model_dump()
+    telemetry_config_updated = Signal(dict)  # TelemetryConfig.model_dump()
+    audio_config_updated = Signal(dict)      # AudioConfig.model_dump()
+
     # События тача и фокуса
     touch_detected = Signal(int, int)  # x, y на 2-м экране
     primary_focus_lost = Signal(int)   # hwnd потерявшего фокус окна на основном экране

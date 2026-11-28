@@ -55,6 +55,15 @@ class TelemetryWorker(QThread):
         self._last_snapshot: Optional[TelemetrySnapshot] = None
 
     @property
+    def interval_ms(self) -> int:
+        """Текущий интервал опроса в мс."""
+        return self._interval_ms
+
+    def set_interval(self, interval_ms: int) -> None:
+        """Динамически обновляет интервал опроса (250–10000 мс)."""
+        self._interval_ms = max(250, min(10000, int(interval_ms)))
+
+    @property
     def is_running(self) -> bool:
         """Активен ли цикл сбора."""
         return self._running

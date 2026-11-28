@@ -179,6 +179,13 @@ class SettingsView(TouchModuleView):
         header_layout.addLayout(header_text_layout)
         header_layout.addStretch()
 
+        self.btn_open_center = QPushButton()
+        self.btn_open_center.setObjectName("btn_open_settings_center")
+        self.btn_open_center.setProperty("class", "settings-btn")
+        self.btn_open_center.setFocusPolicy(Qt.NoFocus)
+        self.btn_open_center.clicked.connect(self._open_full_settings)
+        header_layout.addWidget(self.btn_open_center)
+
         self.btn_reload = QPushButton()
         self.btn_reload.setProperty("class", "settings-btn")
         self.btn_reload.setFocusPolicy(Qt.NoFocus)
@@ -440,6 +447,7 @@ class SettingsView(TouchModuleView):
         """
         self.lbl_title.setText(t("settings.title"))
         self.lbl_sub.setText(t("settings.subtitle"))
+        self.btn_open_center.setText(t("settings.center.actions.open_full_settings"))
         self.btn_reload.setText(t("settings.actions.reload_json"))
 
         # Карточка 1: Дисплей
@@ -477,6 +485,12 @@ class SettingsView(TouchModuleView):
 
         self._update_ui_values()
         self._update_language_buttons()
+
+    def _open_full_settings(self) -> None:
+        """Открыть Единый центр настроек на основном экране."""
+        from modules.settings.center.manager import SettingsCenterManager
+
+        SettingsCenterManager.open_settings()
 
     def reload_config(self) -> None:
         """Перезагрузить конфигурацию из файла и обновить текстовые метки."""

@@ -270,3 +270,4 @@
 @git-release-master заверши релизный чеклист DoD (шаг 6.4 из .md/deck/setting.md):
 Обнови pyproject.toml, .md/changelog.md, .md/backend.md и слепки памяти после успешного прохождения всех тестов.
 ```
+

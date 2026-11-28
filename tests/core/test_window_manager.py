@@ -79,3 +79,18 @@ def test_process_watcher_scan_discovery_and_loss():
         assert len(lost_events) == 1
         assert lost_events[0] == ("happ.exe", 54321)
         assert "happ.exe" not in wm._cached_hwnds
+
+
+@pytest.mark.unit
+def test_tile_window_uses_topmost_zorder():
+    import win32con
+
+    wm = WindowManager()
+    with patch.object(wm, "is_window_valid", return_value=True), \
+         patch("core.window_manager.win32gui.SetWindowPos") as mock_swp:
+        assert wm.tile_window(12345, (80, 0, 944, 600)) is True
+        mock_swp.assert_called_once()
+        args = mock_swp.call_args[0]
+        assert args[0] == 12345
+        assert args[1] == win32con.HWND_TOPMOST
+        assert args[2:6] == (80, 0, 944, 600)

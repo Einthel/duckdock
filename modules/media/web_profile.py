@@ -4,11 +4,15 @@
 динамический обход блокировки 'This browser or app may not be secure'
 и внедрение CSS/JS скриптов тач-интерфейса и блокировки рекламы.
 """
+import json
+import logging
 import os
 import sys
 from pathlib import Path
-from typing import Optional
+from typing import Dict, Optional, Tuple
 from PySide6.QtCore import QObject
+
+logger = logging.getLogger("duckdock.media.auth")
 
 from modules.media.interceptor import (
     AdBlockInterceptor,
@@ -70,6 +74,10 @@ class WebProfileManager:
 
         self.profile: Optional[QWebEngineProfile] = None
         self.interceptor: Optional[AdBlockInterceptor] = None
+        self._user_agent_mode: str = "chrome"
+        self._cookies: Dict[Tuple[str, str], str] = {}
+        self._accounts_file = self.base_dir / "accounts.json"
+        self._account_names: Dict[str, str] = self._load_account_names()
 
         if HAS_WEBENGINE:
             self._init_profile()
@@ -115,6 +123,13 @@ class WebProfileManager:
         # Установка сетевого блокировщика рекламы и спуфера User-Agent
         self.interceptor = AdBlockInterceptor(self.profile)
         self.profile.setUrlRequestInterceptor(self.interceptor)
+
+        # Отслеживание cookies авторизации
+        store = self.profile.cookieStore()
+        if store is not None:
+            store.cookieAdded.connect(self._on_cookie_added)
+            store.cookieRemoved.connect(self._on_cookie_removed)
+            store.loadAllCookies()
 
         # Внедрение скриптов темы оформления, DOM-блокировщика и обхода проверки Google Auth
         self._inject_user_scripts()
@@ -230,6 +245,171 @@ class WebProfileManager:
     def get_profile(self) -> Optional[QWebEngineProfile]:
         """Возвращает настроенный экземпляр QWebEngineProfile."""
         return self.profile
+
+    def reload_cookies(self) -> None:
+        """Запрашивает у Chromium CookieStore повторную выгрузку всех cookies."""
+        if self.profile is not None:
+            store = self.profile.cookieStore()
+            if store is not None:
+                print("[MediaAuth] WebProfileManager.reload_cookies() -> store.loadAllCookies()", flush=True)
+                logger.info("[MediaAuth] reload_cookies() -> store.loadAllCookies()")
+                store.loadAllCookies()
+        else:
+            print("[MediaAuth] WebProfileManager.reload_cookies() skipped: profile is None", flush=True)
+
+    def set_adblock_enabled(self, enabled: bool) -> None:
+        """Включает или отключает сетевой блокировщик AdBlockInterceptor."""
+        if self.interceptor is not None:
+            self.interceptor.set_enabled(enabled)
+
+    def set_user_agent_mode(self, mode: str) -> None:
+        """Переключает User-Agent профиля ('chrome' или 'firefox')."""
+        self._user_agent_mode = "firefox" if mode == "firefox" else "chrome"
+        if self.profile is not None:
+            ua = FIREFOX_UA if self._user_agent_mode == "firefox" else DESKTOP_CHROME_UA
+            self.profile.setHttpUserAgent(ua)
+
+    def clear_http_cache(self) -> None:
+        """Очищает дисковый HTTP-кэш профиля WebEngine."""
+        if self.profile is not None:
+            self.profile.clearHttpCache()
+
+    def clear_cookies(self) -> None:
+        """Удаляет все сохранённые cookies профиля WebEngine и кэш имён аккаунтов."""
+        self._cookies.clear()
+        self._account_names.clear()
+        try:
+            if self._accounts_file.exists():
+                self._accounts_file.unlink()
+        except Exception:
+            pass
+        if self.profile is not None:
+            store = self.profile.cookieStore()
+            if store is not None:
+                store.deleteAllCookies()
+
+    def _load_account_names(self) -> Dict[str, str]:
+        try:
+            if self._accounts_file.exists():
+                data = json.loads(self._accounts_file.read_text(encoding="utf-8"))
+                if isinstance(data, dict):
+                    return {str(k): str(v) for k, v in data.items() if v}
+        except Exception:
+            pass
+        return {}
+
+    def _save_account_names(self) -> None:
+        try:
+            self._accounts_file.write_text(
+                json.dumps(self._account_names, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+        except Exception:
+            pass
+
+    def set_account_name(self, service_id: str, account_name: str) -> None:
+        """Сохраняет отображаемое имя/email авторизованного аккаунта для сервиса."""
+        cleaned = (account_name or "").strip()
+        if not cleaned:
+            return
+        if self._account_names.get(service_id) != cleaned:
+            self._account_names[service_id] = cleaned
+            self._save_account_names()
+
+    def _on_cookie_added(self, cookie) -> None:
+        try:
+            raw_domain = cookie.domain()
+            domain = (
+                bytes(raw_domain).decode("utf-8", errors="ignore")
+                if not isinstance(raw_domain, str)
+                else raw_domain
+            ).lower().lstrip(".")
+            name = bytes(cookie.name()).decode("utf-8", errors="ignore")
+            value = bytes(cookie.value()).decode("utf-8", errors="ignore")
+            if domain and name:
+                is_new = (domain, name) not in self._cookies
+                self._cookies[(domain, name)] = value
+                if is_new and any(k in domain for k in ("google.", "youtube.", "twitch.", "yandex.")):
+                    print(f"[MediaAuth] cookieAdded: domain={domain} name={name} (total={len(self._cookies)})", flush=True)
+        except Exception as exc:
+            print(f"[MediaAuth] _on_cookie_added ERROR: {exc}", flush=True)
+
+    def _on_cookie_removed(self, cookie) -> None:
+        try:
+            raw_domain = cookie.domain()
+            domain = (
+                bytes(raw_domain).decode("utf-8", errors="ignore")
+                if not isinstance(raw_domain, str)
+                else raw_domain
+            ).lower().lstrip(".")
+            name = bytes(cookie.name()).decode("utf-8", errors="ignore")
+            self._cookies.pop((domain, name), None)
+            if any(k in domain for k in ("google.", "youtube.", "twitch.", "yandex.")):
+                print(f"[MediaAuth] cookieRemoved: domain={domain} name={name} (total={len(self._cookies)})", flush=True)
+        except Exception as exc:
+            print(f"[MediaAuth] _on_cookie_removed ERROR: {exc}", flush=True)
+
+    def get_account_status(self, service_id: str) -> Dict[str, object]:
+        """
+        Возвращает состояние авторизации для сервиса ('youtube', 'twitch', 'yandex_music'):
+        authenticated (bool), account (str), cookie_count (int).
+        """
+        rules = {
+            "youtube": (
+                ("google.com", "youtube.com"),
+                {
+                    "SID",
+                    "HSID",
+                    "SSID",
+                    "APISID",
+                    "SAPISID",
+                    "SIDCC",
+                    "__Secure-1PSID",
+                    "__Secure-3PSID",
+                    "__Secure-1PSIDCC",
+                    "__Secure-3PSIDCC",
+                    "LOGIN_INFO",
+                },
+                None,
+            ),
+            "twitch": (
+                ("twitch.tv",),
+                {"auth-token", "persistent", "login"},
+                "login",
+            ),
+            "yandex_music": (
+                ("yandex.ru", "yandex.com"),
+                {"Session_id", "sessionid2", "yandex_login", "L"},
+                "yandex_login",
+            ),
+        }
+        domains, auth_names, account_cookie = rules.get(service_id, ((), set(), None))
+        matched_cookies = [
+            (d, n, v)
+            for (d, n), v in self._cookies.items()
+            if any(d == dom or d.endswith("." + dom) for dom in domains)
+        ]
+        has_auth_cookie = any(n in auth_names for _, n, _ in matched_cookies)
+        account = self._account_names.get(service_id, "")
+        if not account and account_cookie:
+            for _, n, v in matched_cookies:
+                if n == account_cookie and v:
+                    account = v
+                    break
+        is_auth = has_auth_cookie or bool(account)
+        return {
+            "service_id": service_id,
+            "authenticated": is_auth,
+            "account": account,
+            "cookie_count": len(matched_cookies),
+        }
+
+    def get_all_account_statuses(self) -> Dict[str, Dict[str, object]]:
+        """Возвращает статусы авторизации по всем поддерживаемым сервисам."""
+        return {
+            svc_id: self.get_account_status(svc_id)
+            for svc_id in ("youtube", "twitch", "yandex_music")
+        }
 
 
 __all__ = [

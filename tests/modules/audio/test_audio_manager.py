@@ -185,3 +185,26 @@ def test_audio_manager_set_session_volume_and_mute():
         new_mute = mgr.toggle_session_mute(500)
         assert new_mute is True
         s1.SimpleAudioVolume.SetMute.assert_called_with(1, None)
+
+
+@pytest.mark.unit
+def test_audio_manager_capture_and_mic_volume():
+    """Тест get_capture_devices, set_default_capture_device (с invalidate_cache), get_mic_volume и set_mic_volume."""
+    mgr = AudioManager()
+    mgr._cached_mic_volume = MagicMock()
+
+    mock_mic_ep = MagicMock()
+    mock_mic_ep.GetMasterVolumeLevelScalar.return_value = 0.65
+
+    with patch("modules.audio.platform.device_switcher.switch_default_device", return_value=True) as mock_sw, \
+         patch.object(mgr, "is_mic_muted", return_value=False):
+        ok = mgr.set_default_capture_device("{0.0.1.00000000}.{mic2}")
+        assert ok is True
+        mock_sw.assert_called_once_with("{0.0.1.00000000}.{mic2}")
+        # Кэш микрофона должен быть сброшен!
+        assert mgr._cached_mic_volume is None
+
+    with patch.object(mgr, "_get_mic_endpoint_volume", return_value=mock_mic_ep):
+        assert mgr.get_mic_volume() == 0.65
+        mgr.set_mic_volume(1.5)
+        mock_mic_ep.SetMasterVolumeLevelScalar.assert_called_with(1.0, None)

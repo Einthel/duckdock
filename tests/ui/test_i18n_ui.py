@@ -142,35 +142,22 @@ def test_sidebar_tooltips_retranslation(qapp):
 
 
 @pytest.mark.unit
-def test_sidebar_lock_button_tooltip_states(qapp):
+def test_sidebar_dynamic_app_tabs(qapp):
     """
-    Проверка подсказок кнопки блокировки ввода в зависимости от состояния и языка:
-    - Stealth Focus активен (locked=False) -> подсказка предлагает разблокировать клавиатуру.
-    - Interactive активен (locked=True) -> подсказка предлагает вернуть Stealth.
+    Проверка динамического добавления кнопок для отслеживаемых приложений (tab_index >= 5)
+    и отсутствия удалённых элементов (mini_media_bar, btn_lock).
     """
-    I18nManager().set_language("ru", emit_signal=False)
     sidebar = SidebarDock()
     try:
-        # 1. По умолчанию Stealth Mode (ru)
-        assert sidebar.btn_lock.toolTip() == "Режим Stealth Focus (нажмите для ввода с клавиатуры)"
+        assert not hasattr(sidebar, "btn_lock")
+        assert not hasattr(sidebar, "mini_media_bar")
 
-        # 2. Смена языка на en при активном Stealth Mode
-        I18nManager().set_language("en")
-        assert sidebar.btn_lock.toolTip() == "Stealth Focus Mode (Click to allow keyboard input)"
-
-        # 3. Переключение в режим интерактивного ввода (en)
-        sidebar._toggle_input_lock()
-        assert sidebar._input_locked is True
-        assert sidebar.btn_lock.toolTip() == "Interactive Input (Click to restore Stealth)"
-
-        # 4. Смена языка на ru при активном интерактивном вводе
-        I18nManager().set_language("ru")
-        assert sidebar.btn_lock.toolTip() == "Интективный ввод (нажмите для возврата Stealth)" or "Интерактивный ввод" in sidebar.btn_lock.toolTip()
-
-        # 5. Возврат в Stealth Mode
-        sidebar._toggle_input_lock()
-        assert sidebar._input_locked is False
-        assert sidebar.btn_lock.toolTip() == "Режим Stealth Focus (нажмите для ввода с клавиатуры)"
+        sidebar.set_dynamic_tabs([(5, "Happ"), (6, "Discord")])
+        assert len(sidebar._dynamic_buttons) == 2
+        btn5, idx5 = sidebar._dynamic_buttons[0]
+        assert idx5 == 5
+        assert btn5.text() == "HA"
+        assert btn5.toolTip() == "Happ"
     finally:
         sidebar.cleanup()
         sidebar.deleteLater()

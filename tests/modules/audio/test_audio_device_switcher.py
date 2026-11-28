@@ -177,3 +177,26 @@ def test_audio_manager_mic_mute_control():
         new_state = mgr.toggle_mic_mute()
         assert new_state is True
         mock_mic_volume.SetMute.assert_called_with(1, None)
+
+
+@pytest.mark.unit
+def test_get_capture_devices_filtering():
+    """Тест get_capture_devices(): фильтрация по префиксу {0.0.1.00000000}. и state==1."""
+    from modules.audio.platform import device_switcher
+
+    d_render = MagicMock(id="{0.0.0.00000000}.{1111}", FriendlyName="Speakers", state=1)
+    d_mic1 = MagicMock(id="{0.0.1.00000000}.{2222}", FriendlyName="HyperX Mic", state=1)
+    d_mic2 = MagicMock(id="{0.0.1.00000000}.{3333}", FriendlyName="Webcam Mic", state=1)
+    d_mic_inactive = MagicMock(id="{0.0.1.00000000}.{4444}", FriendlyName="Old Mic", state=4)
+
+    with patch.object(device_switcher, "PYCAW_AVAILABLE", True), \
+         patch.object(device_switcher, "AudioUtilities") as mock_au, \
+         patch.object(device_switcher, "get_default_capture_device_id", return_value="{0.0.1.00000000}.{2222}"):
+        mock_au.GetAllDevices.return_value = [d_render, d_mic1, d_mic2, d_mic_inactive]
+
+        mics = device_switcher.get_capture_devices()
+        assert len(mics) == 2
+        assert mics[0].id == "{0.0.1.00000000}.{2222}"
+        assert mics[0].is_default is True
+        assert mics[1].id == "{0.0.1.00000000}.{3333}"
+        assert mics[1].is_default is False

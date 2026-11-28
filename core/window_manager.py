@@ -90,21 +90,23 @@ class WindowManager:
         if not target_pids:
             return None
 
-        found_hwnd = None
+        candidates: List[Tuple[Tuple[bool, bool, bool, bool, int], int]] = []
 
         def enum_windows_callback(hwnd, _):
-            nonlocal found_hwnd
             try:
                 _, pid = win32process.GetWindowThreadProcessId(hwnd)
                 if pid in target_pids:
                     rect = win32gui.GetWindowRect(hwnd)
                     width = rect[2] - rect[0]
                     height = rect[3] - rect[1]
-                    title = win32gui.GetWindowText(hwnd)
-                    # Окно с ненулевым размером или заголовком
-                    if (width > 80 and height > 80) or title:
-                        found_hwnd = hwnd
-                        return False
+                    if width > 80 and height > 80:
+                        title = win32gui.GetWindowText(hwnd)
+                        is_visible = bool(win32gui.IsWindowVisible(hwnd))
+                        has_owner = bool(win32gui.GetWindow(hwnd, win32con.GW_OWNER))
+                        ex_style = win32gui.GetWindowLong(hwnd, win32con.GWL_EXSTYLE)
+                        is_tool = bool(ex_style & win32con.WS_EX_TOOLWINDOW)
+                        score = (not is_tool, not has_owner, is_visible, bool(title), width * height)
+                        candidates.append((score, hwnd))
             except Exception:
                 pass
             return True
@@ -113,6 +115,8 @@ class WindowManager:
             win32gui.EnumWindows(enum_windows_callback, None)
         except Exception:
             pass
+
+        found_hwnd = max(candidates, key=lambda item: item[0])[1] if candidates else None
 
         if found_hwnd:
             self._cached_hwnds[process_name] = found_hwnd
@@ -138,9 +142,20 @@ class WindowManager:
             print(f"[!] Ошибка удаления рамок HWND {hwnd}: {e}")
             return False
 
+    def get_window_rect(self, hwnd: int) -> Optional[Tuple[int, int, int, int]]:
+        """Получить физические координаты окна (x, y, width, height) через WinAPI."""
+        if not HAS_WIN32 or not self.is_window_valid(hwnd):
+            return None
+        try:
+            left, top, right, bottom = win32gui.GetWindowRect(hwnd)
+            return (left, top, max(0, right - left), max(0, bottom - top))
+        except Exception:
+            return None
+
     def tile_window(self, hwnd: int, rect: Tuple[int, int, int, int]) -> bool:
         """
-        Вписать окно в заданный прямоугольник (x, y, width, height) без активации.
+        Вписать окно в заданный прямоугольник (x, y, width, height) без активации
+        и разместить поверх окна DuckDock (HWND_TOPMOST).
         """
         if not HAS_WIN32 or not self.is_window_valid(hwnd):
             return False
@@ -153,7 +168,7 @@ class WindowManager:
                 | win32con.SWP_FRAMECHANGED
                 | win32con.SWP_SHOWWINDOW
             )
-            win32gui.SetWindowPos(hwnd, win32con.HWND_TOP, x, y, width, height, flags)
+            win32gui.SetWindowPos(hwnd, win32con.HWND_TOPMOST, x, y, width, height, flags)
             return True
         except Exception as e:
             print(f"[!] Ошибка позиционирования HWND {hwnd}: {e}")

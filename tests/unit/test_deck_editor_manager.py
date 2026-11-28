@@ -106,31 +106,33 @@ def test_deck_editor_manager_reopen_after_widget_destroyed(qapp: QApplication):
 
 
 def test_interactive_panel_settings_button_triggers_editor_and_notification(qapp: QApplication):
-    """Clicking ⚙ on DeckRightSection invokes manager and displays ticker notification."""
+    """Clicking ⚙ on DeckRightSection invokes SettingsCenterManager on tab 2 and displays ticker notification."""
+    from modules.settings.center.manager import SettingsCenterManager
+
     panel = DeckInteractivePanel()
     try:
         panel.set_page_ids(["page_0", "page_1", "page_2"])
         panel.set_current_page(1, animated=False)
 
-        # Ensure manager is closed initially
-        DeckEditorManager.close_editor()
-        assert DeckEditorManager.get_instance() is None
+        SettingsCenterManager.reset_instance()
+        assert SettingsCenterManager.get_instance() is None
 
         # Click settings button ⚙
         panel.right_section.btn_settings.click()
         qapp.processEvents()
 
-        # Window opened
-        opened_win = DeckEditorManager.get_instance()
+        # Window opened on tab 2 (DeckSettingsTab)
+        opened_win = SettingsCenterManager.get_instance()
         assert opened_win is not None
-        assert isinstance(opened_win, DeckEditorWindow)
+        assert opened_win.active_tab_index() == 2
 
         # Page forwarded (index 1 -> page_1 -> 2nd page)
-        assert opened_win.pagination_bar.get_current_page() == 2
+        assert opened_win._tabs[2].editor_widget.pagination_bar.get_current_page() == 2
 
         # Ticker updated with opening message
         assert panel.right_section.lbl_ticker.text() == t("deck.interactive.opening_editor")
     finally:
+        SettingsCenterManager.reset_instance()
         panel.cleanup()
         panel.deleteLater()
 

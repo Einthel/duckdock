@@ -43,8 +43,9 @@ ALL_ROLES = (ROLE_CONSOLE, ROLE_MULTIMEDIA, ROLE_COMMUNICATIONS)
 # Флаг состояния устройства
 DEVICE_STATE_ACTIVE = 1
 
-# Префикс ID устройств вывода (eRender) в Windows
+# Префикс ID устройств вывода (eRender) и ввода (eCapture) в Windows
 RENDER_DEVICE_PREFIX = "{0.0.0.00000000}."
+CAPTURE_DEVICE_PREFIX = "{0.0.1.00000000}."
 
 
 if PYCAW_AVAILABLE:
@@ -124,9 +125,33 @@ def get_default_playback_device_id() -> Optional[str]:
     return None
 
 
-def get_playback_devices() -> List[AudioDeviceInfo]:
+def get_default_capture_device_id() -> Optional[str]:
+    """Возвращает системный ID активного по умолчанию устройства ввода (микрофона)."""
+    if not PYCAW_AVAILABLE or AudioUtilities is None:
+        return None
+    _ensure_com_init()
+    try:
+        if hasattr(AudioUtilities, "GetMicrophone"):
+            mic = AudioUtilities.GetMicrophone()
+            if mic is not None:
+                if hasattr(mic, "GetId"):
+                    return mic.GetId()
+                if hasattr(mic, "id"):
+                    return mic.id
+        enumerator = AudioUtilities.GetDeviceEnumerator()
+        if enumerator is not None:
+            mic_dev = enumerator.GetDefaultAudioEndpoint(1, ROLE_CONSOLE)
+            if mic_dev is not None and hasattr(mic_dev, "GetId"):
+                return mic_dev.GetId()
+    except Exception as e:
+        logger.debug(f"Не удалось получить ID дефолтного микрофона: {e}")
+    return None
+
+
+def _enumerate_devices(prefix: str, default_id: Optional[str]) -> List[AudioDeviceInfo]:
     """
-    Возвращает список всех активных устройств воспроизведения (eRender).
+    Общий перечислитель активных аудиоустройств WASAPI по префиксу ID
+    ({0.0.0.00000000}. для eRender, {0.0.1.00000000}. для eCapture).
     """
     if not PYCAW_AVAILABLE or AudioUtilities is None:
         return []
@@ -134,13 +159,11 @@ def get_playback_devices() -> List[AudioDeviceInfo]:
     _ensure_com_init()
     devices_list: List[AudioDeviceInfo] = []
     try:
-        default_id = get_default_playback_device_id()
         raw_devices = AudioUtilities.GetAllDevices()
 
         for d in raw_devices:
             try:
                 state_val = getattr(d.state, "value", d.state)
-                # Фильтруем только активные устройства вывода
                 if state_val != DEVICE_STATE_ACTIVE:
                     continue
 
@@ -148,26 +171,20 @@ def get_playback_devices() -> List[AudioDeviceInfo]:
                 if not dev_id and hasattr(d, "GetId"):
                     dev_id = d.GetId()
 
-                if not dev_id:
-                    continue
-
-                # Проверяем, что это render (вывод), а не capture (ввод)
-                if not dev_id.startswith(RENDER_DEVICE_PREFIX):
+                if not dev_id or not dev_id.startswith(prefix):
                     continue
 
                 name = getattr(d, "FriendlyName", None)
                 if not name and hasattr(d, "properties"):
                     name = d.properties.get(PKEY_DEVICE_FRIENDLY_NAME)
                 if not name:
-                    name = "Аудиоустройство"
-
-                is_def = (dev_id == default_id)
+                    name = "Audio Device"
 
                 devices_list.append(
                     AudioDeviceInfo(
                         id=dev_id,
                         name=name,
-                        is_default=is_def,
+                        is_default=(dev_id == default_id),
                         state=int(state_val),
                     )
                 )
@@ -176,9 +193,19 @@ def get_playback_devices() -> List[AudioDeviceInfo]:
                 continue
 
     except Exception as e:
-        logger.error(f"Ошибка получения списка аудиоустройств: {e}")
+        logger.error(f"Ошибка получения списка аудиоустройств ({prefix}): {e}")
 
     return devices_list
+
+
+def get_playback_devices() -> List[AudioDeviceInfo]:
+    """Возвращает список всех активных устройств воспроизведения (eRender)."""
+    return _enumerate_devices(RENDER_DEVICE_PREFIX, get_default_playback_device_id())
+
+
+def get_capture_devices() -> List[AudioDeviceInfo]:
+    """Возвращает список всех активных устройств ввода/микрофонов (eCapture)."""
+    return _enumerate_devices(CAPTURE_DEVICE_PREFIX, get_default_capture_device_id())
 
 
 def switch_default_device(device_id: str) -> bool:
@@ -190,10 +217,12 @@ def switch_default_device(device_id: str) -> bool:
         logger.error("COM / pycaw недоступен для смены аудиоустройства")
         return False
 
+    com_initialized = False
     try:
-        comtypes.CoInitialize()
+        hr = comtypes.CoInitialize()
+        com_initialized = not (isinstance(hr, int) and hr < 0)
     except Exception:
-        pass
+        com_initialized = False
 
     try:
         policy = comtypes.CoCreateInstance(
@@ -213,10 +242,11 @@ def switch_default_device(device_id: str) -> bool:
         logger.error(f"Исключение при вызове IPolicyConfig.SetDefaultEndpoint: {e}")
         return False
     finally:
-        try:
-            comtypes.CoUninitialize()
-        except Exception:
-            pass
+        if com_initialized:
+            try:
+                comtypes.CoUninitialize()
+            except Exception:
+                pass
 
 
 def toggle_audio_device(targets: Optional[List[str]] = None) -> Optional[AudioDeviceInfo]:
@@ -280,8 +310,11 @@ __all__ = [
     "ALL_ROLES",
     "DEVICE_STATE_ACTIVE",
     "RENDER_DEVICE_PREFIX",
+    "CAPTURE_DEVICE_PREFIX",
     "get_default_playback_device_id",
+    "get_default_capture_device_id",
     "get_playback_devices",
+    "get_capture_devices",
     "switch_default_device",
     "toggle_audio_device",
 ]

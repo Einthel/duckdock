@@ -21,10 +21,15 @@ from core.i18n import I18nManager, t
 from core.mouse_barrier import MouseBarrier
 from core.touch_filter import TouchCursorFilter
 from core.window_manager import ProcessWatcher, WindowManager
+from modules.audio.settings_tab import AudioSettingsTab
 from modules.audio.view import AudioMixerView
+from modules.deck.editor.settings_tab import DeckSettingsTab
 from modules.deck.view import DeckView
+from modules.media.settings_tab import MediaSettingsTab
 from modules.media.view import YouTubeView
+from modules.settings.center.manager import SettingsCenterManager
 from modules.settings.config import AppConfig
+from modules.telemetry.settings_tab import TelemetrySettingsTab
 from modules.telemetry.view import SensorsView
 from ui.dimmer_overlay import DimmerOverlay
 from ui.showcase_view import ShowcaseView
@@ -66,6 +71,10 @@ class MainWindow(QMainWindow):
         self._init_window_flags()
         self._init_ui()
         self._connect_signals()
+        SettingsCenterManager.register_tab_factory(0, lambda: MediaSettingsTab())
+        SettingsCenterManager.register_tab_factory(1, lambda: TelemetrySettingsTab())
+        SettingsCenterManager.register_tab_factory(2, lambda: DeckSettingsTab())
+        SettingsCenterManager.register_tab_factory(3, lambda: AudioSettingsTab())
 
         # Позиционирование на второй монитор
         self.reposition_to_subscreen()
@@ -175,14 +184,43 @@ class MainWindow(QMainWindow):
         self.dimmer.setGeometry(0, 0, self.config.display.width, self.config.display.height)
         self.dimmer.raise_()
 
-        # 4. Первичная инициализация локализации для сайдбара
+        # 4. Первичная инициализация локализации для сайдбара и динамических вкладок
         self.sidebar.retranslate_ui()
+        self._sync_dynamic_app_tabs()
+
+    def _sync_dynamic_app_tabs(self) -> None:
+        """Создаёт пустые страницы в workspace и кнопки в сайдбаре для tracked_apps с tab_index >= 5."""
+        if not hasattr(self, "workspace") or not hasattr(self, "sidebar"):
+            return
+
+        dynamic_apps = [
+            app for app in self.config.tracked_apps
+            if app.auto_tile and app.tab_index >= 5
+        ]
+        max_idx = max((app.tab_index for app in dynamic_apps), default=4)
+
+        while self.workspace.count() <= max_idx:
+            container = QWidget(self.workspace)
+            container.setStyleSheet("background-color: #0b0d13;")
+            self.workspace.addWidget(container)
+
+        while self.workspace.count() > max(5, max_idx + 1):
+            w = self.workspace.widget(self.workspace.count() - 1)
+            self.workspace.removeWidget(w)
+            w.deleteLater()
+
+        seen = {}
+        for app in dynamic_apps:
+            if app.tab_index not in seen:
+                seen[app.tab_index] = app.name
+        self.sidebar.set_dynamic_tabs(list(seen.items()))
 
     def _connect_signals(self):
         bus.tab_changed.connect(self._on_tab_changed)
         bus.dimmer_toggle_requested.connect(self._on_dimmer_toggle)
         bus.input_lock_toggled.connect(self._on_input_lock_toggled)
         bus.language_changed.connect(self._on_language_changed)
+        bus.app_config_updated.connect(self._on_app_config_updated)
 
     def switch_tab_by_offset(self, offset: int):
         """Переключение активной вкладки со смещением (+1: следующая, -1: предыдущая)."""
@@ -216,11 +254,17 @@ class MainWindow(QMainWindow):
                 self.window_manager.restore_window(hwnd)
 
             self.window_manager.strip_window_decorations(hwnd)
-            sidebar_w = self.config.layout.sidebar_width
-            wx = self.x() + sidebar_w
-            wy = self.y()
-            ww = max(100, self.width() - sidebar_w)
-            wh = self.height()
+            dpr = self.devicePixelRatioF() if hasattr(self, "devicePixelRatioF") else 1.0
+            sidebar_w = round(self.config.layout.sidebar_width * dpr)
+            phys_rect = self.window_manager.get_window_rect(int(self.winId()))
+            if phys_rect is not None:
+                rx, ry, rw, rh = phys_rect
+            else:
+                rx, ry, rw, rh = self.x(), self.y(), self.width(), self.height()
+            wx = rx + sidebar_w
+            wy = ry
+            ww = max(100, rw - sidebar_w)
+            wh = rh
             self.window_manager.tile_window(hwnd, (wx, wy, ww, wh))
             self.window_manager.show_window_no_activate(hwnd)
             bus.external_window_tiled.emit(process_name, hwnd)
@@ -259,6 +303,33 @@ class MainWindow(QMainWindow):
 
     def _on_language_changed(self, lang_code: str):
         self.setWindowTitle(f"DuckDock - {t('common.app_subtitle')}")
+
+    def _on_app_config_updated(self, config_data: dict):
+        """Горячее применение обновлённой AppConfig без перезапуска приложения."""
+        try:
+            new_cfg = AppConfig.model_validate(config_data)
+        except Exception:
+            return
+
+        self.config = new_cfg
+        self.focus_guardian.restore_delay_ms = new_cfg.stealth.focus_restore_delay_ms
+        self.focus_guardian.cursor_restore_delay_ms = new_cfg.stealth.cursor_restore_delay_ms
+        self.focus_guardian.input_lock_mode = new_cfg.stealth.lock_input_mode
+
+        if hasattr(self, "dimmer"):
+            if self.dimmer.opacity > 0.05:
+                self.dimmer.set_dimmer_level(new_cfg.dimmer.night_mode_opacity, animated=False)
+            else:
+                self.dimmer.set_dimmer_level(new_cfg.dimmer.default_opacity, animated=False)
+
+        if hasattr(self, "process_watcher"):
+            self.process_watcher.tracked_apps = [
+                app.process_name for app in new_cfg.tracked_apps if app.auto_tile
+            ]
+            self.process_watcher.scan()
+        self._sync_dynamic_app_tabs()
+
+        self.reposition_to_subscreen()
 
     def _on_barrier_tick(self):
         """Периодическое обновление барьера мыши и трекера координат."""
@@ -418,6 +489,10 @@ class MainWindow(QMainWindow):
                 pass
             try:
                 bus.language_changed.disconnect(self._on_language_changed)
+            except Exception:
+                pass
+            try:
+                bus.app_config_updated.disconnect(self._on_app_config_updated)
             except Exception:
                 pass
 

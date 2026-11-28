@@ -9,7 +9,9 @@ from PySide6.QtCore import Qt, QUrl
 from core.event_bus import bus
 from core.i18n import I18nManager
 from modules.media.view import HAS_WEBENGINE, YouTubeView
-from ui.sidebar import MarqueeLabel, MiniMediaBar, SidebarDock
+from modules.media.widgets.mini_media_bar import MiniMediaBar
+from ui.sidebar import SidebarDock
+from ui.widgets.marquee_label import MarqueeLabel
 
 
 @pytest.mark.unit
@@ -94,12 +96,13 @@ def test_mini_media_bar_click_navigates_to_youtube_tab(qapp):
 
 
 @pytest.mark.unit
-def test_sidebar_contains_mini_media_bar(qapp):
-    """Проверка наличия MiniMediaBar в SidebarDock."""
+def test_sidebar_contains_settings_and_stealth_focus(qapp):
+    """Проверка кнопок SidebarDock и инварианта Qt.NoFocus (без удалённого MiniMediaBar)."""
     sidebar = SidebarDock()
-    assert hasattr(sidebar, "mini_media_bar")
-    assert sidebar.mini_media_bar is not None
-    assert sidebar.btn_lock.focusPolicy() == Qt.NoFocus
+    assert hasattr(sidebar, "btn_settings")
+    assert sidebar.btn_settings.focusPolicy() == Qt.NoFocus
+    assert sidebar.btn_yt.focusPolicy() == Qt.NoFocus
+    assert not hasattr(sidebar, "mini_media_bar")
     assert not hasattr(sidebar, "btn_dimmer")
 
 

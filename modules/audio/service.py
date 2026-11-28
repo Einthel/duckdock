@@ -237,6 +237,46 @@ class AudioManager:
         self.set_mic_mute(new_state)
         return new_state
 
+    def get_capture_devices(self) -> List[AudioDeviceInfo]:
+        """Получить список всех активных устройств ввода (eCapture)."""
+        return device_switcher.get_capture_devices()
+
+    def get_default_capture_device_id(self) -> Optional[str]:
+        """Получить ID текущего микрофона по умолчанию."""
+        return device_switcher.get_default_capture_device_id()
+
+    def set_default_capture_device(self, device_id: str) -> bool:
+        """Установить дефолтный микрофон по ID и инвалидировать кэш."""
+        success = device_switcher.switch_default_device(device_id)
+        if success:
+            self.invalidate_cache()
+            try:
+                bus.mic_mute_changed.emit(self.is_mic_muted())
+            except Exception as e:
+                logger.debug(f"Ошибка эмиссии mic_mute_changed после смены микрофона: {e}")
+        return success
+
+    def get_mic_volume(self) -> float:
+        """Получить уровень громкости дефолтного микрофона (0.0 - 1.0)."""
+        ep = self._get_mic_endpoint_volume()
+        if ep is not None:
+            try:
+                val = ep.GetMasterVolumeLevelScalar()
+                return max(0.0, min(1.0, float(val)))
+            except Exception as e:
+                logger.error(f"Ошибка чтения mic volume: {e}")
+        return 1.0
+
+    def set_mic_volume(self, level: float) -> None:
+        """Установить уровень громкости дефолтного микрофона (0.0 - 1.0)."""
+        ep = self._get_mic_endpoint_volume()
+        if ep is not None:
+            try:
+                clamped = max(0.0, min(1.0, float(level)))
+                ep.SetMasterVolumeLevelScalar(clamped, None)
+            except Exception as e:
+                logger.error(f"Ошибка установки mic volume: {e}")
+
     def _resolve_process_exe(self, pid: int) -> Optional[str]:
         """Кэшированное получение полного пути к .exe для извлечения иконки."""
         if pid in self._exe_cache:

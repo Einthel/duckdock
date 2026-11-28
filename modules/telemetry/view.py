@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
 from core.event_bus import bus
 from core.i18n import t
 from core.ui_base import TouchModuleView
+from modules.settings.config import TelemetryCardConfig, TelemetryConfig, load_config
 from modules.telemetry.history import TelemetryHistory
 from modules.telemetry.models import TelemetrySnapshot
 from modules.telemetry.worker import TelemetryWorker
@@ -228,13 +229,27 @@ def _format_net_speed(kbps: float) -> str:
     return t("telemetry.labels.speed_kbs", speed=f"{kbps:.0f}")
 
 
-def _temp_color_hex(temp: float) -> str:
-    """Возвращает HEX-цвет по температуре (<60 Cyan, 60-78 Amber, >=80 Crimson)."""
-    if temp >= 80.0:
+def _temp_color_hex(
+    temp: float,
+    warn_temp: Optional[int] = None,
+    crit_temp: Optional[int] = None,
+) -> str:
+    """Возвращает HEX-цвет по температуре (<warn Cyan, warn..crit Amber, >=crit Crimson)."""
+    crit = float(crit_temp) if crit_temp is not None else 80.0
+    warn = float(warn_temp) if warn_temp is not None else 60.0
+    if temp >= crit:
         return "#ef4444"
-    if temp >= 60.0:
+    if temp >= warn:
         return "#f59e0b"
     return "#38bdf8"
+
+
+def _format_temp(temp_c: float, unit: str = "C", decimals: int = 1) -> str:
+    """Форматирует температуру в °C или °F."""
+    if unit == "F":
+        val = temp_c * 9.0 / 5.0 + 32.0
+        return f"{val:.{decimals}f}°F"
+    return f"{temp_c:.{decimals}f}°C"
 
 
 class SensorsView(TouchModuleView):
@@ -261,16 +276,24 @@ class SensorsView(TouchModuleView):
         self._owns_worker = False
         self._auto_start = auto_start
         self._last_snapshot: Optional[TelemetrySnapshot] = None
+        try:
+            self._telemetry_config = load_config().telemetry
+        except Exception:
+            self._telemetry_config = TelemetryConfig()
+        self._cards_by_id: dict[str, QFrame] = {}
 
         self.setStyleSheet(SENSORS_QSS)
         self._init_ui()
+        self.apply_telemetry_config(self._telemetry_config.model_dump())
 
         # Подключение к переданному рабочему потоку
         if self._worker is not None:
             self._worker.snapshot_ready.connect(self.update_snapshot)
+            self._worker.set_interval(self._telemetry_config.poll_interval_ms)
 
         # Подписка на общую шину событий (для внешних эмиттеров и обратной совместимости)
         bus.sensors_updated.connect(self._on_bus_sensors_updated)
+        bus.telemetry_config_updated.connect(self._on_telemetry_config_updated)
 
     def start_worker(self) -> None:
         """Запуск фонового потока телеметрии."""
@@ -310,30 +333,39 @@ class SensorsView(TouchModuleView):
         root_layout.addWidget(header_bar)
 
         # 2. Верхний ярус (Hero Cards: CPU Master & GPU Master)
-        hero_layout = QHBoxLayout()
-        hero_layout.setSpacing(8)
+        self._hero_layout = QHBoxLayout()
+        self._hero_layout.setSpacing(8)
 
         self.cpu_card = self._create_cpu_hero_card()
         self.gpu_card = self._create_gpu_hero_card()
 
-        hero_layout.addWidget(self.cpu_card, 1)
-        hero_layout.addWidget(self.gpu_card, 1)
-        root_layout.addLayout(hero_layout, 11)
+        self._hero_layout.addWidget(self.cpu_card, 1)
+        self._hero_layout.addWidget(self.gpu_card, 1)
+        root_layout.addLayout(self._hero_layout, 11)
 
         # 3. Нижний ярус (NOC Grid: RAM, Network & Ping, NVMe, Chassis & Motherboard)
-        grid_layout = QHBoxLayout()
-        grid_layout.setSpacing(8)
+        self._grid_layout = QHBoxLayout()
+        self._grid_layout.setSpacing(8)
 
         self.ram_card = self._create_ram_card()
         self.net_card = self._create_network_card()
         self.storage_card = self._create_storage_card()
         self.chassis_card = self._create_chassis_card()
 
-        grid_layout.addWidget(self.ram_card, 1)
-        grid_layout.addWidget(self.net_card, 1)
-        grid_layout.addWidget(self.storage_card, 1)
-        grid_layout.addWidget(self.chassis_card, 1)
-        root_layout.addLayout(grid_layout, 9)
+        self._grid_layout.addWidget(self.ram_card, 1)
+        self._grid_layout.addWidget(self.net_card, 1)
+        self._grid_layout.addWidget(self.storage_card, 1)
+        self._grid_layout.addWidget(self.chassis_card, 1)
+        root_layout.addLayout(self._grid_layout, 9)
+
+        self._cards_by_id = {
+            "cpu": self.cpu_card,
+            "gpu": self.gpu_card,
+            "ram": self.ram_card,
+            "network": self.net_card,
+            "nvme": self.storage_card,
+            "chassis": self.chassis_card,
+        }
 
         self.retranslate_ui()
 
@@ -924,13 +956,21 @@ class SensorsView(TouchModuleView):
         else:
             self.lbl_cpu_power_badge.setText(f"-- {t('telemetry.labels.unit_w')}")
 
+        unit = self._telemetry_config.temp_unit
+        card_map = {c.id: c for c in self._telemetry_config.cards}
+        cpu_cfg = card_map.get("cpu")
+        gpu_cfg = card_map.get("gpu")
+        nvme_cfg = card_map.get("nvme")
+
         cpu_temp = snapshot.cpu_temp
         if cpu_temp > 0:
-            self.lbl_cpu_temp.setText(f"{cpu_temp:.1f}°C")
-            self.lbl_cpu_temp.setStyleSheet(f"color: {_temp_color_hex(cpu_temp)};")
+            self.lbl_cpu_temp.setText(_format_temp(cpu_temp, unit=unit, decimals=1))
+            self.lbl_cpu_temp.setStyleSheet(
+                f"color: {_temp_color_hex(cpu_temp, cpu_cfg.warn_temp if cpu_cfg else None, cpu_cfg.crit_temp if cpu_cfg else None)};"
+            )
             self.spark_cpu.add_value(cpu_temp)
         else:
-            self.lbl_cpu_temp.setText("--.-°C")
+            self.lbl_cpu_temp.setText(f"--.-°{unit}")
 
         self.val_cpu_load.setText(f"{snapshot.cpu_load:.1f}%")
         self.bar_cpu_load.setValue(int(min(100.0, max(0.0, snapshot.cpu_load))))
@@ -965,11 +1005,13 @@ class SensorsView(TouchModuleView):
 
         gpu_temp = snapshot.gpu_temp
         if gpu_temp > 0:
-            self.lbl_gpu_temp.setText(f"{gpu_temp:.1f}°C")
-            self.lbl_gpu_temp.setStyleSheet(f"color: {_temp_color_hex(gpu_temp)};")
+            self.lbl_gpu_temp.setText(_format_temp(gpu_temp, unit=unit, decimals=1))
+            self.lbl_gpu_temp.setStyleSheet(
+                f"color: {_temp_color_hex(gpu_temp, gpu_cfg.warn_temp if gpu_cfg else None, gpu_cfg.crit_temp if gpu_cfg else None)};"
+            )
             self.spark_gpu.add_value(gpu_temp)
         else:
-            self.lbl_gpu_temp.setText("--.-°C")
+            self.lbl_gpu_temp.setText(f"--.-°{unit}")
 
         if snapshot.gpu_hotspot > 0:
             self.lbl_gpu_hotspot.setText(t("telemetry.labels.hotspot", temp=f"{snapshot.gpu_hotspot:.1f}"))
@@ -1030,11 +1072,13 @@ class SensorsView(TouchModuleView):
         if snapshot.storage_name:
             self.val_storage_name.setText(snapshot.storage_name[:24])
         if snapshot.storage_temp > 0:
-            self.lbl_storage_temp.setText(f"{snapshot.storage_temp:.0f}°C")
-            self.lbl_storage_temp.setStyleSheet(f"color: {_temp_color_hex(snapshot.storage_temp)};")
+            self.lbl_storage_temp.setText(_format_temp(snapshot.storage_temp, unit=unit, decimals=0))
+            self.lbl_storage_temp.setStyleSheet(
+                f"color: {_temp_color_hex(snapshot.storage_temp, nvme_cfg.warn_temp if nvme_cfg else None, nvme_cfg.crit_temp if nvme_cfg else None)};"
+            )
             self.spark_storage.add_value(snapshot.storage_temp)
         else:
-            self.lbl_storage_temp.setText("--°C")
+            self.lbl_storage_temp.setText(f"--°{unit}")
         st_act = int(min(100.0, max(0.0, snapshot.storage_activity)))
         self.val_storage_act.setText(f"{st_act}%")
         self.bar_storage.setValue(st_act)
@@ -1176,10 +1220,90 @@ class SensorsView(TouchModuleView):
             if hasattr(self, "val_net_tx"):
                 self.val_net_tx.setText(f"↑ {_format_net_speed(0.0)}")
 
+    @Slot(dict)
+    def _on_telemetry_config_updated(self, payload: dict) -> None:
+        """Слот горячего применения TelemetryConfig из центра настроек."""
+        if isinstance(payload, dict):
+            self.apply_telemetry_config(payload)
+
+    def apply_telemetry_config(self, payload: dict) -> None:
+        """
+        Перестраивает макет карточек (noc_2_4 / compact_6 / hero_only), порядок и видимость
+        без пересоздания виджетов, а также применяет интервал, единицы °C/°F и пороги.
+        """
+        cfg = TelemetryConfig.model_validate(payload)
+        self._telemetry_config = cfg
+
+        if self._worker is not None:
+            self._worker.set_interval(cfg.poll_interval_ms)
+
+        if hasattr(self, "lbl_stream"):
+            self.lbl_stream.setText(t("telemetry.header.stream", interval=cfg.poll_interval_ms))
+
+        # Извлекаем все карточки из обоих слоёв без удаления виджетов
+        for layout in (self._hero_layout, self._grid_layout):
+            while layout.count():
+                layout.takeAt(0)
+
+        ordered_cards: list[TelemetryCardConfig] = sorted(cfg.cards, key=lambda c: c.order)
+        visible_ids: list[str] = []
+
+        for card_cfg in ordered_cards:
+            widget = self._cards_by_id.get(card_cfg.id)
+            if widget is None:
+                continue
+            if card_cfg.accent_color:
+                widget.setStyleSheet(f"border-color: {card_cfg.accent_color};")
+            else:
+                widget.setStyleSheet("")
+
+            if cfg.preset == "hero_only" and card_cfg.id not in ("cpu", "gpu"):
+                widget.setVisible(False)
+                continue
+
+            widget.setVisible(card_cfg.visible)
+            if card_cfg.visible:
+                visible_ids.append(card_cfg.id)
+
+        if cfg.preset == "hero_only":
+            for cid in visible_ids:
+                self._hero_layout.addWidget(self._cards_by_id[cid], 1)
+        elif cfg.preset == "compact_6":
+            split = max(1, (len(visible_ids) + 1) // 2)
+            for cid in visible_ids[:split]:
+                self._hero_layout.addWidget(self._cards_by_id[cid], 1)
+            for cid in visible_ids[split:]:
+                self._grid_layout.addWidget(self._cards_by_id[cid], 1)
+        else:
+            # noc_2_4: верхний ярус (до 2 карточек, приоритет cpu/gpu), нижний ярус (остальные)
+            hero_ids = [cid for cid in visible_ids if cid in ("cpu", "gpu")]
+            if not hero_ids:
+                hero_ids = visible_ids[:2]
+            grid_ids = [cid for cid in visible_ids if cid not in hero_ids]
+            for cid in hero_ids:
+                self._hero_layout.addWidget(self._cards_by_id[cid], 1)
+            for cid in grid_ids:
+                self._grid_layout.addWidget(self._cards_by_id[cid], 1)
+
+        if self._last_snapshot is not None:
+            self.update_snapshot(self._last_snapshot)
+
     def cleanup(self) -> None:
         """
         Безопасная остановка фонового сборщика при закрытии приложения.
         """
+        import warnings
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", category=RuntimeWarning)
+            try:
+                bus.sensors_updated.disconnect(self._on_bus_sensors_updated)
+            except Exception:
+                pass
+            try:
+                bus.telemetry_config_updated.disconnect(self._on_telemetry_config_updated)
+            except Exception:
+                pass
         if self._owns_worker and self._worker is not None:
             try:
                 self._worker.stop(timeout_ms=1000)

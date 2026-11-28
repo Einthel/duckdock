@@ -1,6 +1,6 @@
 # DuckDock / TouchWM: Архитектурная спецификация модулей
 
-> **Статус:** v0.6.0 (Редизайн инспектора `ButtonPropertyForm` с 8 ортогональными подформами, `CustomLibraryStorage`, пользовательские вкладки и сохранение кнопок `⭐`, Dark Obsidian v2, 552 теста 100% PASS)  
+> **Статус:** v0.7.0 (Единый центр настроек `SettingsCenterWindow` на 27" экране — все 5 вкладок: `MediaSettingsTab` + статус учётных записей/OAuth, `TelemetrySettingsTab` + конструктор `SensorsView`, `DeckSettingsTab` / `DeckEditorWidget`, `AudioSettingsTab` + `eCapture` стек, `GeneralSettingsTab` + `app_config_updated`, Dark Obsidian v2, 586 тестов 100% PASS)  
 > **Целевая среда:** Windows 10/11 x64, 27" Primary (dGPU) + 7" 1024×600 JRP7813S Touchscreen (iGPU AMD Radeon Graphics).
 
 ---
@@ -26,7 +26,9 @@ flowchart TD
         MB["core.mouse_barrier.MouseBarrier"]
         TF["core.touch_filter.TouchCursorFilter (Swipe Engine)"]
         UIB["core.ui_base.TouchModuleView (Qt.NoFocus & cleanup)"]
+        WTheme["core.window_theme.apply_immersive_dark_titlebar"]
         Bus -.->|Signal: language_changed| UIB
+        Bus -.->|Signals: app/audio/media/telemetry_config_updated| Win
     end
 
     subgraph FeatureModules ["Слой функциональных модулей (modules/ - Feature Layer)"]
@@ -107,8 +109,13 @@ flowchart TD
         end
 
         subgraph ModSettings ["modules.settings"]
-            SConfig["config.AppConfig & load_config"]
+            SConfig["config.AppConfig (+Media/Telemetry/AudioConfig)"]
             SView["view.SettingsView (TouchModuleView)"]
+            SCenterMgr["center.manager.SettingsCenterManager (Singleton, 27'' Primary)"]
+            SCenterWin["center.window.SettingsCenterWindow (1160x760, 5 Tabs)"]
+            SGenTab["center.general_tab.GeneralSettingsTab"]
+            SCenterMgr --> SCenterWin
+            SCenterWin --> SGenTab
         end
     end
 

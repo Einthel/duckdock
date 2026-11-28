@@ -4,7 +4,7 @@
 """
 import sys
 from pathlib import Path
-from typing import List, Literal, Tuple
+from typing import List, Literal, Optional, Tuple
 from pydantic import BaseModel, Field
 
 
@@ -48,16 +48,108 @@ class TrackedAppConfig(BaseModel):
     auto_tile: bool = True
 
 
+class MediaServiceConfig(BaseModel):
+    id: str
+    label: str
+    url: str
+    enabled: bool = True
+
+
+def _default_media_services() -> List[MediaServiceConfig]:
+    return [
+        MediaServiceConfig(id="youtube_music", label="YouTube Music", url="https://music.youtube.com"),
+        MediaServiceConfig(id="youtube", label="YouTube", url="https://www.youtube.com"),
+        MediaServiceConfig(id="twitch", label="Twitch", url="https://www.twitch.tv"),
+    ]
+
+
+class MediaConfig(BaseModel):
+    default_url: str = Field(default="https://music.youtube.com", description="Стартовый URL медиаплеера")
+    adblock_enabled: bool = Field(default=True, description="Включен ли AdBlockInterceptor")
+    zoom_factor: float = Field(default=1.0, ge=0.5, le=2.0, description="Масштаб веб-страниц (0.5 - 2.0)")
+    user_agent_mode: Literal["chrome", "firefox"] = Field(default="chrome", description="Режим User-Agent")
+    services: List[MediaServiceConfig] = Field(default_factory=_default_media_services)
+
+
+class TelemetryCardConfig(BaseModel):
+    id: str
+    visible: bool = True
+    order: int = 0
+    warn_temp: Optional[int] = None
+    crit_temp: Optional[int] = None
+    accent_color: Optional[str] = None
+
+
+def _default_telemetry_cards() -> List[TelemetryCardConfig]:
+    return [
+        TelemetryCardConfig(id="cpu", order=0),
+        TelemetryCardConfig(id="gpu", order=1),
+        TelemetryCardConfig(id="ram", order=2),
+        TelemetryCardConfig(id="network", order=3),
+        TelemetryCardConfig(id="nvme", order=4),
+        TelemetryCardConfig(id="chassis", order=5),
+    ]
+
+
+class TelemetryConfig(BaseModel):
+    preset: Literal["noc_2_4", "compact_6", "hero_only"] = Field(
+        default="noc_2_4",
+        description="Пресет сетки карточек телеметрии",
+    )
+    poll_interval_ms: int = Field(
+        default=1000,
+        ge=250,
+        le=10000,
+        description="Интервал опроса датчиков (мс)",
+    )
+    temp_unit: Literal["C", "F"] = Field(default="C", description="Единицы измерения температуры")
+    source_priority: Literal["lhm", "aida64"] = Field(
+        default="lhm",
+        description="Приоритетный источник телеметрии",
+    )
+    cards: List[TelemetryCardConfig] = Field(default_factory=_default_telemetry_cards)
+
+
+class AudioConfig(BaseModel):
+    hidden_device_ids: List[str] = Field(default_factory=list, description="Скрытые устройства вывода")
+    quick_toggle_device_ids: List[str] = Field(
+        default_factory=list,
+        description="Пара устройств для быстрого переключения",
+    )
+    preferred_mic_id: Optional[str] = Field(default=None, description="Предпочтительный микрофон")
+    hidden_process_names: List[str] = Field(
+        default_factory=list,
+        description="Скрытые процессы в аудиомикшере",
+    )
+    panel_sound_device_id: Optional[str] = Field(
+        default=None,
+        description="ID аудиоустройства вывода для звуков интерфейса и панели (None = системное по умолчанию)",
+    )
+    panel_sound_volume: int = Field(
+        default=80,
+        ge=0,
+        le=100,
+        description="Громкость звуков интерфейса и панели (0-100%)",
+    )
+
+
 class AppConfig(BaseModel):
     language: Literal["ru", "en"] = Field(
         default="ru",
         description="Язык интерфейса ('ru' | 'en')"
+    )
+    autostart: bool = Field(
+        default=False,
+        description="Автозапуск DuckDock при старте Windows",
     )
     display: DisplayConfig = Field(default_factory=DisplayConfig)
     layout: LayoutConfig = Field(default_factory=LayoutConfig)
     stealth: StealthConfig = Field(default_factory=StealthConfig)
     dimmer: DimmerConfig = Field(default_factory=DimmerConfig)
     tracked_apps: List[TrackedAppConfig] = Field(default_factory=list)
+    media: MediaConfig = Field(default_factory=MediaConfig)
+    telemetry: TelemetryConfig = Field(default_factory=TelemetryConfig)
+    audio: AudioConfig = Field(default_factory=AudioConfig)
 
 
 def _resolve_config_path(config_path: Path | str | None = None) -> Path:
@@ -119,6 +211,11 @@ __all__ = [
     "StealthConfig",
     "DimmerConfig",
     "TrackedAppConfig",
+    "MediaServiceConfig",
+    "MediaConfig",
+    "TelemetryCardConfig",
+    "TelemetryConfig",
+    "AudioConfig",
     "AppConfig",
     "load_config",
     "save_config",

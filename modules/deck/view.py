@@ -140,6 +140,7 @@ class DeckView(TouchModuleView):
         )
         self._custom_sound_engine = (sound_engine is not None)
         self.sound_engine = sound_engine or DeckSoundEngine(parent=self)
+        self._apply_panel_sound_device_from_config()
 
         # Инварианты геометрии и фокуса
         self.setObjectName("DeckView")
@@ -235,6 +236,8 @@ class DeckView(TouchModuleView):
             bus.sensors_updated.connect(self._on_sensors_updated)
             bus.deck_page_changed.connect(self._on_deck_page_changed)
             bus.deck_config_updated.connect(self._on_deck_config_updated)
+            bus.app_config_updated.connect(self._on_app_config_updated)
+            bus.audio_config_updated.connect(self._on_audio_config_updated)
             self._eventbus_connected = True
 
     def _unsubscribe_eventbus(self) -> None:
@@ -264,7 +267,46 @@ class DeckView(TouchModuleView):
                 bus.deck_config_updated.disconnect(self._on_deck_config_updated)
             except Exception:
                 pass
+            try:
+                bus.app_config_updated.disconnect(self._on_app_config_updated)
+            except Exception:
+                pass
+            try:
+                bus.audio_config_updated.disconnect(self._on_audio_config_updated)
+            except Exception:
+                pass
             self._eventbus_connected = False
+
+    def _apply_panel_sound_device_from_config(self) -> None:
+        """Загружает выбранное аудиоустройство и громкость для звуков панели из AppConfig."""
+        try:
+            from modules.settings.config import load_config
+
+            cfg = load_config()
+            if hasattr(self, "sound_engine") and self.sound_engine is not None:
+                self.sound_engine.set_audio_device(cfg.audio.panel_sound_device_id)
+                self.sound_engine.set_volume(cfg.audio.panel_sound_volume / 100.0)
+        except Exception as exc:
+            logger.debug("Не удалось применить устройство звука панели из конфига: %s", exc)
+
+    def _on_app_config_updated(self, payload: dict) -> None:
+        """Обновляет устройство и громкость звуков панели при сохранении общих настроек."""
+        if not isinstance(payload, dict):
+            return
+        audio_data = payload.get("audio")
+        if isinstance(audio_data, dict) and hasattr(self, "sound_engine") and self.sound_engine is not None:
+            self.sound_engine.set_audio_device(audio_data.get("panel_sound_device_id"))
+            if "panel_sound_volume" in audio_data:
+                self.sound_engine.set_volume(float(audio_data["panel_sound_volume"]) / 100.0)
+
+    def _on_audio_config_updated(self, payload: dict) -> None:
+        """Обновляет устройство и громкость звуков панели при обновлении AudioConfig."""
+        if not isinstance(payload, dict) or not hasattr(self, "sound_engine") or self.sound_engine is None:
+            return
+        if "panel_sound_device_id" in payload:
+            self.sound_engine.set_audio_device(payload.get("panel_sound_device_id"))
+        if "panel_sound_volume" in payload:
+            self.sound_engine.set_volume(float(payload["panel_sound_volume"]) / 100.0)
 
     def get_display_pages(self) -> list[DeckPageConfig]:
         """

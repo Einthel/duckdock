@@ -60,14 +60,26 @@ class AdBlockInterceptor(QWebEngineUrlRequestInterceptor):
     )
 
     AUTH_DOMAINS: Tuple[str, ...] = (
-        "accounts.google.com",
-        "accounts.youtube.com",
+        "accounts.google.",
+        "accounts.youtube.",
+        "signin.google.",
+        "myaccount.google.",
     )
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._enabled = True
         self._blocked_count = 0
         self._auth_spoof_count = 0
+
+    @property
+    def enabled(self) -> bool:
+        """Включена ли блокировка рекламных URL."""
+        return self._enabled
+
+    def set_enabled(self, enabled: bool) -> None:
+        """Включает или отключает блокировку рекламных URL."""
+        self._enabled = bool(enabled)
 
     @property
     def blocked_count(self) -> int:
@@ -115,11 +127,11 @@ class AdBlockInterceptor(QWebEngineUrlRequestInterceptor):
         """
         try:
             req_url = info.requestUrl().toString()
-            if self.is_blocked_url(req_url):
+            if self._enabled and self.is_blocked_url(req_url):
                 info.block(True)
                 self._blocked_count += 1
             elif self.is_auth_url(req_url):
-                # Подменяем заголовок на Firefox для беспрепятственного прохождения логина
+                # Подменяем заголовок на Firefox для шлюзов авторизации Google
                 info.setHttpHeader(b"User-Agent", FIREFOX_UA.encode("ascii"))
                 self._auth_spoof_count += 1
         except Exception:
