@@ -1,6 +1,6 @@
 # DuckDock / TouchWM: Архитектурная спецификация модулей
 
-> **Статус:** v0.7.0 (Единый центр настроек `SettingsCenterWindow` на 27" экране — все 5 вкладок: `MediaSettingsTab` + статус учётных записей/OAuth, `TelemetrySettingsTab` + конструктор `SensorsView`, `DeckSettingsTab` / `DeckEditorWidget`, `AudioSettingsTab` + `eCapture` стек, `GeneralSettingsTab` + `app_config_updated`, Dark Obsidian v2, 586 тестов 100% PASS)  
+> **Статус:** v0.6.2 (Единый центр настроек `SettingsCenterWindow` на 27" экране — все 5 вкладок: `MediaSettingsTab` + статус учётных записей/OAuth, `TelemetrySettingsTab` + конструктор `SensorsView`, `DeckSettingsTab` / `DeckEditorWidget`, `AudioSettingsTab` + `eCapture` стек, `GeneralSettingsTab` + `app_config_updated`, Dark Obsidian v2, 586 тестов 100% PASS)  
 > **Целевая среда:** Windows 10/11 x64, 27" Primary (dGPU) + 7" 1024×600 JRP7813S Touchscreen (iGPU AMD Radeon Graphics).
 
 ---
