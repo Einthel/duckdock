@@ -582,12 +582,22 @@ class DeckLeftSection(QFrame):
     def _on_media_state_changed(self, state: dict) -> None:
         title = state.get("title", "")
         artist = state.get("artist", "")
+        source_app = state.get("source_app", "")
         self._is_playing = bool(state.get("is_playing", False))
 
         if title:
             self.lbl_title.set_track_text(title)
-        if artist:
+        if artist and source_app:
+            self.lbl_artist.setText(f"{artist} · {source_app}")
+        elif artist:
             self.lbl_artist.setText(artist)
+        elif source_app:
+            self.lbl_artist.setText(source_app)
+
+        if title and source_app:
+            self.setToolTip(f"{title} — {source_app}")
+        elif title:
+            self.setToolTip(title)
 
         self.btn_play.setText("⏸" if self._is_playing else "▶")
 

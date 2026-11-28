@@ -452,6 +452,8 @@ class MainWindow(QMainWindow):
                     qapp.removeEventFilter(self.touch_filter)
                 except Exception:
                     pass
+        if hasattr(self, "page_yt") and hasattr(self.page_yt, "cleanup"):
+            self.page_yt.cleanup()
         if hasattr(self, "page_sensors") and hasattr(self.page_sensors, "cleanup"):
             self.page_sensors.cleanup()
         if hasattr(self, "page_deck") and hasattr(self.page_deck, "cleanup"):

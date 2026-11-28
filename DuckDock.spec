@@ -8,6 +8,7 @@ datas = [
     ('D:/Projects_X/duckdock/resources/css', 'resources/css'),
     ('D:/Projects_X/duckdock/resources/js', 'resources/js'),
     ('D:/Projects_X/duckdock/resources/deck', 'resources/deck'),
+    ('D:/Projects_X/duckdock/locales', 'locales'),
 ]
 binaries = []
 hiddenimports = [
@@ -27,10 +28,19 @@ hiddenimports = [
     'comtypes',
     'pydantic',
     'pydantic_core',
+    'winrt',
+    'winrt.runtime',
+    'winrt.system',
+    'winrt.windows.foundation',
+    'winrt.windows.foundation.collections',
+    'winrt.windows.media.control',
+    'winrt.windows.storage.streams',
 ]
 tmp_ret = collect_all('pythonnet')
 datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
 tmp_ret = collect_all('pycaw')
+datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
+tmp_ret = collect_all('winrt')
 datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
 
 

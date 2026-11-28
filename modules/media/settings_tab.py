@@ -52,7 +52,6 @@ except ImportError:
 OAUTH_PRESETS = (
     ("youtube", "https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Fmusic.youtube.com"),
     ("twitch", "https://www.twitch.tv/login"),
-    ("yandex_music", "https://passport.yandex.ru/auth?retpath=https%3A%2F%2Fmusic.yandex.ru"),
 )
 
 
@@ -226,14 +225,14 @@ class MediaSettingsTab(BaseSettingsTab):
         self.grp_accounts = QGroupBox(container)
         acc_vbox = QVBoxLayout(self.grp_accounts)
 
-        self.tbl_accounts = QTableWidget(3, 4, self.grp_accounts)
+        self.tbl_accounts = QTableWidget(2, 4, self.grp_accounts)
         self.tbl_accounts.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
         self.tbl_accounts.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeToContents)
         self.tbl_accounts.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
         self.tbl_accounts.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeToContents)
         self.tbl_accounts.setEditTriggers(QTableWidget.NoEditTriggers)
         self.tbl_accounts.setSelectionMode(QTableWidget.NoSelection)
-        self.tbl_accounts.setFixedHeight(132)
+        self.tbl_accounts.setFixedHeight(104)
         acc_vbox.addWidget(self.tbl_accounts)
 
         oauth_btns_row = QHBoxLayout()
@@ -245,17 +244,12 @@ class MediaSettingsTab(BaseSettingsTab):
         self.btn_login_twitch.setProperty("class", "center-action-btn")
         self.btn_login_twitch.clicked.connect(lambda: self.open_oauth_dialog(OAUTH_PRESETS[1][1], "twitch"))
 
-        self.btn_login_yandex = QPushButton(self.grp_accounts)
-        self.btn_login_yandex.setProperty("class", "center-action-btn")
-        self.btn_login_yandex.clicked.connect(lambda: self.open_oauth_dialog(OAUTH_PRESETS[2][1], "yandex_music"))
-
         self.btn_refresh_accounts = QPushButton(self.grp_accounts)
         self.btn_refresh_accounts.setProperty("class", "center-action-btn")
         self.btn_refresh_accounts.clicked.connect(self.refresh_account_statuses)
 
         oauth_btns_row.addWidget(self.btn_login_yt)
         oauth_btns_row.addWidget(self.btn_login_twitch)
-        oauth_btns_row.addWidget(self.btn_login_yandex)
         oauth_btns_row.addStretch(1)
         oauth_btns_row.addWidget(self.btn_refresh_accounts)
         acc_vbox.addLayout(oauth_btns_row)
@@ -401,6 +395,7 @@ class MediaSettingsTab(BaseSettingsTab):
         dlg.exec()
         print(f"[MediaAuth] OAuthDialog closed for service={service_id}, refreshing statuses...", flush=True)
         self.refresh_account_statuses()
+        bus.media_auth_updated.emit()
         return dlg
 
     def refresh_account_statuses(self) -> None:
@@ -417,7 +412,6 @@ class MediaSettingsTab(BaseSettingsTab):
         rows = (
             ("youtube", t("settings.center.media.svc_youtube")),
             ("twitch", t("settings.center.media.svc_twitch")),
-            ("yandex_music", t("settings.center.media.svc_yandex")),
         )
         for row_idx, (svc_id, svc_label) in enumerate(rows):
             info = statuses.get(svc_id, {})
@@ -465,6 +459,7 @@ class MediaSettingsTab(BaseSettingsTab):
         WebProfileManager.get_instance().clear_cookies()
         self.lbl_storage_status.setText(t("settings.center.media.cookies_cleared"))
         self.refresh_account_statuses()
+        bus.media_auth_updated.emit()
 
     def _on_zoom_changed(self, value: int) -> None:
         self.lbl_zoom_val.setText(f"{value}%")
@@ -548,7 +543,6 @@ class MediaSettingsTab(BaseSettingsTab):
         ])
         self.btn_login_yt.setText(t("settings.center.media.login_youtube"))
         self.btn_login_twitch.setText(t("settings.center.media.login_twitch"))
-        self.btn_login_yandex.setText(t("settings.center.media.login_yandex"))
         self.btn_refresh_accounts.setText(t("settings.center.media.refresh_accounts"))
         self.refresh_account_statuses()
         self.edt_custom_auth_url.setPlaceholderText(t("settings.center.media.custom_url_placeholder"))

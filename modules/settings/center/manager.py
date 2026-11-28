@@ -80,7 +80,10 @@ class SettingsCenterManager:
           - DuckDock на 7" экране сохраняет свойство WS_EX_NOACTIVATE и Qt.NoFocus.
         """
         with cls._lock:
-            if cls._center_window is not None and not _is_widget_valid(cls._center_window):
+            if cls._center_window is not None and (
+                not _is_widget_valid(cls._center_window)
+                or getattr(cls._center_window, "_is_cleaned_up", False)
+            ):
                 cls._center_window = None
 
             if cls._center_window is None:
@@ -136,7 +139,11 @@ class SettingsCenterManager:
     def get_instance(cls) -> Optional[QWidget]:
         """Возвращает активный экземпляр SettingsCenterWindow или None, если окно закрыто."""
         with cls._lock:
-            if cls._center_window is not None and _is_widget_valid(cls._center_window):
+            if (
+                cls._center_window is not None
+                and _is_widget_valid(cls._center_window)
+                and not getattr(cls._center_window, "_is_cleaned_up", False)
+            ):
                 return cls._center_window
             return None
 

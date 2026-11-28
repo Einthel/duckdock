@@ -1,0 +1,173 @@
+{
+  "tabs": [
+    {
+      "id": "custom_tab_37d5a259",
+      "title": "Приложения",
+      "icon": "💻"
+    },
+    {
+      "id": "custom_tab_3e48ba5c",
+      "title": "Действия",
+      "icon": "⚙️"
+    }
+  ],
+  "items": [
+    {
+      "id": "custom_btn_5d82cd46",
+      "tab_id": "custom_tab_37d5a259",
+      "title": "Hyper",
+      "icon": "resources/deck/custom_icons/69086569.png",
+      "color_accent": "#10b981",
+      "status_source": null,
+      "sound_override": null,
+      "action": {
+        "action_type": "launch",
+        "params": {
+          "target": "C:/Program Files/HyperHDR/bin/hyperhdr.exe",
+          "args": [],
+          "working_dir": null,
+          "kind": "app",
+          "detached": true
+        }
+      },
+      "keywords": [
+        "Hyper"
+      ]
+    },
+    {
+      "id": "custom_btn_f04de08a",
+      "tab_id": "custom_tab_37d5a259",
+      "title": "sec",
+      "icon": "resources/deck/icons/deck/images.png",
+      "color_accent": "#38bdf8",
+      "status_source": null,
+      "sound_override": null,
+      "action": {
+        "action_type": "launch",
+        "params": {
+          "target": "C:/Program Files/VanDyke Software/SecureCRT/SecureCRT.exe",
+          "args": [],
+          "working_dir": null,
+          "kind": "app",
+          "detached": true
+        }
+      },
+      "keywords": [
+        "sec"
+      ]
+    },
+    {
+      "id": "custom_btn_bad620c8",
+      "tab_id": "custom_tab_37d5a259",
+      "title": "Telegram",
+      "icon": "resources/deck/icons/deck/telegramm.png",
+      "color_accent": "#10b981",
+      "status_source": null,
+      "sound_override": null,
+      "action": {
+        "action_type": "launch",
+        "params": {
+          "target": "C:/Users/nexus/AppData/Roaming/Telegram Desktop/Telegram.exe",
+          "args": [],
+          "working_dir": null,
+          "kind": "app",
+          "detached": true
+        }
+      },
+      "keywords": [
+        "Мои кнопки"
+      ]
+    },
+    {
+      "id": "custom_btn_91821619",
+      "tab_id": "custom_tab_3e48ba5c",
+      "title": "buferr",
+      "icon": "resources/deck/icons/deck/bell.svg",
+      "color_accent": "#a855f7",
+      "status_source": null,
+      "sound_override": null,
+      "action": {
+        "action_type": "hotkey",
+        "params": {
+          "keys": [
+            "win",
+            "v"
+          ],
+          "mode": "press",
+          "toggle_keys": []
+        }
+      },
+      "keywords": [
+        "buferr"
+      ]
+    },
+    {
+      "id": "custom_btn_c418ecb3",
+      "tab_id": "custom_tab_3e48ba5c",
+      "title": "video",
+      "icon": "resources/deck/icons/deck/rec.png",
+      "color_accent": "#38bdf8",
+      "status_source": null,
+      "sound_override": null,
+      "action": {
+        "action_type": "hotkey",
+        "params": {
+          "keys": [
+            "ctrl",
+            "shift",
+            "f12"
+          ],
+          "mode": "press",
+          "toggle_keys": []
+        }
+      },
+      "keywords": [
+        "video"
+      ]
+    },
+    {
+      "id": "custom_btn_dc372886",
+      "tab_id": "custom_tab_3e48ba5c",
+      "title": "shot",
+      "icon": "resources/deck/icons/deck/screenshot.png",
+      "color_accent": "#38bdf8",
+      "status_source": null,
+      "sound_override": null,
+      "action": {
+        "action_type": "hotkey",
+        "params": {
+          "keys": [
+            "ctrl",
+            "shift",
+            "f11"
+          ],
+          "mode": "press",
+          "toggle_keys": []
+        }
+      },
+      "keywords": [
+        "shot"
+      ]
+    },
+    {
+      "id": "custom_btn_80aff52c",
+      "tab_id": "custom_tab_3e48ba5c",
+      "title": "HDR",
+      "icon": "resources/deck/custom_icons/hdr.png",
+      "color_accent": "#38bdf8",
+      "status_source": null,
+      "sound_override": null,
+      "action": {
+        "action_type": "hotkey",
+        "params": {
+          "keys": [],
+          "mode": "press",
+          "toggle_keys": []
+        }
+      },
+      "keywords": [
+        "HDR"
+      ]
+    }
+  ]
+}

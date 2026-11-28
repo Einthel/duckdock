@@ -5,9 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.3] - 2026-11-29
+
+### Added
+
+- **Universal Media & SMTC Hub (`modules/media/`, `.md/deck/plans/01_universal_media_smtc.md`)**:
+  - **Модели и WinRT SMTC-мост (`modules/media/models.py`, `modules/media/smtc_bridge.py`)**: Pydantic v2 DTO (`MediaTrackState`, `SmtcSessionInfo`), асинхронный `SmtcBridge` в выделенном `asyncio`-потоке с `HAS_WINRT` fallback, Anti-Echo Guard (фильтрация собственного процесса и `QtWebEngineProcess`), сжатием обложек через `QImage` (`<= 128×128 px`) и LRU-кэшем (32 записи), а также fallback `try_pause_async()` / `try_play_async()` для `toggle_play`.
+  - **Координатор и шина событий (`modules/media/coordinator.py`, `core/event_bus.py`)**: сигналы `media_sessions_updated`, `media_source_selected`, `media_auth_updated`; `MediaCoordinator` с арбитражем `embedded` vs `smtc`, дифф-эмиссией `bus.media_state_changed` и эксклюзивной маршрутизацией `bus.media_action_requested`.
+  - **`MediaHubView` (`modules/media/view.py`)**: эволюция `YouTubeView` → `MediaHubView` (с алиасом `YouTubeView = MediaHubView`), переключатель `Веб` | `Сейчас играет` (`QStackedWidget`), экран `Now Playing` (обложка `160×160`, бейдж `source_app`, кнопки `⏮ ⏯ ⏭` `>= 56×56 px`, выбор источника и список SMTC-сессий), отображение `source_app` в `DeckLeftSection` и `MiniMediaBar`, переводы `media.hub.*` и `media.smtc.*` в `locales/ru.json` и `locales/en.json`.
+  - **Тестирование**: добавлены `tests/modules/media/test_smtc_bridge.py`, `tests/modules/media/test_media_coordinator.py`, `tests/modules/media/test_media_hub_view.py`.
+
+### Changed
+
+- **Упрощение панели медиа и отказ от веб-OAuth Яндекс.Музыки (`modules/media/view.py`, `modules/media/settings_tab.py`, `modules/media/web_profile.py`, `config.json`)**:
+  - Скрыта дублирующая кнопка `btn_login` на верхней панели `quick_bar`; реализована автоперезагрузка веб-страницы по `bus.media_auth_updated` после входа/сброса cookies в Настройках.
+  - Удалены веб-интеграция и OAuth-пресет Яндекс.Музыки (из-за отсутствия AAC в стоковом PySide6 `QtWebEngine`); управление приложением Яндекс.Музыки (`ru.yandex.desktop.music`) переведено на системный WinRT SMTC.
+- **Сборка PyInstaller (`DuckDock.spec`, `build_exe.py`)**: добавлены `collect_all('winrt')`, `hiddenimports` для `winrt.*` и упаковка каталога `locales`.
+
+### Fixed
+
+- **Кнопка «Воспроизведение / Пауза» в DuckDeck (`modules/deck/executors.py`)**: исправлен виртуальный код `MediaExecutor.VK_MAP["play_pause"]` с ошибочного `0xCD` на `0xB3` (`VK_MEDIA_PLAY_PAUSE`).
+
 ## [0.6.2] - 2026-11-28
 
 ### Added
+
 - **Единый центр настроек `SettingsCenterWindow` (`.md/deck/setting.md`, Этапы 1–5)**:
   - **Расширение Pydantic-схем (`modules/settings/config.py`)**: добавлены `MediaServiceConfig`, `MediaConfig`, `TelemetryCardConfig`, `TelemetryConfig`, `AudioConfig`, подключены в `AppConfig` через `Field(default_factory=...)` с обратной совместимостью для старых `config.json` и экспортом в `__all__`.
   - **Новые сигналы `EventBus` (`core/event_bus.py`)**: `app_config_updated`, `media_config_updated`, `telemetry_config_updated`, `audio_config_updated` (`Signal(dict)`).
@@ -20,12 +42,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Вкладка 5 (`GeneralSettingsTab`) и горячее применение**: редактирование `Language`, `DisplayConfig`, `StealthConfig`, `DimmerConfig`, `TrackedApps` и подписка `MainWindow` на `bus.app_config_updated`.
 
 ### Changed
+
 - **Вынос темы заголовка Win32**: `apply_immersive_dark_titlebar()` перенесена в `core/window_theme.py` с re-export в `modules/deck/editor/styles.py` для соблюдения Dependency Rule и Sibling Isolation.
 - **Тестирование и локализация**: добавлены переводы `settings.center.*` (100% паритет RU/EN), тесты `tests/core/test_config.py`, `tests/ui/test_settings_center.py`, `tests/ui/test_general_settings_tab.py`, `tests/modules/media/test_media_settings_tab.py`, `tests/modules/telemetry/test_telemetry_settings_tab.py` и unit-тесты аудиостека; исправлен импорт `MarqueeLabel`/`MiniMediaBar` в `tests/modules/media/test_youtube_view.py`; полный прогон `pytest tests/` — **586 passed**.
 
 ## [0.6.1] - 2026-11-26
 
 ### Fixed
+
 - **Барьер курсора `MouseBarrier` на HiDPI-мониторах (`core/mouse_barrier.py`, `ui/main_window.py`)**:
   - Устранено ошибочное ограничение курсора в левом верхнем прямоугольнике (например, `2048×1152` при масштабе Windows 125% на экране `2560×1440` или дефолтном `1920×1080`), возникавшее из-за передачи логических координат `QScreen.geometry()` в WinAPI `ClipCursor`.
   - В `MouseBarrier` добавлен метод `get_physical_primary_rect()` (через `MonitorFromPoint(..., MONITOR_DEFAULTTOPRIMARY)` + `GetMonitorInfoW` с fallback на `GetSystemMetrics`), автоопределение физических границ в `__init__` и метод `set_primary_rect()` с мгновенным переприменением активного `ClipCursor`.
@@ -35,6 +59,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.6.0] - 2026-11-25
 
 ### Added
+
 - **Кастомная библиотека кнопок и пользовательские вкладки (`modules/deck/custom_library.py`)**:
   - Реализовано хранилище `CustomLibraryStorage` (Pydantic v2 модели `CustomTabConfig`, `CustomButtonPreset`, `CustomLibraryData`) с атомарной записью в `config/deck_custom_library.json` (изолированно от системных пресетов).
   - В правой панели `ActionLibraryDrawer` добавлена кнопка `+ Вкладка` (`btnAddTab`), контекстное меню переименования/удаления вкладок (`ActionCategorySection`) и пользовательских карточек (`ActionItemWidget`).
@@ -42,6 +67,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - В `dto.py` добавлены `raw_title` и `is_custom` для обхода `t()` у пользовательских названий при сохранении 100% чистоты `test_i18n_linter.py`.
 
 ### Changed
+
 - **Переработка системы действий, инспектора и геометрии Dark Obsidian v2 (Фазы 0–5 по `.md/deck/edit_atrib2.md`)**:
   - **Модели, исполнители и пресеты**: удалён дефолтный список `devices` в `AudioActionParams`, полностью вычищен саундборд (`soundboard_play`/`soundboard_stop`, `SoundboardSubform`), оставлены 7 категорий пресетов с сериализацией `exclude_none=True`, `macro_sequence` сохранён как заготовка (`is_wip=True`). Синхронизированы `AudioExecutor`, `SystemActionParams` и передача `audio_manager` в тестовый запуск `▶`.
   - **8 чистых подформ инспектора (`ButtonPropertyForm`) и `DeckConfigAdapter`**: удалены `btn_presets_menu`, `LEGACY_ACTION_KEYS` и разрозненные подформы; реализованы 8 ортогональных подформ (`HotkeySubform`, `LaunchSubform`, `AudioSubform` с DI-списком аудиоустройств, `MediaSubform`, `TextSubform`, `SystemSubform`, `DeckNavSubform`, `MacroSubform`) и чистая маршрутизация `stack_idx` без cross-contamination параметров.
@@ -49,11 +75,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Локализация и тестирование**: удалены устаревшие ключи `soundboard` и `actions_presets` из `locales/ru.json` и `locales/en.json`; все 552 теста (`pytest tests/`) и 6 проверок `test_i18n_linter.py` пройдены со статусом **100% PASS**.
 
 ### Fixed
+
 - **Рендеринг кастомных графических иконок в `DeckButtonWidget`**: внедрён полиморфный метод `_render_icon()` с проверкой файла (абсолютный путь, относительно `cwd` и `resources/`) и масштабированием `QPixmap` вместо вывода текстового пути на экран.
 
 ## [0.5.10] - 2026-11-24
 
 ### Fixed
+
 - **Архитектурная стабилизация редактора кнопок DuckDeck (Фазы 1–5 по `.md/deck/edit_atrib1.md`)**:
   - **Разрыв циклического импорта и коллизии хоткеев**: ленивый импорт DTO в `presets.py`, инверсия приоритета `norm_type == "hotkey"` в `DeckConfigAdapter.dto_to_slot`, принудительный сброс `hotkey` при выборе других примитивов в `ButtonPropertyForm` и при Drag-and-Drop.
   - **Единый источник правды (SSOT) и чистка каталога**: `actions_registry.py` (`get_default_action_catalog()`) переведен на фасад над `ActionPresetsRegistry.get_categories_dto()`; удалены фантомные действия (`create_folder`, `brightness`, `page_indicator`, `folder_open`); `switch_profile` заблокирован заглушкой под будущие авто-профили; `macro_sequence` помечен как WIP (`is_wip=True`, opacity `0.5`, блокировка клика и DND).
@@ -64,6 +92,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.5.9] - 2026-11-24
 
 ### Changed
+
 - **Архивирование и консолидация дорожных карт DuckDeck**:
   - Документы `edit_action.md` (первоначальный аудит дефектов) и `edit_deckv2.md` (генеральный мастер-план) перенесены в архив `.md/.archive/deck/` в связи со 100% выполнением Спринтов 6–7 и декомпозицией оставшихся задач.
   - В качестве единых актуальных дорожных карт зафиксированы:
@@ -77,6 +106,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.5.8] - 2026-11-24
 
 ### Added
+
 - **Контекстное меню кнопок в редакторе DuckDeck (`EditorGridCell`)**:
   - Вызов по нажатию правой кнопки мыши (ПКМ) или клавише вызова меню на любой из 10 ячеек сетки.
   - Автоматическая подсветка и фокусировка ячейки в `KeyPropertyInspector` при клике ПКМ.
@@ -86,6 +116,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - 100% двуязычная локализация RU/EN (`deck.editor.canvas.context_menu.*`) с паритетом ключей.
 
 ### Fixed
+
 - **Сквозная интеграция очистки слота холста (`ClearSlotCommand` в UndoStack)**:
   - В `EditorGridCell` реализован сигнал `clear_requested(slot_index)`.
   - В `DeckCanvasWidget` добавлен сигнал `slot_clear_requested(slot_index)`.
@@ -96,12 +127,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.5.7] - 2026-11-23
 
 ### Added
+
 - **Предустановки URL и приложений в реестре (`ActionPresetsRegistry`)**:
   - Карточка `open_url` (`id="open_url"`, иконка 🔗, `target="https://"`, тип действия `launch` с `kind="url"`).
   - Карточка `launch_app` (`id="launch_app"`, иконка 🚀, тип действия `launch` с `kind="app"`).
   - Полная двуязычная локализация для новых пресетов в `locales/ru.json` и `locales/en.json` (100% паритет ключей).
 
 ### Fixed
+
 - **Безопасный Drag-and-Drop в библиотеке действий редактора (`Pure DND Invariant`)**:
   - Устранено случайное автоматическое назначение карточки действия на первый свободный слот или замена выделенной кнопки при обычном клике на карточку в правой панели `ActionLibraryDrawer`.
   - Метод `_on_action_drawer_action_picked` нейтрализован (No-Op): клик по карточке в шторке не перезаписывает кнопки холста. Назначение шаблонов осуществляется строго через Drag & Drop в ячейку.
@@ -121,6 +154,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.5.6] - 2026-11-23
 
 ### Added
+
 - **Реорганизация действий DuckDeck и эталонная матрица пресетов (Этапы 1–4, `.md/deck/deck_action.md`)**:
   - **8 базовых примитивов (`modules/deck/models.py`)**: Сокращение пространства действий до 8 ортогональных примитивов: `hotkey`, `launch`, `audio`, `media`, `text`, `system`, `deck_nav`, `macro` со строгой Pydantic v2 валидацией параметров без `Any`.
   - **Реестр пресетов `ActionPresetsRegistry` (`modules/deck/presets/`)**: Каталог из 6 категорий (`system_tools`, `audio_comm`, `media_control`, `apps_launch`, `navigation`, `macros`) и 20+ преднастроенных карточек с предзаполненными иконками, цветами акцента, статусами и параметрами.
@@ -136,6 +170,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.5.5] - 2026-11-22
 
 ### Added
+
 - **Кастомизация типографики и всплывающее меню шрифтов (Спринт 7.1, `FontCustomizationPopover`)**:
   - Создан компонент `FontCustomizationPopover(QWidget)` с флагами `Qt.Popup | Qt.FramelessWindowHint`, `Qt.WA_ShowWithoutActivating` и `Qt.NoFocus`, строго сохраняющий инвариант Stealth Focus без отбора активности у основного 27" монитора.
   - Настройка размера шрифта заголовка (9, 11, 13, 15 px), выравнивания (снизу, по центру, сверху), цветовых чипов (5 фирменных свотчей + Reset) и опции скрытия заголовка (`hide_title`).
@@ -160,6 +195,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.5.4] - 2026-11-22
 
 ### Added
+
 - **DuckDeck Editor Undo/Redo Engine & Safe UX (`modules/deck/editor/commands.py`, `window.py`)**:
   - Атомарные команды `QUndoCommand`: `AssignActionCommand` (назначение действия из каталога), `ClearSlotCommand` (очистка корзиной), `SwapButtonsCommand` (обмен и копирование с зажатым `Ctrl`), `UpdatePropertyCommand` (реактивное изменение свойств).
   - Стек истории `QUndoStack` с привязкой к хоткеям `Ctrl+Z`, `Ctrl+Y`, `Ctrl+Shift+Z`.
@@ -181,6 +217,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.5.3] - 2026-11-22
 
 ### Added
+
 - **DuckDeck Editor Ergonomics & Live Autosave (Доработки редактора и верстки)**:
   - **Автосохранение при смене страниц (`modules/deck/editor/window.py`)**:
     - Интеллектуальное автосохранение `save_configuration()` при перелистывании страниц в пагинаторе, клике на кнопку `+` и удаленной смене страниц с сенсорной панели DuckDeck (срабатывает только при наличии несохраненных изменений `_is_dirty`).
@@ -248,6 +285,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.5.2] - 2026-11-22
 
 ### Added
+
 - **DuckDeck Editor Core & I/O Integration (Спринт 2 из `.md/deck/edit_func.md`)**:
   - **Singleton-менеджер жизненного цикла (`modules/deck/editor/manager.py`)**:
     - Класс `DeckEditorManager` (потокобезопасный синглтон с методами `open_editor()`, `get_instance()`, `close_editor()`).
@@ -276,6 +314,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.5.1] - 2026-11-22
 
 ### Added
+
 - **Dark Obsidian v2 Design System & Editor Polish (Спринт 1 из `.md/deck/edit_func.md`)**:
   - **4-уровневая система поверхностей и палитра Slate (`modules/deck/editor/styles.py`)**:
     - Внедрены токены поверхностей `SURFACE_0_CANVAS` (`#0b0d13`), `SURFACE_1_PANEL` (`#0f141f`), `SURFACE_2_CARD` (`#141924`), `SURFACE_3_HOVER` (`#1c2940`).
@@ -302,6 +341,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.5.0] - 2026-11-21
 
 ### Added
+
 - **DuckDeck Button & Touchbar Editor (WYSIWYG Configurator, Фазы 1–6 из `.md/deck/edit_but.md`)**:
   - **Каркас окна и стилизация (`modules/deck/editor/window.py`, `styles.py`)**:
     - Класс `DeckEditorWindow` (1080×740, min 960×640) с двухпанельной компоновкой `QSplitter` (соотношение 70/30: рабочая область 756 px / библиотека действий 324 px, `childrenCollapsible=False`).
@@ -347,6 +387,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.4.2] - 2026-11-20
 
 ### Added
+
 - **Подсистема интернационализации (I18n) и сквозная локализация интерфейса (Фазы 1–4)**:
   - **Ядро `core/i18n` (Foundation Layer)**:
     - `I18nManager` (Singleton) с потокобезопасным кэшем, развертыванием словарей в плоскую структуру dot-notation ($O(1)$ поиск) и предзагрузкой `locales/ru.json` и `locales/en.json`.
@@ -376,6 +417,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.4.1] - 2026-11-19
 
 ### Added
+
 - **DuckDeck v0.4.1 (Этап 4: Режим заглушек Stubs Mode, звуковой движок DeckSoundEngine и DoD верификация)**:
   - **Stubs Mode (`simulation_mode`)**:
     - В `modules/deck/action_dispatcher.py` внедрен флаг `simulation_mode: bool = False`.
@@ -402,12 +444,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     - Тест-сьют увеличен со 165 до **181 теста (100% PASS)**.
 
 ### Fixed
+
 - **Стабилизация тайминга анимации диммера**:
   - В `tests/unit/test_dimmer.py` оптимизировано ожидание завершения анимации `DimmerOverlay` при высокой нагрузке на процессор во время прогона полного тест-сьюта.
 
 ## [0.4.0] - 2026-11-16
 
 ### Added
+
 - **DuckDeck v0.4.0 (Этапы 1–3: Архитектурный фундамент, интерактивная панель и кинематика свайпа)**:
   - **Этап 1: Раскладка 2×5 и спецификация ресурсов:**
     - `core/event_bus.py`:
@@ -456,23 +500,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     - Выделение переиспользуемых независимых UI-компонентов: `touch_slider.py` (`TouchSlider`), `marquee_label.py` (`MarqueeLabel`), `sparkline.py` (`SparklineWidget`).
 
 ### Changed
-  - **Shell Integration & Direct Imports**:
-    - `main.py`: переключен на прямой импорт `load_config` из `modules.settings.config`.
-    - `ui/main_window.py`: переключен на прямые импорты представлений экранов из `modules.*.view` (`SensorsView`, `YouTubeView`, `AudioMixerView`, `DeckView`) и конфигурации `AppConfig` из `modules.settings.config`.
-    - `ui/sidebar.py`: переключен на прямой импорт `MiniMediaBar` из `modules.media.widgets.mini_media_bar`.
-  - **Decoupling Audio & Deck**:
-    - Полностью устранена циклическая зависимость между `AudioManager` и `DeckActionDispatcher`.
-    - Модель `AudioDeviceInfo` перемещена в `modules/audio/models.py`.
-    - COM-драйвер `IPolicyConfigClient` изолирован в `modules/audio/platform/device_switcher.py`.
-  - **Re-export Shims & Backward Compatibility**:
-    - Организованы прозрачные фасады обратной совместимости в `core/` и `ui/modules/` с динамическим алиасингом `sys.modules`, сохранившие 100% работоспособность всех внешних потребителей и тестов без регрессий.
-  - `pyproject.toml`:
-    - Версия обновлена до `0.4.0`.
-    - Сконфигурирован линтер ruff: исключения служебных папок, правила `E`, `F`, `W`, per-file-ignores для `main.py`, shims и тестов.
+
+- **Shell Integration & Direct Imports**:
+  - `main.py`: переключен на прямой импорт `load_config` из `modules.settings.config`.
+  - `ui/main_window.py`: переключен на прямые импорты представлений экранов из `modules.*.view` (`SensorsView`, `YouTubeView`, `AudioMixerView`, `DeckView`) и конфигурации `AppConfig` из `modules.settings.config`.
+  - `ui/sidebar.py`: переключен на прямой импорт `MiniMediaBar` из `modules.media.widgets.mini_media_bar`.
+- **Decoupling Audio & Deck**:
+  - Полностью устранена циклическая зависимость между `AudioManager` и `DeckActionDispatcher`.
+  - Модель `AudioDeviceInfo` перемещена в `modules/audio/models.py`.
+  - COM-драйвер `IPolicyConfigClient` изолирован в `modules/audio/platform/device_switcher.py`.
+- **Re-export Shims & Backward Compatibility**:
+  - Организованы прозрачные фасады обратной совместимости в `core/` и `ui/modules/` с динамическим алиасингом `sys.modules`, сохранившие 100% работоспособность всех внешних потребителей и тестов без регрессий.
+- `pyproject.toml`:
+  - Версия обновлена до `0.4.0`.
+  - Сконфигурирован линтер ruff: исключения служебных папок, правила `E`, `F`, `W`, per-file-ignores для `main.py`, shims и тестов.
 
 ## [0.3.0] - 2026-11-15
 
 ### Added
+
 - **Спринт 5: Сенсорная макро-панель DuckDeck и управление аудиоустройствами**:
   - `core/deck/`:
     - Модели данных `models.py`: Pydantic V2 схемы конфигурации DuckDeck (`DeckRootConfig`, `DeckPageConfig`, `DeckButtonConfig`, `DeckActionConfig`), типы параметров (`HotkeyParams`, `ProcessParams`, `HttpParams`, `ScreenshotParams`, `AudioDeviceParams`, `SystemParams`), типизированное представление `AudioDeviceInfo`.
@@ -504,21 +550,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     - Интеграционный тест `tests/integration/test_deck_integration.py` (сквозная проверка маршрутизации сигналов, микшера и DuckDeck).
 
 ### Changed
-  - `ui/main_window.py`:
-    - Заменена статическая заглушка `page_happ` на интерактивную макро-панель `DeckView`.
-    - Добавлен жизненный цикл `cleanup()` при закрытии окна.
-  - `config.json`:
-    - Удален устаревший процесс `happ` из списка `tracked_apps`.
-  - `core/audio_manager.py`:
-    - Интегрированы методы управления дефолтными эндпоинтами (`get_playback_devices`, `set_default_playback_device`, `toggle_playback_device`).
-    - Добавлено управление состоянием микрофона (`is_mic_muted`, `set_mic_mute`, `toggle_mic_mute`).
-    - Добавлено кэширование и метод `invalidate_cache()`.
-  - `core/event_bus.py`:
-    - Добавлены сигналы `playback_device_changed(device_name, device_id)` и `mic_mute_changed(is_muted)`.
+
+- `ui/main_window.py`:
+  - Заменена статическая заглушка `page_happ` на интерактивную макро-панель `DeckView`.
+  - Добавлен жизненный цикл `cleanup()` при закрытии окна.
+- `config.json`:
+  - Удален устаревший процесс `happ` из списка `tracked_apps`.
+- `core/audio_manager.py`:
+  - Интегрированы методы управления дефолтными эндпоинтами (`get_playback_devices`, `set_default_playback_device`, `toggle_playback_device`).
+  - Добавлено управление состоянием микрофона (`is_mic_muted`, `set_mic_mute`, `toggle_mic_mute`).
+  - Добавлено кэширование и метод `invalidate_cache()`.
+- `core/event_bus.py`:
+  - Добавлены сигналы `playback_device_changed(device_name, device_id)` и `mic_mute_changed(is_muted)`.
 
 ## [0.2.0] - 2026-11-14
 
 ### Added
+
 - **Спринт 6: Тач-жесты (Swipe Engine), кинетика Dimmer и автономная сборка**:
   - `core/touch_filter.py`:
     - Движок распознавания двухпальцевого вертикального свайпа (`TouchCursorFilter`):
@@ -539,29 +587,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     - 10 сценариев модульного тестирования синтетических тач-событий (свайпы вверх/вниз, таймауты, амплитуда, пинч/зум, циклический переключатель).
 
 ### Changed
-  - `ui/dimmer_overlay.py`:
-    - Кинетическая анимация изменения прозрачности через `QVariantAnimation` (200 мс, `QEasingCurve.Type.OutCubic`).
-    - Бинарный переключатель `toggle(target_level=0.50)` между 0.0 (день) и 0.50 (ночь).
-    - Плавный реверс анимации на лету при повторном нажатии без скачков.
-    - Оптимизация `paintEvent` (0% нагрузки на GPU при opacity=0.0).
-    - Строгое сохранение инвариантов `Qt.WA_TransparentForMouseEvents`, `Qt.WA_ShowWithoutActivating` и `Qt.NoFocus`.
-  - `config.json` & `core/config.py`:
-    - Значение `"night_mode_opacity"` обновлено с `0.85` до `0.50` (50% затемнение).
-  - `ui/showcase_view.py`:
-    - Управление ночным режимом строго через кнопку `🌙 Включить ночной режим (Диммер)` в разделе «Диагностика».
-    - Кнопка диммера удалена из сайдбара (`SidebarDock`) в соответствии со спецификацией.
-  - `core/config.py`, `core/web_profile.py`, `core/hardware_monitor.py`:
-    - Бесшовный fallback поиска конфигурации и ассетов (`config.json`, DLL, CSS, JS) при запуске из `--onedir` скомпилированного пакета (`sys.executable / sys._MEIPASS`).
-  - `tests/unit/test_dimmer.py`:
-    - 12 комплексных тестов кинетики анимации, смены направления на лету, устойчивости к быстрому клику и сквозной интеграции.
+
+- `ui/dimmer_overlay.py`:
+  - Кинетическая анимация изменения прозрачности через `QVariantAnimation` (200 мс, `QEasingCurve.Type.OutCubic`).
+  - Бинарный переключатель `toggle(target_level=0.50)` между 0.0 (день) и 0.50 (ночь).
+  - Плавный реверс анимации на лету при повторном нажатии без скачков.
+  - Оптимизация `paintEvent` (0% нагрузки на GPU при opacity=0.0).
+  - Строгое сохранение инвариантов `Qt.WA_TransparentForMouseEvents`, `Qt.WA_ShowWithoutActivating` и `Qt.NoFocus`.
+- `config.json` & `core/config.py`:
+  - Значение `"night_mode_opacity"` обновлено с `0.85` до `0.50` (50% затемнение).
+- `ui/showcase_view.py`:
+  - Управление ночным режимом строго через кнопку `🌙 Включить ночной режим (Диммер)` в разделе «Диагностика».
+  - Кнопка диммера удалена из сайдбара (`SidebarDock`) в соответствии со спецификацией.
+- `core/config.py`, `core/web_profile.py`, `core/hardware_monitor.py`:
+  - Бесшовный fallback поиска конфигурации и ассетов (`config.json`, DLL, CSS, JS) при запуске из `--onedir` скомпилированного пакета (`sys.executable / sys._MEIPASS`).
+- `tests/unit/test_dimmer.py`:
+  - 12 комплексных тестов кинетики анимации, смены направления на лету, устойчивости к быстрому клику и сквозной интеграции.
 
 ### Fixed
-  - Устранена потенциальная рассинхронизация тач-свайпов и мышиного клика.
-  - Обеспечен чистый импорт `sys` в модуле `core/web_profile.py`.
+
+- Устранена потенциальная рассинхронизация тач-свайпов и мышиного клика.
+- Обеспечен чистый импорт `sys` в модуле `core/web_profile.py`.
 
 ## [0.1.5] - 2026-11-14
 
 ### Added
+
 - **Спринт 5: Аппаратный мониторинг датчиков Ring 0 (LibreHardwareMonitor) и NOC-дашборд 944×600**:
   - `core/telemetry_model.py`:
     - Строго типизированный датакласс `TelemetrySnapshot` для контракта аппаратной телеметрии:
@@ -601,26 +652,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     - Двухуровневый NOC-дашборд в рабочей области 944×600:
       - **Header Bar (36px):** Живой статус-индикатор драйвера (`● LibreHardwareMonitor Ring 0` / `● Fallback psutil`), UAC badge, системный Uptime в часах/минутах.
       - **Верхний ярус (Hero Cards 2× ~250px):**
-        - *CPU Master Card:* крупная температура Tctl/Tdie (36px с цветовой индикацией), загрузка ядер %, частота GHz, Package Power W, обороты AIO Pump / CPU Fan RPM, 60s живой Sparkline.
-        - *GPU Master Card:* крупная температура dGPU и Hotspot, загрузка %, VRAM Bar (занято/всего ГБ), энергопотребление W, кулеры Fan RPM, 60s живой Sparkline.
+        - _CPU Master Card:_ крупная температура Tctl/Tdie (36px с цветовой индикацией), загрузка ядер %, частота GHz, Package Power W, обороты AIO Pump / CPU Fan RPM, 60s живой Sparkline.
+        - _GPU Master Card:_ крупная температура dGPU и Hotspot, загрузка %, VRAM Bar (занято/всего ГБ), энергопотребление W, кулеры Fan RPM, 60s живой Sparkline.
       - **Нижний ярус (NOC Grid 4× ~220px):**
-        - *RAM DDR5 Card:* Занято / Всего ГБ, градиентный ProgressBar, мини-спарклайн динамики загрузки.
-        - *Network & Ping Card:* Download / Upload MB/s, Ping (мс), мини-спарклайн сетевой активности.
-        - *Storage NVMe Card:* Температура накопителя, % активности чтения/записи, бейдж накопителя.
-        - *Chassis & Motherboard Card:* Обороты корпусных вентиляторов, температура VRM, статус системы.
+        - _RAM DDR5 Card:_ Занято / Всего ГБ, градиентный ProgressBar, мини-спарклайн динамики загрузки.
+        - _Network & Ping Card:_ Download / Upload MB/s, Ping (мс), мини-спарклайн сетевой активности.
+        - _Storage NVMe Card:_ Температура накопителя, % активности чтения/записи, бейдж накопителя.
+        - _Chassis & Motherboard Card:_ Обороты корпусных вентиляторов, температура VRM, статус системы.
     - Соблюдение инварианта `Stealth Focus` (`Qt.NoFocus` на всех элементах).
   - Комплексный набор модульных тестов: `tests/unit/test_hardware_monitor.py`, `test_telemetry_model.py`, `test_telemetry_worker.py`, `test_telemetry_history.py`, `test_sparkline.py`, `test_sensors_view.py` (общее покрытие тестами расширено с 42 до 79 тестов, 100% pass).
 
 ## [0.1.4] - 2026-11-14
 
 ### Added
+
 - **Спринт 4: Полнофункциональный медиахаб YouTube на iGPU**:
   - `core/web_profile.py`:
     - Синглтон `WebProfileManager` постоянного изолированного профиля `DuckDock_WebProfile`.
     - Директории профиля в `%LOCALAPPDATA%/DuckDock/web_profile/storage` и `.../cache`.
     - Принудительная фиксация cookies авторизации Google (`ForcePersistentCookies`).
     - Ограничение дискового кэша до 256 МБ (`DiskHttpCache`).
-    - Подмена User-Agent на актуальный Desktop Chrome (Windows x64) для исключения ошибки авторизации *"This browser or app may not be secure"*.
+    - Подмена User-Agent на актуальный Desktop Chrome (Windows x64) для исключения ошибки авторизации _"This browser or app may not be secure"_.
     - Автоматическая инжекция скриптов тач-темы и блокировщика рекламы через `QWebEngineScript` (`DocumentReady`, `MainWorld`).
   - `core/web_interceptor.py`:
     - Сетевой перехватчик `AdBlockInterceptor` (`QWebEngineUrlRequestInterceptor`).
@@ -652,6 +704,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.1.3] - 2026-11-13
 
 ### Added
+
 - **Спринт 3: Модуль сенсорного аудиомикшера (PyCaw Windows Core Audio Mixer)**:
   - `core/audio_manager.py`:
     - Потокобезопасный фасад Windows Core Audio API (`pycaw`, `comtypes`).
@@ -672,6 +725,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.1.0] - 2026-11-13
 
 ### Added
+
 - Первичная архитектурная инициализация проекта по стандарту `PROJECT_BOOTSTRAP.md` (Архетип `desktop_gui`).
 - Конфигурации среды разработки VS Code (`settings.json`, `launch.json`, `extensions.json`).
 - Архитектурные правила и законы кодовой базы в `GEMINI.md`.

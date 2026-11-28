@@ -408,7 +408,7 @@ class WebProfileManager:
         """Возвращает статусы авторизации по всем поддерживаемым сервисам."""
         return {
             svc_id: self.get_account_status(svc_id)
-            for svc_id in ("youtube", "twitch", "yandex_music")
+            for svc_id in ("youtube", "twitch")
         }
 
 

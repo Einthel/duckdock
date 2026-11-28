@@ -756,6 +756,19 @@
     "status": {
       "not_playing": "Не воспроизводится",
       "waiting": "Ожидание медиа..."
+    },
+    "hub": {
+      "tab_web": "Веб",
+      "tab_now_playing": "Сейчас играет",
+      "no_track": "Нет активного трека",
+      "auto_source": "Автовыбор",
+      "source_embedded": "Встроенный плеер"
+    },
+    "smtc": {
+      "sessions_title": "ИСТОЧНИКИ МЕДИА (SMTC)",
+      "no_sessions": "Системные медиа-сессии не обнаружены",
+      "playing": "Играет",
+      "paused": "Пауза"
     }
   },
   "settings": {

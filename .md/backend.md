@@ -1,6 +1,6 @@
 # DuckDock / TouchWM: Архитектурная спецификация модулей
 
-> **Статус:** v0.6.2 (Единый центр настроек `SettingsCenterWindow` на 27" экране — все 5 вкладок: `MediaSettingsTab` + статус учётных записей/OAuth, `TelemetrySettingsTab` + конструктор `SensorsView`, `DeckSettingsTab` / `DeckEditorWidget`, `AudioSettingsTab` + `eCapture` стек, `GeneralSettingsTab` + `app_config_updated`, Dark Obsidian v2, 586 тестов 100% PASS)  
+> **Статус:** v0.6.3 (Universal Media & SMTC Hub: `MediaHubView` с режимами `Web | Now Playing`, `SmtcBridge` для WinRT SMTC, `MediaCoordinator` с арбитражем и дифф-эмиссией, фикс `VK_MEDIA_PLAY_PAUSE = 0xB3` в DuckDeck, упаковка `winrt.*` и `locales` в PyInstaller)  
 > **Целевая среда:** Windows 10/11 x64, 27" Primary (dGPU) + 7" 1024×600 JRP7813S Touchscreen (iGPU AMD Radeon Graphics).
 
 ---
@@ -56,9 +56,13 @@ flowchart TD
         subgraph ModMedia ["modules.media"]
             WP["web_profile.WebProfileManager"]
             ABI["interceptor.AdBlockInterceptor"]
+            SMTC["smtc_bridge.SmtcBridge (WinRT asyncio)"]
+            MCoord["coordinator.MediaCoordinator"]
             MBar["widgets.mini_media_bar.MiniMediaBar"]
-            MView["view.YouTubeView (TouchModuleView)"]
+            MView["view.MediaHubView (TouchModuleView)"]
             WP --> ABI
+            MView --> MCoord
+            MCoord --> SMTC
         end
 
         subgraph ModDeck ["modules.deck"]
@@ -207,12 +211,15 @@ flowchart TD
 - `models.TelemetrySnapshot`: Типизированная схема метрик CPU, GPU, RAM, Storage, Fan, Net, Ping.
 - `view.SensorsView(TouchModuleView)`: Полноэкранный NOC-дашборд 944×600 (Hero-карточки CPU/GPU, NOC-сетка RAM/Net/SSD/Chassis, графики Sparkline).
 
-### `modules.media` — Сенсорный медиаплеер YouTube и браузерный профиль
+### `modules.media` — Универсальный медиа-хаб (`Web` + WinRT SMTC `Now Playing`)
 
-- `web_profile.WebProfileManager`: Изолированный постоянный профиль Chromium `%LOCALAPPDATA%/DuckDock/web_profile` с инжекцией скриптов блокировки рекламы и стилей.
+- `models.py`: Pydantic v2 DTO `MediaTrackState` и `SmtcSessionInfo`.
+- `smtc_bridge.SmtcBridge`: Асинхронный WinRT SMTC-мост в выделенном `asyncio`-потоке с `HAS_WINRT` fallback, Anti-Echo Guard (фильтрация собственного PID и `QtWebEngineProcess`), сжатием обложек через `QImage` (`<= 128×128 px`), LRU-кэшем (32 записи) и fallback `try_pause_async()`/`try_play_async()`.
+- `coordinator.MediaCoordinator`: Единая точка арбитража (`embedded` vs `smtc`), дифф-эмиссии `bus.media_state_changed` и эксклюзивной маршрутизации `bus.media_action_requested` / `bus.media_source_selected`.
+- `web_profile.WebProfileManager`: Изолированный постоянный профиль Chromium `%LOCALAPPDATA%/DuckDock/web_profile` с инжекцией скриптов блокировки рекламы, стилей и отслеживанием авторизации (`youtube`, `twitch`).
 - `interceptor.AdBlockInterceptor`: Сетевой фильтр (`QWebEngineUrlRequestInterceptor`), блокирующий трекеры и рекламу.
 - `widgets.mini_media_bar.MiniMediaBar`: Сенсорный виджет управления медиа в сайдбаре (64×54px) с бегущей строкой `MarqueeLabel` и кнопками ⏮ ⏯ ⏭.
-- `view.YouTubeView(TouchModuleView)`: Полноэкранный плеер с двунаправленной синхронизацией состояния через `EventBus`.
+- `view.MediaHubView(TouchModuleView)` (алиас `YouTubeView`): Полноэкранный медиа-хаб с переключателем `Web | Now Playing`, экраном системных SMTC-сессий и автоперезагрузкой по `bus.media_auth_updated`.
 
 ### `modules.deck` — Сенсорная макро-панель DuckDeck v0.6.4
 
@@ -296,7 +303,7 @@ flowchart TD
   - `manager.py` (`I18nManager`): Потокобезопасный синглтон с предзагрузкой словарей `locales/*.json` в плоскую хэш-таблицу dot-notation ($O(1)$ поиск), симметричным fallback-каскадом (RU <-> EN -> raw_key) и защищенным форматтером `SafeFormatter`.
   - `plural.py`: Вычисление грамматических форм множественных чисел для RU (`one`, `few`, `many`) и EN (`one`, `other`).
   - Экспорт функций быстрого доступа `t(key, **kwargs)` и `tp(key, count, **kwargs)`.
-- `event_bus.py`: Централизованная шина сигналов Qt `bus` (навигация, громкость, телеметрия, медиа, язык: `language_changed`, DuckDeck: `deck_notification`, `deck_page_changed`, `deck_config_updated`).
+- `event_bus.py`: Централизованная шина сигналов Qt `bus` (навигация, громкость, телеметрия, медиа: `media_state_changed`, `media_action_requested`, `media_sessions_updated`, `media_source_selected`, `media_auth_updated`, язык: `language_changed`, DuckDeck: `deck_notification`, `deck_page_changed`, `deck_config_updated`).
 - `focus_guardian.py`: Защита от перехвата фокуса и восстановление курсора мыши (`WS_EX_NOACTIVATE`, `SetWinEventHook`).
 - `mouse_barrier.py`: Аппаратный барьер курсора мыши (`ClipCursor`) с автоопределением физических границ основного монитора (`MonitorFromPoint` / `GetMonitorInfoW`, защита от искажения DPI-масштабом Qt) и переприменением границ (`set_primary_rect`) для предотвращения случайного вылета на второй экран.
 - `touch_filter.py`: Перехват сенсорных касаний и движок двухпальцевого вертикального свайпа (Swipe Engine).

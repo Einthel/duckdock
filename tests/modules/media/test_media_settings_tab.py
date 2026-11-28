@@ -63,7 +63,9 @@ def test_web_profile_manager_settings_methods(qapp, tmp_path):
 @pytest.mark.unit
 def test_youtube_view_reacts_to_media_config_updated(qapp):
     """Проверка динамической перестройки quick_bar в YouTubeView по bus.media_config_updated."""
-    with patch("modules.media.view.HAS_WEBENGINE", False):
+    with patch("modules.media.view.HAS_WEBENGINE", False), patch(
+        "modules.media.smtc_bridge.SmtcBridge.start"
+    ):
         view = YouTubeView()
         try:
             payload = MediaConfig(
@@ -161,14 +163,6 @@ def test_web_profile_real_qnetwork_cookie_and_tab_table(qapp, tmp_path):
         st_yt = mgr.get_account_status("youtube")
         assert st_yt["authenticated"] is False
 
-        c_ya = QNetworkCookie(b"Session_id", b"ya_sess")
-        c_ya.setDomain(".yandex.ru")
-        mgr._on_cookie_added(c_ya)
-
-        c_ya_login = QNetworkCookie(b"yandex_login", b"ya_user")
-        c_ya_login.setDomain(".yandex.ru")
-        mgr._on_cookie_added(c_ya_login)
-
         c_tw = QNetworkCookie(b"auth-token", b"tw_tok")
         c_tw.setDomain(".twitch.tv")
         mgr._on_cookie_added(c_tw)
@@ -187,23 +181,21 @@ def test_web_profile_real_qnetwork_cookie_and_tab_table(qapp, tmp_path):
         assert all_st["youtube"]["account"] == "nexus@gmail.com"
         assert all_st["twitch"]["authenticated"] is True
         assert all_st["twitch"]["account"] == "streamer_x"
-        assert all_st["yandex_music"]["authenticated"] is True
-        assert all_st["yandex_music"]["account"] == "ya_user"
+        assert "yandex_music" not in all_st
 
         tab = MediaSettingsTab(config=AppConfig(), config_path=tmp_path / "cfg.json")
         try:
             I18nManager().set_language("ru", emit_signal=False)
             tab.retranslate_ui()
+            assert tab.tbl_accounts.rowCount() == 2
             assert "Авторизован" in tab.tbl_accounts.item(0, 1).text()
             assert tab.tbl_accounts.item(0, 2).text() == "nexus@gmail.com"
             assert "1 cookies" in tab.tbl_accounts.item(0, 3).text()
             assert tab.tbl_accounts.item(1, 2).text() == "streamer_x"
-            assert "Авторизован" in tab.tbl_accounts.item(2, 1).text()
-            assert tab.tbl_accounts.item(2, 2).text() == "ya_user"
 
-            mgr._on_cookie_removed(c_ya)
-            mgr._on_cookie_removed(c_ya_login)
-            assert mgr.get_account_status("yandex_music")["authenticated"] is False
+            mgr._on_cookie_removed(c_tw)
+            mgr._on_cookie_removed(c_tw_login)
+            assert mgr.get_account_status("twitch")["authenticated"] is False
 
             mgr.clear_cookies()
             tab.refresh_account_statuses()

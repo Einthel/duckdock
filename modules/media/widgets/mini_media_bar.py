@@ -28,6 +28,7 @@ class MiniMediaBar(QFrame):
 
         self._is_playing = False
         self._current_track = ""
+        self._source_app = ""
         self._init_ui()
 
         # Подписка на изменение состояния медиаплеера и смену языка
@@ -59,7 +60,8 @@ class MiniMediaBar(QFrame):
 
     def retranslate_ui(self):
         """Локализация подсказок кнопок воспроизведения и статуса плеера."""
-        self.setToolTip(t("sidebar.media.open_player"))
+        base_tip = t("sidebar.media.open_player")
+        self.setToolTip(f"{base_tip} ({self._source_app})" if self._source_app else base_tip)
         self.btn_prev.setToolTip(t("media.player.prev"))
         self.btn_play.setToolTip(
             t("media.player.pause") if self._is_playing else t("media.player.play")
@@ -112,8 +114,13 @@ class MiniMediaBar(QFrame):
     def _on_media_state_changed(self, state: dict):
         title = state.get("title", "")
         artist = state.get("artist", "")
+        source_app = state.get("source_app", "")
         is_playing = state.get("is_playing", False)
         default_title = t("sidebar.media.default_title")
+
+        self._source_app = source_app
+        base_tip = t("sidebar.media.open_player")
+        self.setToolTip(f"{base_tip} ({source_app})" if source_app else base_tip)
 
         display_text = f"{title} - {artist}" if artist and title else (title or default_title)
         self._current_track = f"{title} - {artist}" if artist and title else (title or "")

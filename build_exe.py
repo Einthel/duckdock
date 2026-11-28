@@ -119,6 +119,7 @@ def build():
         f"--add-data={BASE_DIR / 'resources' / 'bin' / 'LibreHardwareMonitorLib.dll'};resources/bin",
         f"--add-data={BASE_DIR / 'resources' / 'css'};resources/css",
         f"--add-data={BASE_DIR / 'resources' / 'js'};resources/js",
+        f"--add-data={BASE_DIR / 'locales'};locales",
         "--hidden-import=PySide6.QtCore",
         "--hidden-import=PySide6.QtGui",
         "--hidden-import=PySide6.QtWidgets",
@@ -134,8 +135,16 @@ def build():
         "--hidden-import=comtypes",
         "--hidden-import=pydantic",
         "--hidden-import=pydantic_core",
+        "--hidden-import=winrt",
+        "--hidden-import=winrt.runtime",
+        "--hidden-import=winrt.system",
+        "--hidden-import=winrt.windows.foundation",
+        "--hidden-import=winrt.windows.foundation.collections",
+        "--hidden-import=winrt.windows.media.control",
+        "--hidden-import=winrt.windows.storage.streams",
         "--collect-all=pythonnet",
         "--collect-all=pycaw",
+        "--collect-all=winrt",
     ]
 
     entry_point = BASE_DIR / "main.py"

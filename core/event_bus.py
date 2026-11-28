@@ -34,9 +34,12 @@ class EventBus(QObject):
     playback_device_changed = Signal(str, str)  # device_name, device_id
     mic_mute_changed = Signal(bool)  # is_muted
 
-    # Медиаплеер YouTube Music (Спринт 4)
-    media_state_changed = Signal(dict)       # {"title": str, "artist": str, "is_playing": bool}
+    # Медиаплеер и Universal Media / SMTC Hub
+    media_state_changed = Signal(dict)       # {"title": str, "artist": str, "is_playing": bool, ...}
     media_action_requested = Signal(str)     # "toggle_play", "next", "prev"
+    media_sessions_updated = Signal(list)    # list[SmtcSessionInfo]
+    media_source_selected = Signal(str)      # "auto" | "embedded" | "smtc:<session_id>"
+    media_auth_updated = Signal()            # обновление сессии/cookies в WebProfileManager
 
     # Макро-колодка DuckDeck (Спринт 6)
     deck_notification = Signal(str)  # трансляция сообщений в тикер панели

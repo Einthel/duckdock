@@ -215,10 +215,10 @@ def test_action_runnable_multimedia_keys_execution() -> None:
 
     with patch("ctypes.windll.user32.keybd_event") as mock_keybd:
         runnable.run()
-        # Должно быть нажатие (0xCD, 0, 0, 0) и отпускание (0xCD, 0, 2, 0)
+        # Должно быть нажатие (0xB3, 0, 0, 0) и отпускание (0xB3, 0, 2, 0)
         assert mock_keybd.call_count == 2
-        mock_keybd.assert_any_call(0xCD, 0, 0, 0)
-        mock_keybd.assert_any_call(0xCD, 0, 2, 0)
+        mock_keybd.assert_any_call(0xB3, 0, 0, 0)
+        mock_keybd.assert_any_call(0xB3, 0, 2, 0)
 
     assert len(results) == 1
     assert results[0][1] is True

@@ -7,3 +7,6 @@ pythonnet>=3.0.0
 pytest>=8.0.0
 pytest-asyncio>=0.23.0
 pyinstaller>=6.4.0
+winrt-Windows.Media.Control
+winrt-Windows.Storage.Streams
+winrt-Windows.Foundation

@@ -305,7 +305,7 @@ class MediaExecutor:
     """Исполнитель аппаратных виртуальных клавиш Windows мультимедиа."""
 
     VK_MAP = {
-        "play_pause": 0xCD,  # VK_MEDIA_PLAY_PAUSE
+        "play_pause": 0xB3,  # VK_MEDIA_PLAY_PAUSE
         "next_track": 0xB0,  # VK_MEDIA_NEXT_TRACK
         "prev_track": 0xB1,  # VK_MEDIA_PREV_TRACK
         "stop": 0xB2,        # VK_MEDIA_STOP
@@ -317,7 +317,7 @@ class MediaExecutor:
     @classmethod
     def execute(cls, params: MediaActionParams) -> Tuple[bool, str]:
         cmd = params.command
-        vk_code = cls.VK_MAP.get(cmd, 0xCD)
+        vk_code = cls.VK_MAP.get(cmd, 0xB3)
         user32 = ctypes.windll.user32
         user32.keybd_event(vk_code, 0, 0, 0)
         time.sleep(0.01)

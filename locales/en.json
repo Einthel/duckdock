@@ -754,6 +754,19 @@
     "status": {
       "not_playing": "Not playing",
       "waiting": "Waiting for media..."
+    },
+    "hub": {
+      "tab_web": "Web",
+      "tab_now_playing": "Now Playing",
+      "no_track": "No active track",
+      "auto_source": "Auto",
+      "source_embedded": "Embedded Player"
+    },
+    "smtc": {
+      "sessions_title": "MEDIA SOURCES (SMTC)",
+      "no_sessions": "No system media sessions detected",
+      "playing": "Playing",
+      "paused": "Paused"
     }
   },
   "settings": {

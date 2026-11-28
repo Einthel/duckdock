@@ -19,10 +19,10 @@
         {
           "id": "btn_slot_0",
           "slot_index": 0,
-          "name": "Запуск приложения",
-          "title": "Запуск приложения",
+          "name": "Hyper",
+          "title": "Hyper",
           "category": "program",
-          "icon": "🚀",
+          "icon": "resources/deck/custom_icons/69086569.png",
           "icon_path": null,
           "icon_size": 48,
           "font_size": 11,
@@ -34,7 +34,7 @@
           "action": {
             "action_type": "launch",
             "params": {
-              "target": "",
+              "target": "C:/Program Files/HyperHDR/bin/hyperhdr.exe",
               "args": [],
               "working_dir": null,
               "kind": "app",
@@ -42,213 +42,79 @@
             }
           },
           "toggle_action": null,
-          "status_source": "none",
-          "sound_override": null
-        },
-        {
-          "id": "btn_slot_5",
-          "slot_index": 5,
-          "name": "Предыдущая страница",
-          "title": "Предыдущая страница",
-          "category": "navigation",
-          "icon": "◀",
-          "icon_path": null,
-          "icon_size": 48,
-          "font_size": 11,
-          "font_color": "#d4d4d8",
-          "text_alignment": "bottom",
-          "hide_title": false,
-          "color_accent": "#71717a",
-          "background_color": "#161b26",
-          "action": {
-            "action_type": "deck_nav",
-            "params": {
-              "target": "prev_page",
-              "page_id": null
-            }
-          },
-          "toggle_action": null,
           "status_source": null,
           "sound_override": null
         },
-        {
-          "id": "btn_slot_9",
-          "slot_index": 9,
-          "name": "Следующая страница",
-          "title": "Следующая страница",
-          "category": "navigation",
-          "icon": "▶",
-          "icon_path": null,
-          "icon_size": 48,
-          "font_size": 11,
-          "font_color": "#d4d4d8",
-          "text_alignment": "bottom",
-          "hide_title": false,
-          "color_accent": "#71717a",
-          "background_color": "#161b26",
-          "action": {
-            "action_type": "deck_nav",
-            "params": {
-              "target": "next_page",
-              "page_id": null
-            }
-          },
-          "toggle_action": null,
-          "status_source": null,
-          "sound_override": null
-        }
-      ]
-    },
-    {
-      "id": "page_2",
-      "name": "",
-      "grid_rows": 2,
-      "grid_cols": 5,
-      "buttons": [
         {
           "id": "btn_slot_1",
           "slot_index": 1,
-          "name": "Веб-браузер",
-          "title": "Громкость приложения (-5%)",
-          "category": "system",
-          "icon": "🔉-",
+          "name": "video",
+          "title": "video",
+          "category": "shortcut",
+          "icon": "resources/deck/icons/deck/rec.png",
           "icon_path": null,
           "icon_size": 48,
           "font_size": 11,
           "font_color": "#d4d4d8",
           "text_alignment": "bottom",
           "hide_title": false,
-          "color_accent": "#10b981",
+          "color_accent": "#38bdf8",
           "background_color": "#161b26",
           "action": {
-            "action_type": "media",
+            "action_type": "hotkey",
             "params": {
-              "command": "volume_down"
+              "keys": [
+                "ctrl",
+                "shift",
+                "f12"
+              ],
+              "mode": "press",
+              "toggle_keys": []
             }
           },
           "toggle_action": null,
-          "status_source": "none",
+          "status_source": null,
           "sound_override": null
         },
         {
           "id": "btn_slot_2",
           "slot_index": 2,
-          "name": "Предыдущий трек",
-          "title": "Mute звука",
+          "name": "Переключение аудиовыхода",
+          "title": "",
           "category": "system",
-          "icon": "🔇",
+          "icon": "🎧",
           "icon_path": null,
           "icon_size": 48,
           "font_size": 11,
           "font_color": "#d4d4d8",
           "text_alignment": "bottom",
           "hide_title": false,
-          "color_accent": "#ef4444",
+          "color_accent": "#06b6d4",
           "background_color": "#161b26",
           "action": {
             "action_type": "audio",
             "params": {
-              "target": "master",
-              "command": "toggle_mute",
+              "target": "device",
+              "command": "toggle_device",
               "step_percent": 5,
+              "mode": "toggle",
               "devices": [
                 "Наушники",
                 "Динамики"
-              ],
-              "file_path": "",
-              "volume": 1.0,
-              "stop_others": false,
-              "mode": "toggle",
-              "target_device_id": null
+              ]
             }
           },
           "toggle_action": null,
-          "status_source": null,
+          "status_source": "audio_device",
           "sound_override": null
         },
         {
           "id": "btn_slot_3",
           "slot_index": 3,
-          "name": "Следующий трек",
-          "title": "Громкость приложения (+5%)",
+          "name": "Воспроизведение / Пауза",
+          "title": "Воспроизведение / Пауза",
           "category": "system",
-          "icon": "🔊+",
-          "icon_path": null,
-          "icon_size": 48,
-          "font_size": 11,
-          "font_color": "#d4d4d8",
-          "text_alignment": "bottom",
-          "hide_title": false,
-          "color_accent": "#10b981",
-          "background_color": "#161b26",
-          "action": {
-            "action_type": "media",
-            "params": {
-              "command": "volume_up"
-            }
-          },
-          "toggle_action": null,
-          "status_source": "none",
-          "sound_override": null
-        },
-        {
-          "id": "btn_slot_5",
-          "slot_index": 5,
-          "name": "Предыдущая страница",
-          "title": "Предыдущая страница",
-          "category": "navigation",
-          "icon": "◀",
-          "icon_path": null,
-          "icon_size": 48,
-          "font_size": 11,
-          "font_color": "#d4d4d8",
-          "text_alignment": "bottom",
-          "hide_title": false,
-          "color_accent": "#71717a",
-          "background_color": "#161b26",
-          "action": {
-            "action_type": "deck_nav",
-            "params": {
-              "target": "prev_page",
-              "page_id": null
-            }
-          },
-          "toggle_action": null,
-          "status_source": null,
-          "sound_override": null
-        },
-        {
-          "id": "btn_slot_6",
-          "slot_index": 6,
-          "name": "Mute микрофона",
-          "title": "Предыдущий трек",
-          "category": "system",
-          "icon": "⏮️",
-          "icon_path": null,
-          "icon_size": 48,
-          "font_size": 11,
-          "font_color": "#d4d4d8",
-          "text_alignment": "bottom",
-          "hide_title": false,
-          "color_accent": "#f59e0b",
-          "background_color": "#161b26",
-          "action": {
-            "action_type": "media",
-            "params": {
-              "command": "prev_track"
-            }
-          },
-          "toggle_action": null,
-          "status_source": "none",
-          "sound_override": null
-        },
-        {
-          "id": "btn_slot_8",
-          "slot_index": 7,
-          "name": "Громкость приложения (-5%)",
-          "title": "Следующий трек",
-          "category": "system",
-          "icon": "⏭️",
+          "icon": "⏯️",
           "icon_path": null,
           "icon_size": 48,
           "font_size": 11,
@@ -268,9 +134,9 @@
           "sound_override": null
         },
         {
-          "id": "btn_slot_8",
-          "slot_index": 8,
-          "name": "Громкость приложения (-5%)",
+          "id": "btn_slot_4",
+          "slot_index": 4,
+          "name": "Следующий трек",
           "title": "Следующий трек",
           "category": "system",
           "icon": "⏭️",
@@ -293,25 +159,177 @@
           "sound_override": null
         },
         {
-          "id": "btn_slot_9",
-          "slot_index": 9,
-          "name": "Следующая страница",
-          "title": "Следующая страница",
-          "category": "navigation",
-          "icon": "▶",
+          "id": "btn_slot_5",
+          "slot_index": 5,
+          "name": "Telegram",
+          "title": "Telegram",
+          "category": "program",
+          "icon": "resources/deck/icons/deck/telegramm.png",
           "icon_path": null,
           "icon_size": 48,
           "font_size": 11,
           "font_color": "#d4d4d8",
           "text_alignment": "bottom",
           "hide_title": false,
-          "color_accent": "#71717a",
+          "color_accent": "#10b981",
           "background_color": "#161b26",
           "action": {
-            "action_type": "deck_nav",
+            "action_type": "launch",
             "params": {
-              "target": "next_page",
-              "page_id": null
+              "target": "C:/Users/nexus/AppData/Roaming/Telegram Desktop/Telegram.exe",
+              "args": [],
+              "working_dir": null,
+              "kind": "app",
+              "detached": true
+            }
+          },
+          "toggle_action": null,
+          "status_source": null,
+          "sound_override": null
+        },
+        {
+          "id": "btn_slot_6",
+          "slot_index": 6,
+          "name": "shot",
+          "title": "shot",
+          "category": "shortcut",
+          "icon": "resources/deck/icons/deck/screenshot.png",
+          "icon_path": null,
+          "icon_size": 48,
+          "font_size": 11,
+          "font_color": "#d4d4d8",
+          "text_alignment": "bottom",
+          "hide_title": false,
+          "color_accent": "#38bdf8",
+          "background_color": "#161b26",
+          "action": {
+            "action_type": "hotkey",
+            "params": {
+              "keys": [
+                "ctrl",
+                "shift",
+                "f11"
+              ],
+              "mode": "press",
+              "toggle_keys": []
+            }
+          },
+          "toggle_action": null,
+          "status_source": null,
+          "sound_override": null
+        },
+        {
+          "id": "btn_slot_7",
+          "slot_index": 7,
+          "name": "Mute звука",
+          "title": "Mute звука",
+          "category": "system",
+          "icon": "🔇",
+          "icon_path": null,
+          "icon_size": 48,
+          "font_size": 11,
+          "font_color": "#d4d4d8",
+          "text_alignment": "bottom",
+          "hide_title": false,
+          "color_accent": "#ef4444",
+          "background_color": "#161b26",
+          "action": {
+            "action_type": "audio",
+            "params": {
+              "target": "master",
+              "command": "toggle_mute",
+              "step_percent": 5,
+              "mode": "toggle"
+            }
+          },
+          "toggle_action": null,
+          "status_source": null,
+          "sound_override": null
+        },
+        {
+          "id": "btn_slot_8",
+          "slot_index": 8,
+          "name": "Предыдущий трек",
+          "title": "Предыдущий трек",
+          "category": "system",
+          "icon": "⏮️",
+          "icon_path": null,
+          "icon_size": 48,
+          "font_size": 11,
+          "font_color": "#d4d4d8",
+          "text_alignment": "bottom",
+          "hide_title": false,
+          "color_accent": "#f59e0b",
+          "background_color": "#161b26",
+          "action": {
+            "action_type": "media",
+            "params": {
+              "command": "prev_track"
+            }
+          },
+          "toggle_action": null,
+          "status_source": null,
+          "sound_override": null
+        },
+        {
+          "id": "btn_slot_9",
+          "slot_index": 9,
+          "name": "buferr",
+          "title": "buferr",
+          "category": "shortcut",
+          "icon": "resources/deck/icons/deck/bell.svg",
+          "icon_path": null,
+          "icon_size": 48,
+          "font_size": 11,
+          "font_color": "#d4d4d8",
+          "text_alignment": "bottom",
+          "hide_title": false,
+          "color_accent": "#a855f7",
+          "background_color": "#161b26",
+          "action": {
+            "action_type": "hotkey",
+            "params": {
+              "keys": [
+                "win",
+                "v"
+              ],
+              "mode": "press",
+              "toggle_keys": []
+            }
+          },
+          "toggle_action": null,
+          "status_source": null,
+          "sound_override": null
+        }
+      ]
+    },
+    {
+      "id": "page_2",
+      "name": "",
+      "grid_rows": 2,
+      "grid_cols": 5,
+      "buttons": [
+        {
+          "id": "btn_slot_0",
+          "slot_index": 0,
+          "name": "HDR",
+          "title": "HDR",
+          "category": "shortcut",
+          "icon": "resources/deck/custom_icons/hdr.png",
+          "icon_path": null,
+          "icon_size": 48,
+          "font_size": 11,
+          "font_color": "#d4d4d8",
+          "text_alignment": "bottom",
+          "hide_title": false,
+          "color_accent": "#38bdf8",
+          "background_color": "#161b26",
+          "action": {
+            "action_type": "hotkey",
+            "params": {
+              "keys": [],
+              "mode": "press",
+              "toggle_keys": []
             }
           },
           "toggle_action": null,

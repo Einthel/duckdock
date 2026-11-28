@@ -109,51 +109,56 @@ def test_sidebar_contains_settings_and_stealth_focus(qapp):
 @pytest.mark.unit
 def test_youtube_view_initialization(qapp):
     """Проверка создания YouTubeView, Stealth Focus на кнопках и навигации."""
-    view = YouTubeView()
-    assert view is not None
+    with patch("modules.media.smtc_bridge.SmtcBridge.start"):
+        view = YouTubeView()
+        try:
+            assert view is not None
 
-    if HAS_WEBENGINE:
-        assert hasattr(view, "web_view")
-        assert view.web_view.page() is not None
-        # Проверка флага воспроизведения без жеста пользователя
-        from PySide6.QtWebEngineCore import QWebEngineSettings
-        assert not view.web_view.settings().testAttribute(
-            QWebEngineSettings.WebAttribute.PlaybackRequiresUserGesture
-        )
-    else:
-        assert hasattr(view, "lbl_fallback_title")
+            if HAS_WEBENGINE:
+                assert hasattr(view, "web_view")
+                assert view.web_view.page() is not None
+                # Проверка флага воспроизведения без жеста пользователя
+                from PySide6.QtWebEngineCore import QWebEngineSettings
+                assert not view.web_view.settings().testAttribute(
+                    QWebEngineSettings.WebAttribute.PlaybackRequiresUserGesture
+                )
+            else:
+                assert hasattr(view, "lbl_fallback_title")
 
-    # Проверка вызова навигации
-    with patch.object(view, "navigate") as mock_nav:
-        view.navigate("https://music.youtube.com")
-        mock_nav.assert_called_once_with("https://music.youtube.com")
+            # Проверка вызова навигации
+            with patch.object(view, "navigate") as mock_nav:
+                view.navigate("https://music.youtube.com")
+                mock_nav.assert_called_once_with("https://music.youtube.com")
 
-    # Проверка получения медиа-состояния
-    media_states = []
-    bus.media_state_changed.connect(lambda st: media_states.append(st))
+            # Проверка получения медиа-состояния
+            media_states = []
+            bus.media_state_changed.connect(lambda st: media_states.append(st))
 
-    test_state = {"title": "One More Time", "artist": "Daft Punk", "is_playing": True}
-    view._on_media_state_received(test_state)
-    assert len(media_states) > 0
-    assert media_states[-1]["title"] == "One More Time"
+            test_state = {"title": "One More Time", "artist": "Daft Punk", "is_playing": True}
+            view._on_media_state_received(test_state)
+            assert len(media_states) > 0
+            assert media_states[-1]["title"] == "One More Time"
 
-    if HAS_WEBENGINE:
-        from core.web_interceptor import DESKTOP_CHROME_UA, FIREFOX_UA
-        from core.web_profile import WebProfileManager
-        profile = WebProfileManager.get_instance().get_profile()
+            if HAS_WEBENGINE:
+                from core.web_interceptor import DESKTOP_CHROME_UA, FIREFOX_UA
+                from core.web_profile import WebProfileManager
+                profile = WebProfileManager.get_instance().get_profile()
 
-        # Редирект на Google Accounts -> переключение на Firefox UA
-        view._on_url_changed(QUrl("https://accounts.google.com/signin/v2/identifier"))
-        assert profile.httpUserAgent() == FIREFOX_UA
+                # Редирект на Google Accounts -> переключение на Firefox UA
+                view._on_url_changed(QUrl("https://accounts.google.com/signin/v2/identifier"))
+                assert profile.httpUserAgent() == FIREFOX_UA
 
-        # Возврат на YouTube Music -> восстановление Chrome UA
-        view._on_url_changed(QUrl("https://music.youtube.com/"))
-        assert profile.httpUserAgent() == DESKTOP_CHROME_UA
+                # Возврат на YouTube Music -> восстановление Chrome UA
+                view._on_url_changed(QUrl("https://music.youtube.com/"))
+                assert profile.httpUserAgent() == DESKTOP_CHROME_UA
 
-        # Проверка createWindow возвращает self
-        assert view.web_view.page().createWindow(0) is view.web_view.page()
+                # Проверка createWindow возвращает self
+                assert view.web_view.page().createWindow(0) is view.web_view.page()
 
-    view.close()
+            view.close()
+        finally:
+            view.cleanup()
+            view.deleteLater()
 
 
 @pytest.mark.unit
@@ -162,8 +167,12 @@ def test_youtube_view_retranslate_ui(qapp):
     mgr = I18nManager()
     mgr.set_language("ru", emit_signal=False)
 
-    # Принудительно тестируем fallback-плеер (без WebEngine)
-    with patch("modules.media.view.HAS_WEBENGINE", False):
+    from modules.settings.config import AppConfig
+
+    # Принудительно тестируем fallback-плеер (без WebEngine) и изолируем конфиг от локального config.json
+    with patch("modules.media.view.HAS_WEBENGINE", False), patch(
+        "modules.media.view.load_config", return_value=AppConfig()
+    ), patch("modules.media.smtc_bridge.SmtcBridge.start"):
         view = YouTubeView()
         try:
             # 1. Русский язык

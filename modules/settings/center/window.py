@@ -51,6 +51,7 @@ class SettingsCenterWindow(QMainWindow):
     def __init__(self, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self.setObjectName("settings_center_window")
+        self.setAttribute(Qt.WA_DeleteOnClose, True)
         self.setFixedSize(WINDOW_DEFAULT_SIZE[0], WINDOW_DEFAULT_SIZE[1])
 
         self._tabs: List[BaseSettingsTab] = []

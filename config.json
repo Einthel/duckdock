@@ -1,5 +1,6 @@
 {
   "language": "ru",
+  "autostart": false,
   "display": {
     "screen_index": 1,
     "width": 1024,
@@ -31,5 +32,95 @@
     "night_mode_opacity": 0.5,
     "step": 0.05
   },
-  "tracked_apps": []
+  "tracked_apps": [],
+  "media": {
+    "default_url": "https://music.youtube.com",
+    "adblock_enabled": true,
+    "zoom_factor": 1.0,
+    "user_agent_mode": "chrome",
+    "services": [
+      {
+        "id": "youtube_music",
+        "label": "YouTube Music",
+        "url": "https://music.youtube.com",
+        "enabled": true
+      },
+      {
+        "id": "youtube",
+        "label": "YouTube",
+        "url": "https://www.youtube.com",
+        "enabled": true
+      },
+      {
+        "id": "twitch",
+        "label": "Twitch",
+        "url": "https://www.twitch.tv",
+        "enabled": true
+      }
+    ]
+  },
+  "telemetry": {
+    "preset": "noc_2_4",
+    "poll_interval_ms": 1000,
+    "temp_unit": "C",
+    "source_priority": "lhm",
+    "cards": [
+      {
+        "id": "cpu",
+        "visible": true,
+        "order": 0,
+        "warn_temp": null,
+        "crit_temp": null,
+        "accent_color": null
+      },
+      {
+        "id": "gpu",
+        "visible": true,
+        "order": 1,
+        "warn_temp": null,
+        "crit_temp": null,
+        "accent_color": null
+      },
+      {
+        "id": "ram",
+        "visible": true,
+        "order": 2,
+        "warn_temp": null,
+        "crit_temp": null,
+        "accent_color": null
+      },
+      {
+        "id": "network",
+        "visible": true,
+        "order": 3,
+        "warn_temp": null,
+        "crit_temp": null,
+        "accent_color": null
+      },
+      {
+        "id": "nvme",
+        "visible": true,
+        "order": 4,
+        "warn_temp": null,
+        "crit_temp": null,
+        "accent_color": null
+      },
+      {
+        "id": "chassis",
+        "visible": true,
+        "order": 5,
+        "warn_temp": null,
+        "crit_temp": null,
+        "accent_color": null
+      }
+    ]
+  },
+  "audio": {
+    "hidden_device_ids": [],
+    "quick_toggle_device_ids": [],
+    "preferred_mic_id": null,
+    "hidden_process_names": [],
+    "panel_sound_device_id": null,
+    "panel_sound_volume": 80
+  }
 }

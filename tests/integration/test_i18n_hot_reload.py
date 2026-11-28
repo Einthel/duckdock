@@ -31,8 +31,9 @@ def reset_i18n():
     mgr.set_language("ru", emit_signal=False)
 
 
-def test_i18n_hot_reload_end_to_end(qapp):
+def test_i18n_hot_reload_end_to_end(qapp, monkeypatch):
     """Сквозное тестирование динамического переключения языка без перезапуска приложения."""
+    monkeypatch.setattr("modules.media.smtc_bridge.SmtcBridge.start", lambda self: None)
     mgr = I18nManager()
     mgr.set_language("ru", emit_signal=False)
 

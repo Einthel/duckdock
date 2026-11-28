@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import pytest
 from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QMessageBox
 
 from core.event_bus import bus
@@ -132,3 +133,37 @@ def test_sidebar_and_settings_view_entry_points(qapp):
     finally:
         view.cleanup()
         view.close()
+
+
+@pytest.mark.gui
+def test_settings_center_reopen_after_close_preserves_apply_button(qapp):
+    """После закрытия и повторного открытия SettingsCenterWindow кнопка Применить остаётся рабочей."""
+    win1 = SettingsCenterManager.open_settings(tab_index=4)
+    win1.close()
+    qapp.processEvents()
+
+    assert SettingsCenterManager.get_instance() is None
+
+    win2 = SettingsCenterManager.open_settings(tab_index=4)
+    try:
+        assert win2 is not win1
+        assert win2._is_cleaned_up is False
+
+        gen_tab = win2._tabs[4]
+        gen_tab.spn_focus_delay.setValue(gen_tab.spn_focus_delay.value() + 5)
+        qapp.processEvents()
+
+        assert win2.has_unsaved_changes() is True
+        assert win2.btn_apply.isEnabled() is True
+
+        with patch("modules.settings.center.general_tab.save_config", return_value=True) as mock_save:
+            QTest.mouseClick(win2.btn_apply, Qt.LeftButton)
+            qapp.processEvents()
+            mock_save.assert_called_once()
+
+        assert win2.has_unsaved_changes() is False
+        assert win2.btn_apply.isEnabled() is False
+    finally:
+        win2._skip_close_dialog = True
+        win2.close()
+        qapp.processEvents()

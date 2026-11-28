@@ -177,6 +177,8 @@ def test_media_executor():
         ok, msg = MediaExecutor.execute(p_media)
         assert ok is True
         assert mock_kb.call_count == 2
+        mock_kb.assert_any_call(0xB3, 0, 0, 0)
+        mock_kb.assert_any_call(0xB3, 0, 2, 0)
 
 
 def test_text_executor():

@@ -1,6 +1,6 @@
 [project]
 name = "duckdock"
-version = "0.6.2"
+version = "0.6.3"
 description = "Custom Tiling Window Manager and Touch Dashboard for 7-inch 800x600 subscreen"
 authors = [{ name = "Nexus" }]
 requires-python = ">=3.11"
@@ -10,6 +10,9 @@ dependencies = [
     "psutil>=5.9.0",
     "pycaw>=20240210",
     "pydantic>=2.5.0",
+    "winrt-Windows.Media.Control",
+    "winrt-Windows.Storage.Streams",
+    "winrt-Windows.Foundation",
 ]
 
 [project.optional-dependencies]
