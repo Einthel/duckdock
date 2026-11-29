@@ -102,7 +102,10 @@ def test_media_settings_tab_apply_discard_and_i18n(qapp, tmp_path):
     cfg = AppConfig()
     tab = MediaSettingsTab(config=cfg, config_path=cfg_file)
     received = []
-    bus.media_config_updated.connect(received.append)
+    def _on_cfg(payload):
+        received.append(payload)
+
+    bus.media_config_updated.connect(_on_cfg)
 
     try:
         assert tab.is_dirty() is False
@@ -135,7 +138,7 @@ def test_media_settings_tab_apply_discard_and_i18n(qapp, tmp_path):
         tab.retranslate_ui()
     finally:
         try:
-            bus.media_config_updated.disconnect(received.append)
+            bus.media_config_updated.disconnect(_on_cfg)
         except Exception:
             pass
         tab.deleteLater()

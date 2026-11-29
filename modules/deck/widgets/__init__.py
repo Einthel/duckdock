@@ -23,4 +23,5 @@ __all__ = [
     "DeckRightSection",
     "DeckSwipeDetector",
     "DotPagingWidget",
+    "_extract_point_pos",
 ]

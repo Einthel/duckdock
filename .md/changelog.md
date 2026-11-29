@@ -5,6 +5,34 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.4] - 2026-11-29
+
+### Added
+
+- **Монитор заряда беспроводной периферии (`modules/peripherals/`, `.md/deck/plans/05_wireless_battery_monitor.md`)**:
+  - **Модели и конфигурация (`modules/peripherals/models.py`, `modules/settings/config.py`, `config.json`)**: Pydantic v2 DTO `PeripheralBatteryInfo`, enum `PeripheralCategory` (`mouse`, `keyboard`, `headset`, `gamepad`, `other`) и `BatteryProviderType` (`pnp`, `xinput`, `gatt`, `hid`), а также секция `PeripheralsConfig` в `AppConfig` (порог низкого заряда, интервал опроса, звук оповещения, алиасы, категории и скрытые устройства).
+  - **Многоуровневые провайдеры (`modules/peripherals/providers/`)**:
+    - `PnpBatteryProvider`: опрос Windows PnP Device Property (`DEVPKEY_Device_BatteryLevel`) и BLE-устройств.
+    - `XInputBatteryProvider`: опрос геймпадов Xbox / XInput через `XInputGetBatteryInformation`.
+    - `GattBatteryProvider`: опрос Bluetooth Low Energy GATT Battery Service (`0x180F` / `0x2A19`) через WinRT в изолированном потоке.
+    - `HidVendorBatteryProvider`: вендорный HID Feature/Output Report опрос для 2.4 ГГц беспроводных мышей (включая **Ajazz AJ159 Apex**, VID `0x195D` / `0x3554`).
+  - **Сервис и воркер (`modules/peripherals/service.py`)**: `PeripheralsService` с дедупликацией по `device_key`, сглаживанием, отслеживанием низкого заряда и фоновым опросом.
+  - **Сквозная интеграция UI и EventBus (`core/event_bus.py`, `ui/showcase_view.py`, `modules/telemetry/view.py`, `modules/deck/`, `modules/settings/center/`)**:
+    - 4 новых сигнала `EventBus`: `peripherals_config_updated`, `peripherals_updated`, `peripherals_refresh_requested`, `peripherals_alert_sound_requested`.
+    - Интеграция карточек/индикаторов батарей в `ShowcaseView`, `SensorsView` (`modules/telemetry/view.py`), `DeckInteractivePanel` и `DeckView` (`modules/deck/`).
+    - Вкладка `PeripheralsSettingsTab` в `SettingsCenterWindow` (`modules/settings/center/window.py`) для управления порогами, интервалом, алиасами и видимостью устройств.
+    - В `modules/deck/presets.py` и редакторе (`modules/deck/editor/`) добавлена поддержка источника статуса периферии и переводов `peripherals.*` в `locales/ru.json` и `locales/en.json` (100% паритет).
+  - **Тестирование**: добавлены `tests/modules/test_peripherals_providers.py`, `tests/modules/test_peripherals_service.py`, `tests/modules/test_peripherals_settings_tab.py`, `tests/ui/test_deck_peripherals.py`, `tests/ui/test_peripherals_views.py` (всего **619 passed**).
+- **Бэклог (`.md/deck/plans/new_func.md`)**: зафиксирована идея реализации провайдера Apple AirPods AAP/BLE (`AirPodsBatteryProvider`).
+
+### Changed
+
+- **Архитектура и качество кода**: проведена очистка всех предупреждений `ruff check .` (`All checks passed!`) в модулях `core/`, `modules/`, `ui/` и `tests/`.
+
+### Fixed
+
+- **Стабильность тестового набора**: устранены `DeprecationWarning` и `RuntimeWarning` в тестах (`tests/modules/audio/`, `tests/modules/media/`, `tests/modules/deck/`, `tests/unit/`).
+
 ## [0.6.3] - 2026-11-29
 
 ### Added

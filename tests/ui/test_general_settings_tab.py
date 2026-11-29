@@ -45,7 +45,10 @@ def test_general_settings_tab_load_edit_apply_and_discard(qapp, tmp_path):
 
     tab = GeneralSettingsTab(config=initial_cfg, config_path=cfg_path)
     received_payloads = []
-    bus.app_config_updated.connect(received_payloads.append)
+    def _on_cfg(payload):
+        received_payloads.append(payload)
+
+    bus.app_config_updated.connect(_on_cfg)
     try:
         assert tab.is_dirty() is False
         assert tab.spn_width.value() == 1024
@@ -78,7 +81,7 @@ def test_general_settings_tab_load_edit_apply_and_discard(qapp, tmp_path):
         assert tab.spn_target_fps.value() == 60
     finally:
         try:
-            bus.app_config_updated.disconnect(received_payloads.append)
+            bus.app_config_updated.disconnect(_on_cfg)
         except Exception:
             pass
         tab.cleanup()

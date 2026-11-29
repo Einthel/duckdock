@@ -165,6 +165,7 @@
       "pc_locked": "PC locked",
       "pc_lock_error": "Lock error: {error}",
       "dimmer_toggled": "Night mode",
+      "peripherals_refresh": "Peripherals battery refresh requested",
       "dimmer_error": "Dimmer error: {error}",
       "page_navigated": "Navigated to page: {page}",
       "unknown_cmd": "Unknown command: {cmd}",
@@ -261,7 +262,8 @@
         "touchbar": {
           "media_title": "Media Player",
           "clock_title": "Clock & Navigation",
-          "telemetry_title": "Telemetry"
+          "telemetry_title": "Telemetry",
+          "peripherals_title": "Peripherals"
         }
       },
       "inspector": {
@@ -382,6 +384,7 @@
           "swipe_sensitivity": "Swipe sensitivity:",
           "show_cpu": "Monitor CPU",
           "show_gpu": "Monitor GPU",
+          "show_peripherals": "Peripherals Battery",
           "refresh_interval": "Refresh interval:",
           "refresh_1s": "1 sec",
           "refresh_2s": "2 sec",
@@ -578,6 +581,10 @@
         "obs_stream_toggle": {
           "title": "OBS: Stream",
           "desc": "Start / stop streaming in OBS Studio (Ctrl+F10)"
+        },
+        "peripherals_refresh": {
+          "title": "Peripherals Battery",
+          "desc": "Displays battery level and refreshes wireless devices"
         },
         "launch_terminal": {
           "title": "Windows Terminal",
@@ -815,7 +822,8 @@
         "telemetry": "HardwareMonitor Builder",
         "deck": "Button Editor (DuckDeck)",
         "audio": "Audio Devices & Microphone",
-        "general": "General Settings"
+        "general": "General Settings",
+        "peripherals": "Wireless Peripherals"
       },
       "actions": {
         "apply": "Apply",
@@ -971,6 +979,47 @@
       "disable_btn": "☀️ Disable Dimmer ({percent}%)",
       "active_status": "Active ({percent}%)",
       "inactive_status": "Disabled (0%)"
+    }
+  },
+  "peripherals": {
+    "title": "Wireless Peripherals",
+    "empty": "No wireless devices detected",
+    "empty_active": "No active wireless devices",
+    "refresh_btn": "↻ Refresh",
+    "updated_at": "Updated: {time}",
+    "status": {
+      "charging": "⚡ Charging",
+      "sleep": "Sleeping / Offline",
+      "unknown": "--%"
+    },
+    "source": {
+      "pnp": "PnP",
+      "gatt": "BLE GATT",
+      "xinput": "XInput",
+      "hid": "2.4G HID"
+    },
+    "category": {
+      "mouse": "Mouse",
+      "keyboard": "Keyboard",
+      "headset": "Headset",
+      "gamepad": "Gamepad",
+      "other": "Device"
+    },
+    "alert": {
+      "low_battery": "🔋 Low battery: {name} ({percent}%)"
+    },
+    "settings": {
+      "group_general": "Monitoring Settings",
+      "group_devices": "Detected Devices",
+      "enabled": "Enable wireless peripherals monitoring",
+      "poll_interval": "Poll interval (sec):",
+      "low_threshold": "Low battery alert threshold (%):",
+      "alert_sound": "Play sound on low battery",
+      "col_device": "Device",
+      "col_alias": "Alias",
+      "col_category": "Category",
+      "col_hide": "Hide",
+      "no_devices": "No devices detected yet. Click Refresh."
     }
   }
 }

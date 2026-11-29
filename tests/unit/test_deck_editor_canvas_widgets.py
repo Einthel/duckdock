@@ -8,8 +8,8 @@
 from __future__ import annotations
 
 import pytest
-from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QMouseEvent
+from PySide6.QtCore import QPoint, QPointF, Qt
+from PySide6.QtGui import QMouseEvent, QPointingDevice
 from PySide6.QtWidgets import QApplication
 
 from core.event_bus import bus
@@ -393,10 +393,13 @@ def test_grid_cell_right_click_selects_and_opens_menu(qapp):
 
     press_event = QMouseEvent(
         QMouseEvent.Type.MouseButtonPress,
-        QPoint(10, 10),
+        QPointF(10.0, 10.0),
+        QPointF(10.0, 10.0),
+        QPointF(10.0, 10.0),
         Qt.RightButton,
         Qt.RightButton,
         Qt.NoModifier,
+        QPointingDevice.primaryPointingDevice(),
     )
     cell.mousePressEvent(press_event)
     assert clicked_slots == [1]

@@ -4,16 +4,17 @@
 координаты дисплеев и работу защитника фокуса.
 Наследуется от TouchModuleView (Qt.NoFocus, авто-локализация).
 """
-from typing import List, Tuple
+from typing import Tuple
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFrame, QPushButton, QGridLayout
+    QVBoxLayout, QHBoxLayout, QLabel, QFrame, QPushButton, QGridLayout
 )
 from PySide6.QtCore import Qt
 
 from core.event_bus import bus
 from core.i18n import I18nManager, t
 from core.ui_base import TouchModuleView
-from modules.settings.config import AppConfig, load_config, save_config
+from modules.peripherals.widgets.battery_card import PeripheralsShowcaseCard
+from modules.settings.config import load_config, save_config
 
 SHOWCASE_QSS = """
 QFrame.diag-card {
@@ -144,7 +145,11 @@ class ShowcaseView(TouchModuleView):
 
         layout.addLayout(btn_layout)
 
-        # Карточка 5: Выбор языка интерфейса
+        # Карточка 5: Активная беспроводная периферия
+        self.peripherals_card = PeripheralsShowcaseCard(self)
+        layout.addWidget(self.peripherals_card)
+
+        # Карточка 6: Выбор языка интерфейса
         card_lang = self._create_language_card()
         layout.addWidget(card_lang)
         layout.addStretch()
@@ -333,4 +338,6 @@ class ShowcaseView(TouchModuleView):
             bus.dimmer_opacity_changed.disconnect(self._on_dimmer_opacity_changed)
         except Exception:
             pass
+        if hasattr(self, "peripherals_card") and self.peripherals_card is not None:
+            self.peripherals_card.cleanup()
         super().cleanup()

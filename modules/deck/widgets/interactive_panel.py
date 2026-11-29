@@ -11,17 +11,13 @@
   - Бесконфликтная изоляция от глобального 2-пальцевого фильтра TouchCursorFilter.
   - Подавление синтетического клика мыши после успешного свайпа.
 """
-import time
 import logging
 from typing import Any, Optional
 
 from PySide6.QtCore import (
     Qt,
-    QPointF,
     QTimer,
     Signal,
-    QEvent,
-    QObject,
     QDate,
     QTime,
     QLocale,
@@ -37,8 +33,6 @@ from PySide6.QtWidgets import (
     QPushButton,
 )
 from PySide6.QtGui import (
-    QTouchEvent,
-    QEventPoint,
     QFont,
     QColor,
     QPainter,
@@ -52,7 +46,7 @@ from core.event_bus import bus
 from core.i18n import t, I18nManager
 from core.ui_base import TouchModuleView
 from ui.widgets.marquee_label import MarqueeLabel
-from modules.deck.widgets.swipe_detector import DeckSwipeDetector, _extract_point_pos
+from modules.deck.widgets.swipe_detector import DeckSwipeDetector
 
 logger = logging.getLogger("duckdock.deck.interactive_panel")
 
@@ -628,12 +622,17 @@ class DeckRightSection(QFrame):
     Инвариант: Qt.NoFocus.
     """
 
-    def __init__(self, parent: Optional[QWidget] = None) -> None:
+    def __init__(
+        self,
+        parent: Optional[QWidget] = None,
+        battery_strip: Optional[QWidget] = None,
+    ) -> None:
         super().__init__(parent)
         self.setObjectName("DeckRightSection")
         self.setFixedSize(280, 216)
         self.setFocusPolicy(Qt.NoFocus)
 
+        self._battery_strip = battery_strip
         self._eventbus_connected = False
         self._init_ui()
         self._subscribe_eventbus()
@@ -686,6 +685,10 @@ class DeckRightSection(QFrame):
         top_layout.addWidget(self.btn_settings)
 
         layout.addLayout(top_layout)
+
+        if self._battery_strip is not None:
+            self._battery_strip.setParent(self)
+            layout.addWidget(self._battery_strip)
 
         # Нижняя зона: NotificationTicker
         layout.addStretch()
@@ -792,6 +795,11 @@ class DeckRightSection(QFrame):
     def cleanup(self) -> None:
         """Очистка таймеров и отписка от EventBus."""
         self._unsubscribe_eventbus()
+        if self._battery_strip is not None and hasattr(self._battery_strip, "cleanup"):
+            try:
+                self._battery_strip.cleanup()
+            except Exception:
+                pass
         if hasattr(self, "_ticker_timer") and self._ticker_timer.isActive():
             self._ticker_timer.stop()
 
@@ -811,13 +819,18 @@ class DeckInteractivePanel(TouchModuleView):
     swipe_left = Signal()
     swipe_right = Signal()
 
-    def __init__(self, parent: Optional[QWidget] = None) -> None:
+    def __init__(
+        self,
+        parent: Optional[QWidget] = None,
+        battery_strip: Optional[QWidget] = None,
+    ) -> None:
         super().__init__(parent)
         self.setObjectName("DeckInteractivePanel")
         self.setFixedSize(920, 216)
         self.setFocusPolicy(Qt.NoFocus)
         self.setAttribute(Qt.WA_StyledBackground, True)
 
+        self._battery_strip = battery_strip
         self._init_layout()
         self._connect_signals()
 
@@ -834,8 +847,8 @@ class DeckInteractivePanel(TouchModuleView):
         self.center_section = DeckCenterSection(self)
         layout.addWidget(self.center_section)
 
-        # 3. Правая секция: Телеметрия и настройки (280 px)
-        self.right_section = DeckRightSection(self)
+        # 3. Правая секция: Телеметрия, батареи и настройки (280 px)
+        self.right_section = DeckRightSection(self, battery_strip=self._battery_strip)
         layout.addWidget(self.right_section)
 
     def _connect_signals(self) -> None:

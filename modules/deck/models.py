@@ -107,6 +107,7 @@ class SystemActionParams(BaseModel):
         "lock_workstation",
         "sleep_display",
         "close_window",
+        "peripherals_refresh",
     ] = Field(default="toggle_dimmer", description="Системная команда")
     screenshot_target: Literal["primary", "active_window"] = Field(
         default="primary", description="Цель скриншота"
@@ -427,6 +428,11 @@ class DeckActionNormalizer:
                 return {
                     "action_type": "system",
                     "params": {"command": "sleep_display", "screenshot_target": "primary"},
+                }
+            if cmd == "peripherals_refresh":
+                return {
+                    "action_type": "system",
+                    "params": {"command": "peripherals_refresh"},
                 }
             if cmd == "close_window":
                 return {

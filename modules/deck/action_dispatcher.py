@@ -15,10 +15,10 @@ from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
 
 from core.event_bus import bus
 from core.i18n import t
-from modules.deck.actions.hotkey_sender import send_hotkey
-from modules.deck.actions.http_client import execute_http_request
-from modules.deck.actions.process_launcher import launch_process
-from modules.deck.actions.screen_capture import capture_screen
+from modules.deck.actions.hotkey_sender import send_hotkey  # noqa: F401
+from modules.deck.actions.http_client import execute_http_request  # noqa: F401
+from modules.deck.actions.process_launcher import launch_process  # noqa: F401
+from modules.deck.actions.screen_capture import capture_screen  # noqa: F401
 from modules.deck.executors import (
     AudioExecutor,
     DeckNavExecutor,

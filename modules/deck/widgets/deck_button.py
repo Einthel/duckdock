@@ -6,7 +6,7 @@ import time
 from typing import List, Optional, Tuple
 
 from PySide6.QtCore import Qt, QTimer, Signal, QPointF, QEvent
-from PySide6.QtGui import QMouseEvent, QPixmap, QTouchEvent, QEventPoint
+from PySide6.QtGui import QMouseEvent, QPixmap
 from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout, QWidget
 
 from modules.deck.models import DeckButtonConfig
@@ -107,7 +107,7 @@ class DeckButtonWidget(QFrame):
         self.lbl_title.setWordWrap(True)
         self.lbl_title.setFocusPolicy(Qt.NoFocus)
         self.lbl_title.setProperty("class", "deck-btn-title")
-        
+
         font_size = self.button_config.font_size or self.title_font_size
         font_color = self.button_config.font_color or ""
         font_style = f"font-size: {font_size}px;"
@@ -337,6 +337,59 @@ class DeckButtonWidget(QFrame):
             else:
                 self.lbl_status.setText("")
                 self.lbl_status.setVisible(False)
+
+    def apply_peripherals_snapshot(self, items: list) -> None:
+        """Обновляет живой тайл батареи по status_source='battery:...'."""
+        src = getattr(self.button_config, "status_source", None) or ""
+        if not src.startswith("battery:"):
+            return
+
+        selector = src[len("battery:"):].strip()
+        active = [d for d in (items or []) if isinstance(d, dict) and d.get("is_connected", True)]
+        target = None
+
+        if selector == "lowest":
+            with_pct = [d for d in active if d.get("battery_percent") is not None]
+            if with_pct:
+                target = min(with_pct, key=lambda d: int(d["battery_percent"]))
+        elif selector.startswith("category:"):
+            cat = selector[len("category:"):].strip()
+            for d in active:
+                if d.get("category") == cat:
+                    target = d
+                    break
+        else:
+            for d in (items or []):
+                if isinstance(d, dict) and d.get("device_id") == selector:
+                    target = d
+                    break
+
+        if target is None or not target.get("is_connected", True):
+            self.update_status(status_text="--%", badge_color="#64748b")
+            return
+
+        pct = target.get("battery_percent")
+        is_charging = bool(target.get("is_charging", False))
+        cat_icons = {"mouse": "🖱", "keyboard": "⌨", "headset": "🎧", "gamepad": "🎮"}
+        icon = cat_icons.get(str(target.get("category", "")), "🔋")
+        if pct is None:
+            self.update_status(status_text="--%", icon=icon, badge_color="#94a3b8")
+            return
+
+        pct_val = int(pct)
+        if is_charging:
+            color = "#38bdf8"
+            text = f"⚡ {pct_val}%"
+        elif pct_val > 40:
+            color = "#4ade80"
+            text = f"{pct_val}%"
+        elif pct_val > 15:
+            color = "#fbbf24"
+            text = f"{pct_val}%"
+        else:
+            color = "#f87171"
+            text = f"{pct_val}%"
+        self.update_status(status_text=text, icon=icon, badge_color=color)
 
     def update_config(self, button_config: DeckButtonConfig) -> None:
         """Обновляет конфигурацию кнопки in-place без пересоздания виджета."""

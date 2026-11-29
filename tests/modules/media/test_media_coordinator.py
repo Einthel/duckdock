@@ -35,7 +35,10 @@ def test_coordinator_arbitration_priority_and_pause_stickiness(qapp):
     bridge = FakeSmtcBridge()
     coordinator = MediaCoordinator(smtc_bridge=bridge, embedded_action_handler=MagicMock())
     emitted: list[dict] = []
-    bus.media_state_changed.connect(emitted.append)
+    def _on_state(item):
+        emitted.append(item)
+
+    bus.media_state_changed.connect(_on_state)
 
     try:
         # 1. Только SMTC играет -> активен smtc
@@ -84,7 +87,7 @@ def test_coordinator_arbitration_priority_and_pause_stickiness(qapp):
         assert emitted[-1]["is_playing"] is False
     finally:
         try:
-            bus.media_state_changed.disconnect(emitted.append)
+            bus.media_state_changed.disconnect(_on_state)
         except Exception:
             pass
         coordinator.cleanup()
@@ -95,7 +98,10 @@ def test_coordinator_diff_emission_suppresses_duplicates(qapp):
     """Первый снимок всегда эмитится, идентичные повторы подавляются."""
     coordinator = MediaCoordinator(smtc_bridge=FakeSmtcBridge(), embedded_action_handler=MagicMock())
     emitted: list[dict] = []
-    bus.media_state_changed.connect(emitted.append)
+    def _on_state(item):
+        emitted.append(item)
+
+    bus.media_state_changed.connect(_on_state)
 
     try:
         state = {"title": "One More Time", "artist": "Daft Punk", "is_playing": True}
@@ -116,7 +122,7 @@ def test_coordinator_diff_emission_suppresses_duplicates(qapp):
         assert emitted[1]["is_playing"] is False
     finally:
         try:
-            bus.media_state_changed.disconnect(emitted.append)
+            bus.media_state_changed.disconnect(_on_state)
         except Exception:
             pass
         coordinator.cleanup()
@@ -132,7 +138,10 @@ def test_coordinator_pinned_source_and_exclusive_action_routing(qapp):
         embedded_action_handler=embedded_calls.append,
     )
     sessions_events: list[list] = []
-    bus.media_sessions_updated.connect(sessions_events.append)
+    def _on_sessions(items):
+        sessions_events.append(items)
+
+    bus.media_sessions_updated.connect(_on_sessions)
 
     try:
         # Оба источника имеют состояние, оба на паузе, embedded активен по умолчанию
@@ -182,7 +191,7 @@ def test_coordinator_pinned_source_and_exclusive_action_routing(qapp):
         assert sessions_events[0][0].session_id == "spotify_42"
     finally:
         try:
-            bus.media_sessions_updated.disconnect(sessions_events.append)
+            bus.media_sessions_updated.disconnect(_on_sessions)
         except Exception:
             pass
         coordinator.cleanup()
@@ -199,8 +208,14 @@ def test_coordinator_cleanup_disconnects_all_signals(qapp):
     )
     emitted: list[dict] = []
     sessions_events: list[list] = []
-    bus.media_state_changed.connect(emitted.append)
-    bus.media_sessions_updated.connect(sessions_events.append)
+    def _on_state(item):
+        emitted.append(item)
+
+    def _on_sessions(items):
+        sessions_events.append(items)
+
+    bus.media_state_changed.connect(_on_state)
+    bus.media_sessions_updated.connect(_on_sessions)
 
     try:
         coordinator.cleanup()
@@ -222,8 +237,8 @@ def test_coordinator_cleanup_disconnects_all_signals(qapp):
         assert sessions_events == []
     finally:
         for sig, slot in (
-            (bus.media_state_changed, emitted.append),
-            (bus.media_sessions_updated, sessions_events.append),
+            (bus.media_state_changed, _on_state),
+            (bus.media_sessions_updated, _on_sessions),
         ):
             try:
                 sig.disconnect(slot)

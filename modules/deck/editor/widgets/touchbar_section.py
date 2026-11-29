@@ -69,6 +69,8 @@ class TouchbarSectionWidget(QFrame):
             self._build_clock_ui()
         elif self.section_type == "telemetry":
             self._build_telemetry_ui()
+        elif self.section_type == "peripherals":
+            self._build_peripherals_ui()
         else:
             self._build_fallback_ui()
 
@@ -159,6 +161,22 @@ class TouchbarSectionWidget(QFrame):
         lbl_gear.setObjectName("lblTouchbarGear")
         lbl_gear.setProperty("class", "TouchbarTelemetryGear")
         layout.addWidget(lbl_gear)
+
+    def _build_peripherals_ui(self) -> None:
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(8, 4, 8, 4)
+        layout.setSpacing(6)
+        layout.setAlignment(Qt.AlignCenter)
+
+        lbl_mouse = QLabel("🖱 85%", self)
+        lbl_mouse.setObjectName("lblTouchbarPeripheralsMouse")
+        lbl_mouse.setProperty("class", "TouchbarTelemetrySensor")
+        layout.addWidget(lbl_mouse)
+
+        lbl_headset = QLabel("🎧 60%", self)
+        lbl_headset.setObjectName("lblTouchbarPeripheralsHeadset")
+        lbl_headset.setProperty("class", "TouchbarTelemetrySensor")
+        layout.addWidget(lbl_headset)
 
     def _build_fallback_ui(self) -> None:
         layout = QHBoxLayout(self)

@@ -430,8 +430,18 @@ class TouchbarTelemetryForm(QWidget):
             )
         )
 
+        self.chk_peripherals = QCheckBox(self)
+        self.chk_peripherals.setObjectName("chkShowPeripherals")
+        self.chk_peripherals.setChecked(True)
+        self.chk_peripherals.toggled.connect(
+            lambda checked: self.section_property_changed.emit(
+                self._sec_type, "show_peripherals", checked
+            )
+        )
+
         sensors_row.addWidget(self.chk_cpu)
         sensors_row.addWidget(self.chk_gpu)
+        sensors_row.addWidget(self.chk_peripherals)
         sensors_row.addStretch(1)
         root_layout.addLayout(sensors_row)
 
@@ -489,6 +499,9 @@ class TouchbarTelemetryForm(QWidget):
             self._sec_type, "show_gpu", default_dto.show_gpu
         )
         self.section_property_changed.emit(
+            self._sec_type, "show_peripherals", default_dto.show_peripherals
+        )
+        self.section_property_changed.emit(
             self._sec_type, "refresh_interval_s", default_dto.refresh_interval_s
         )
         self.section_property_changed.emit(
@@ -501,11 +514,13 @@ class TouchbarTelemetryForm(QWidget):
         """
         self.chk_cpu.blockSignals(True)
         self.chk_gpu.blockSignals(True)
+        self.chk_peripherals.blockSignals(True)
         self.combo_refresh.blockSignals(True)
         self.chk_overheat.blockSignals(True)
         try:
             self.chk_cpu.setChecked(dto.show_cpu)
             self.chk_gpu.setChecked(dto.show_gpu)
+            self.chk_peripherals.setChecked(dto.show_peripherals)
 
             # Сопоставление интервала обновления
             for i in range(self.combo_refresh.count()):
@@ -515,6 +530,7 @@ class TouchbarTelemetryForm(QWidget):
         finally:
             self.chk_cpu.blockSignals(False)
             self.chk_gpu.blockSignals(False)
+            self.chk_peripherals.blockSignals(False)
             self.combo_refresh.blockSignals(False)
             self.chk_overheat.blockSignals(False)
 
@@ -527,6 +543,7 @@ class TouchbarTelemetryForm(QWidget):
         self.btn_reset.setToolTip(t("deck.editor.inspector.tooltips.reset_settings"))
         self.chk_cpu.setText(t("deck.editor.inspector.touchbar.show_cpu"))
         self.chk_gpu.setText(t("deck.editor.inspector.touchbar.show_gpu"))
+        self.chk_peripherals.setText(t("deck.editor.inspector.touchbar.show_peripherals"))
         self.lbl_refresh.setText(t("deck.editor.inspector.touchbar.refresh_interval"))
         self.chk_overheat.setText(t("deck.editor.inspector.touchbar.overheat_alerts"))
 

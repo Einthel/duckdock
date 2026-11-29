@@ -133,6 +133,19 @@ class AudioConfig(BaseModel):
     )
 
 
+class PeripheralsConfig(BaseModel):
+    enabled: bool = Field(default=True, description="Включен ли мониторинг беспроводной периферии")
+    poll_interval_sec: int = Field(default=45, ge=15, le=300, description="Интервал опроса (сек)")
+    low_battery_threshold: int = Field(default=15, ge=5, le=50, description="Порог оповещения о низком заряде (%)")
+    alert_sound_enabled: bool = Field(default=True, description="Звуковой сигнал при низком заряде")
+    aliases: dict[str, str] = Field(default_factory=dict, description="Пользовательские алиасы device_id -> имя")
+    categories: dict[str, Literal["mouse", "keyboard", "headset", "gamepad", "other"]] = Field(
+        default_factory=dict,
+        description="Переопределенные категории устройств",
+    )
+    hidden_devices: List[str] = Field(default_factory=list, description="Скрытые device_id")
+
+
 class AppConfig(BaseModel):
     language: Literal["ru", "en"] = Field(
         default="ru",
@@ -150,6 +163,7 @@ class AppConfig(BaseModel):
     media: MediaConfig = Field(default_factory=MediaConfig)
     telemetry: TelemetryConfig = Field(default_factory=TelemetryConfig)
     audio: AudioConfig = Field(default_factory=AudioConfig)
+    peripherals: PeripheralsConfig = Field(default_factory=PeripheralsConfig)
 
 
 def _resolve_config_path(config_path: Path | str | None = None) -> Path:

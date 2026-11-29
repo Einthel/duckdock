@@ -122,5 +122,14 @@
     "hidden_process_names": [],
     "panel_sound_device_id": null,
     "panel_sound_volume": 80
+  },
+  "peripherals": {
+    "enabled": true,
+    "poll_interval_sec": 45,
+    "low_battery_threshold": 15,
+    "alert_sound_enabled": true,
+    "aliases": {},
+    "categories": {},
+    "hidden_devices": []
   }
 }

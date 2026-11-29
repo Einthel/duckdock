@@ -26,14 +26,14 @@ def test_grid_cell_drag_enter_and_leave(qapp: QApplication) -> None:
     # Неподдерживаемый MIME
     mime_invalid = QMimeData()
     mime_invalid.setText("plain text")
-    evt_invalid = QDragEnterEvent(QPoint(10, 10), Qt.CopyAction, mime_invalid, Qt.LeftButton, Qt.NoModifier)
+    evt_invalid = QDragEnterEvent(QPointF(10, 10), Qt.CopyAction, mime_invalid, Qt.LeftButton, Qt.NoModifier)
     cell.dragEnterEvent(evt_invalid)
     assert cell.property("drag_hover") in (None, "false")
 
     # Поддерживаемый MIME действия
     mime_action = QMimeData()
     mime_action.setData("application/x-duckdeck-action", b"{}")
-    evt_action = QDragEnterEvent(QPoint(10, 10), Qt.CopyAction, mime_action, Qt.LeftButton, Qt.NoModifier)
+    evt_action = QDragEnterEvent(QPointF(10, 10), Qt.CopyAction, mime_action, Qt.LeftButton, Qt.NoModifier)
     cell.dragEnterEvent(evt_action)
     assert cell.property("drag_hover") == "true"
 

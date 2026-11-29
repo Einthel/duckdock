@@ -8,12 +8,10 @@ from PySide6.QtCore import QEasingCurve, QPropertyAnimation, Qt, Signal
 from PySide6.QtWidgets import (
     QGraphicsOpacityEffect,
     QGridLayout,
-    QSizePolicy,
-    QSpacerItem,
     QWidget,
 )
 
-from modules.deck.models import DeckPageConfig
+from modules.deck.models import DeckActionConfig, DeckButtonConfig, DeckPageConfig
 from modules.deck.widgets.deck_button import DeckButtonWidget
 from modules.deck.widgets.swipe_detector import DeckSwipeDetector
 
@@ -91,8 +89,6 @@ class DeckGrid(QWidget):
                         configured_by_slot[s] = btn
                         break
 
-        from modules.deck.models import DeckActionConfig, DeckButtonConfig
-
         for slot_idx in range(total_cells):
             row = slot_idx // cols
             col = slot_idx % cols
@@ -151,8 +147,6 @@ class DeckGrid(QWidget):
                     if s not in configured_by_slot:
                         configured_by_slot[s] = btn
                         break
-
-        from modules.deck.models import DeckActionConfig, DeckButtonConfig
 
         # Находим существующие виджеты по слотам
         widgets_by_slot: Dict[int, DeckButtonWidget] = {}

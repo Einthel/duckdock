@@ -52,7 +52,7 @@ def test_sensors_view_apply_telemetry_config_preserves_cards(qapp):
         view.apply_telemetry_config(cfg_hero.model_dump())
         assert view._cards_by_id["cpu"] is cpu_card_ref
         assert view._cards_by_id["ram"] is ram_card_ref
-        assert not view._cards_by_id["ram"].isHidden() is False
+        assert view._cards_by_id["ram"].isHidden() is not False
         assert view._hero_layout.count() == 2
         assert view._grid_layout.count() == 0
 
@@ -79,7 +79,10 @@ def test_telemetry_settings_tab_apply_discard_and_reorder(qapp, tmp_path):
     cfg = AppConfig()
     tab = TelemetrySettingsTab(config=cfg, config_path=cfg_file)
     received = []
-    bus.telemetry_config_updated.connect(received.append)
+    def _on_cfg(payload):
+        received.append(payload)
+
+    bus.telemetry_config_updated.connect(_on_cfg)
 
     try:
         assert tab.is_dirty() is False
@@ -119,7 +122,7 @@ def test_telemetry_settings_tab_apply_discard_and_reorder(qapp, tmp_path):
         tab.retranslate_ui()
     finally:
         try:
-            bus.telemetry_config_updated.disconnect(received.append)
+            bus.telemetry_config_updated.disconnect(_on_cfg)
         except Exception:
             pass
         tab.deleteLater()

@@ -54,6 +54,12 @@ class EventBus(QObject):
     media_config_updated = Signal(dict)      # MediaConfig.model_dump()
     telemetry_config_updated = Signal(dict)  # TelemetryConfig.model_dump()
     audio_config_updated = Signal(dict)      # AudioConfig.model_dump()
+    peripherals_config_updated = Signal(dict)  # PeripheralsConfig.model_dump()
+
+    # Монитор беспроводной периферии (modules/peripherals)
+    peripherals_updated = Signal(list)           # list[dict] сериализованных PeripheralBatteryInfo
+    peripherals_refresh_requested = Signal()     # запрос внеочередного опроса батарей
+    peripherals_alert_sound_requested = Signal() # запрос звукового оповещения о низком заряде
 
     # События тача и фокуса
     touch_detected = Signal(int, int)  # x, y на 2-м экране

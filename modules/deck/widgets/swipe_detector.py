@@ -16,7 +16,6 @@ import logging
 from typing import Any, Optional
 
 from PySide6.QtCore import Qt, QPointF, Signal, QEvent, QObject
-from PySide6.QtGui import QTouchEvent, QEventPoint, QMouseEvent
 
 logger = logging.getLogger("duckdock.deck.swipe_detector")
 

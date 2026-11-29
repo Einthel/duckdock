@@ -73,7 +73,7 @@ class DeckEditorWindow(QMainWindow):
             msg_box.setText(t("deck.editor.dialogs.unsaved_message"))
             btn_save = msg_box.addButton(t("deck.editor.dialogs.save"), QMessageBox.AcceptRole)
             btn_discard = msg_box.addButton(t("deck.editor.dialogs.discard"), QMessageBox.DestructiveRole)
-            btn_cancel = msg_box.addButton(t("deck.editor.dialogs.cancel"), QMessageBox.RejectRole)
+            msg_box.addButton(t("deck.editor.dialogs.cancel"), QMessageBox.RejectRole)
             msg_box.setDefaultButton(btn_save)
             msg_box.exec()
             clicked = msg_box.clickedButton()

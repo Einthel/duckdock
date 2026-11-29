@@ -11,7 +11,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Optional
+from typing import Optional
 
 from PySide6.QtCore import QPoint, Qt, Signal
 from PySide6.QtGui import QColor

@@ -182,7 +182,6 @@ def test_audio_manager_mic_mute_control():
 @pytest.mark.unit
 def test_get_capture_devices_filtering():
     """Тест get_capture_devices(): фильтрация по префиксу {0.0.1.00000000}. и state==1."""
-    from modules.audio.platform import device_switcher
 
     d_render = MagicMock(id="{0.0.0.00000000}.{1111}", FriendlyName="Speakers", state=1)
     d_mic1 = MagicMock(id="{0.0.1.00000000}.{2222}", FriendlyName="HyperX Mic", state=1)

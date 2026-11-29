@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 from PySide6.QtCore import QPoint, QPointF, Qt
-from PySide6.QtGui import QFocusEvent, QKeyEvent, QMouseEvent, QPixmap
+from PySide6.QtGui import QFocusEvent, QKeyEvent, QMouseEvent, QPixmap, QPointingDevice
 from PySide6.QtWidgets import QApplication
 
 from core.event_bus import bus
@@ -232,9 +232,12 @@ def test_key_preview_tile_signals(qapp: QApplication) -> None:
     press_ev = QMouseEvent(
         QMouseEvent.Type.MouseButtonPress,
         QPointF(20.0, 20.0),
+        QPointF(20.0, 20.0),
+        QPointF(20.0, 20.0),
         Qt.LeftButton,
         Qt.LeftButton,
         Qt.NoModifier,
+        QPointingDevice.primaryPointingDevice(),
     )
     tile.mousePressEvent(press_ev)
     assert tile_fired is True

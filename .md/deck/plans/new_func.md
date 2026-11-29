@@ -84,3 +84,55 @@
 1. **Stealth Focus:** `TouchModuleView` + `Qt.NoFocus`, отсутствие перехвата фокуса у 27" экрана.
 2. **Modularity Laws:** строгая изоляция соседних модулей (`modules/*` общаются только через `core.event_bus.bus` и DTO).
 3. **Localization-First (RU/EN):** 100% паритет ключей в `locales/ru.json` и `locales/en.json`, `retranslate_ui()`, отсутствие хардкода строк в UI (проверка через `test_i18n_linter.py`).
+
+---
+
+## 5. AirPods Pro Battery Monitor (Apple AAP / BLE Beacon)
+
+> **Статус:** Идея (будущий спринт)  
+> **Дата фиксации:** 2026-11-29  
+> **Устройство:** AirPods Pro — Einthel (`DC:80:84:D2:8A:63`)
+
+### Суть
+
+Добавить `AppleAAPBatteryProvider` в `modules/peripherals/providers/aap_provider.py` для получения заряда левого наушника, правого наушника и кейса AirPods Pro и отображения в `BatteryPanel` / `BatteryBadgeStrip`.
+
+### Почему стандартные пути не работают
+
+- **`DEVPKEY_Device_BatteryLevel` (PnP)** — не экспонируется для AirPods через стандартный Bluetooth-стек Windows.
+- **GATT Battery Service (`0x180F`)** — Apple не реализует стандартный BLE Battery Service на AirPods.
+- Apple передаёт данные о заряде через проприетарный **AAP-протокол** (Apple Accessory Protocol).
+
+### Технические детали
+
+- В системе виден узел `BTHENUM\{74EC2172-0BAD-4D0...}` (AAP Server) — это точка входа для RFCOMM-соединения.
+- BLE-реклама содержит `manufacturer_specific_data` с vendor ID `0x004C` (Apple) и закодированным зарядом (используется в *AirPodsDesktop* / *MagicPods*).
+
+### Протоколы (выбрать один при реализации)
+
+| # | Метод | Плюсы | Минусы |
+|---|-------|--------|--------|
+| 1 | **BLE Advertisement sniffing** (`0x004C` Manufacturer Specific Data) | Пассивный, не требует подключения, не мешает звуку | Требует BLE-адаптер, `bleak >= 0.21`, декодирование проприетарного формата Apple |
+| 2 | **Apple AAP / RFCOMM** (`{74EC2172-0BAD-4D0...}`) | Активный запрос, точные данные (L/R/Case%) | Требует reverse-engineering протокола (RFC 5389, частично открыт в *OpenPods*) |
+
+> [!TIP] Рекомендуется начать с **BLE Advertisement sniffing** — этот путь открыт и задокументирован в проектах *AirPodsDesktop* и *MagicPods*. RFCOMM оставить на следующую итерацию.
+
+### Задачи для реализации
+
+1. **`providers/aap_provider.py`** — реализовать `AppleAAPBatteryProvider(BatteryProvider)` с `source="aap"`.
+   - Метод `poll_once()` → `List[PeripheralDevice]` с тремя позициями: `aap:left`, `aap:right`, `aap:case`.
+   - Использовать `bleak` (async BLE) или `winrt.windows.devices.bluetooth.advertisement` (нативный WinRT).
+2. **`models.py`** — добавить `source: Literal[..., "aap"]` в `PeripheralDevice`.
+3. **`locales/ru.json` / `locales/en.json`** — добавить ключи:
+   - `peripherals.source.aap` → `"Apple AAP"` / `"Apple AAP"`
+   - `peripherals.device.airpods_left` → `"Левый наушник"` / `"Left Earphone"`
+   - `peripherals.device.airpods_right` → `"Правый наушник"` / `"Right Earphone"`
+   - `peripherals.device.airpods_case` → `"Кейс"` / `"Case"`
+4. **`PeripheralsService`** — подключить `AppleAAPBatteryProvider` стандартным путём (список `_providers`).
+5. **Тесты** — добавить в `tests/modules/test_peripherals_providers.py` suite с mock-BLE reader.
+
+### Ссылки и источники
+
+- [AirPodsDesktop (GitHub)](https://github.com/SpriteOvO/AirPodsDesktop) — C++ реализация BLE-снифинга `0x004C`
+- [MagicPods (GitHub)](https://github.com/nicklvsa/magic-pods) — Python-прототип
+- [OpenPods Protocol Docs](https://github.com/adolfintel/OpenPods/blob/master/PROTOCOL.md) — частичная документация AAP

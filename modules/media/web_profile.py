@@ -12,13 +12,13 @@ from pathlib import Path
 from typing import Dict, Optional, Tuple
 from PySide6.QtCore import QObject
 
-logger = logging.getLogger("duckdock.media.auth")
-
 from modules.media.interceptor import (
     AdBlockInterceptor,
     DESKTOP_CHROME_UA,
     FIREFOX_UA,
 )
+
+logger = logging.getLogger("duckdock.media.auth")
 
 try:
     from PySide6.QtWebEngineCore import (

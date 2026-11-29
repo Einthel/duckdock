@@ -6,12 +6,9 @@
 from __future__ import annotations
 
 import logging
-import os
-import sys
-from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import QPoint, QRect, QSize, Qt, Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QMouseEvent, QPixmap
 from PySide6.QtWidgets import (
     QDialog,
@@ -23,7 +20,6 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPushButton,
     QScrollArea,
-    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -31,15 +27,9 @@ from PySide6.QtWidgets import (
 from core.i18n import t
 from modules.deck.editor.icon_catalog import (
     IconCatalog,
-    IconCategoryDTO,
     IconEntryDTO,
 )
 from modules.deck.editor.styles import (
-    BORDER_FOCUS_NEON,
-    SURFACE_0_CANVAS,
-    SURFACE_1_PANEL,
-    SURFACE_2_CARD,
-    SURFACE_3_HOVER,
     apply_editor_theme,
 )
 

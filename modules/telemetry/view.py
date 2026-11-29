@@ -264,6 +264,7 @@ class SensorsView(TouchModuleView):
         worker: Optional[TelemetryWorker] = None,
         history: Optional[TelemetryHistory] = None,
         auto_start: bool = True,
+        peripherals_widget: Optional[QWidget] = None,
     ):
         super().__init__(parent)
         self.setObjectName("sensors_view_root")
@@ -275,6 +276,7 @@ class SensorsView(TouchModuleView):
         self._worker = worker
         self._owns_worker = False
         self._auto_start = auto_start
+        self._peripherals_widget = peripherals_widget
         self._last_snapshot: Optional[TelemetrySnapshot] = None
         try:
             self._telemetry_config = load_config().telemetry
@@ -366,6 +368,10 @@ class SensorsView(TouchModuleView):
             "nvme": self.storage_card,
             "chassis": self.chassis_card,
         }
+
+        if self._peripherals_widget is not None:
+            self._peripherals_widget.setParent(self)
+            root_layout.addWidget(self._peripherals_widget)
 
         self.retranslate_ui()
 
@@ -1302,6 +1308,11 @@ class SensorsView(TouchModuleView):
                 pass
             try:
                 bus.telemetry_config_updated.disconnect(self._on_telemetry_config_updated)
+            except Exception:
+                pass
+        if self._peripherals_widget is not None and hasattr(self._peripherals_widget, "cleanup"):
+            try:
+                self._peripherals_widget.cleanup()
             except Exception:
                 pass
         if self._owns_worker and self._worker is not None:

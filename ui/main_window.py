@@ -27,6 +27,11 @@ from modules.deck.editor.settings_tab import DeckSettingsTab
 from modules.deck.view import DeckView
 from modules.media.settings_tab import MediaSettingsTab
 from modules.media.view import YouTubeView
+from modules.peripherals.models import PeripheralsConfig as PeripheralsModuleConfig
+from modules.peripherals.service import PeripheralsService
+from modules.peripherals.settings_tab import PeripheralsSettingsTab
+from modules.peripherals.widgets.battery_badge_strip import BatteryBadgeStrip
+from modules.peripherals.widgets.battery_panel import PeripheralsSensorsWidget
 from modules.settings.center.manager import SettingsCenterManager
 from modules.settings.config import AppConfig
 from modules.telemetry.settings_tab import TelemetrySettingsTab
@@ -75,6 +80,7 @@ class MainWindow(QMainWindow):
         SettingsCenterManager.register_tab_factory(1, lambda: TelemetrySettingsTab())
         SettingsCenterManager.register_tab_factory(2, lambda: DeckSettingsTab())
         SettingsCenterManager.register_tab_factory(3, lambda: AudioSettingsTab())
+        SettingsCenterManager.register_tab_factory(5, lambda: PeripheralsSettingsTab())
 
         # Позиционирование на второй монитор
         self.reposition_to_subscreen()
@@ -90,6 +96,13 @@ class MainWindow(QMainWindow):
         self.process_watcher.window_discovered.connect(self._on_external_window_discovered)
         self.process_watcher.window_lost.connect(self._on_external_window_lost)
         self.process_watcher.start()
+
+        # Фоновый сервис мониторинга заряда беспроводной периферии
+        self.peripherals_service = PeripheralsService(
+            config=PeripheralsModuleConfig.model_validate(self.config.peripherals.model_dump()),
+            parent=self,
+        )
+        self.peripherals_service.start()
 
         # 1. Запуск Focus Guardian hook
         if self.config.stealth.enable_stealth_focus:
@@ -162,11 +175,11 @@ class MainWindow(QMainWindow):
         self.workspace.addWidget(self.page_yt)
 
         # 1: Sensors (AIDA64)
-        self.page_sensors = SensorsView(self)
+        self.page_sensors = SensorsView(self, peripherals_widget=PeripheralsSensorsWidget(self))
         self.workspace.addWidget(self.page_sensors)
 
         # 2: DuckDeck (Macro Panel & Controls)
-        self.page_deck = DeckView(parent=self)
+        self.page_deck = DeckView(parent=self, battery_strip=BatteryBadgeStrip(parent=self))
         self.workspace.addWidget(self.page_deck)
 
         # 3: Audio Mixer (Windows Core Audio PyCaw)
@@ -464,6 +477,8 @@ class MainWindow(QMainWindow):
             self.page_audio.poll_timer.stop()
         if hasattr(self, "process_watcher"):
             self.process_watcher.stop()
+        if hasattr(self, "peripherals_service"):
+            self.peripherals_service.cleanup()
         if hasattr(self, "_barrier_timer") and self._barrier_timer.isActive():
             self._barrier_timer.stop()
         try:

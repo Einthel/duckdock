@@ -16,7 +16,7 @@ import logging
 from typing import Any, Optional
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from core.event_bus import bus
 from core.i18n import t
@@ -129,10 +129,12 @@ class DeckView(TouchModuleView):
         audio_manager: Optional[Any] = None,
         sound_engine: Optional[DeckSoundEngine] = None,
         parent: Optional[QWidget] = None,
+        battery_strip: Optional[QWidget] = None,
     ):
         super().__init__(parent)
         self.config_path = config_path
         self._audio_manager = audio_manager
+        self._battery_strip = battery_strip
         self._custom_dispatcher = (dispatcher is not None)
         self.dispatcher = dispatcher or DeckActionDispatcher(
             audio_manager=self._audio_manager,
@@ -207,7 +209,7 @@ class DeckView(TouchModuleView):
         layout.addWidget(self.grid)
 
         # 2. Интерактивная сенсорная панель DeckInteractivePanel (920x216 px)
-        self.interactive_panel = DeckInteractivePanel(self)
+        self.interactive_panel = DeckInteractivePanel(self, battery_strip=self._battery_strip)
         layout.addWidget(self.interactive_panel, 0, Qt.AlignHCenter)
 
     def _connect_signals(self) -> None:
@@ -234,6 +236,7 @@ class DeckView(TouchModuleView):
             bus.mic_mute_changed.connect(self._on_mic_mute_changed)
             bus.dimmer_opacity_changed.connect(self._on_dimmer_opacity_changed)
             bus.sensors_updated.connect(self._on_sensors_updated)
+            bus.peripherals_updated.connect(self._on_peripherals_updated)
             bus.deck_page_changed.connect(self._on_deck_page_changed)
             bus.deck_config_updated.connect(self._on_deck_config_updated)
             bus.app_config_updated.connect(self._on_app_config_updated)
@@ -257,6 +260,10 @@ class DeckView(TouchModuleView):
                 pass
             try:
                 bus.sensors_updated.disconnect(self._on_sensors_updated)
+            except Exception:
+                pass
+            try:
+                bus.peripherals_updated.disconnect(self._on_peripherals_updated)
             except Exception:
                 pass
             try:
@@ -673,6 +680,15 @@ class DeckView(TouchModuleView):
                     btn.update_status(status_text=f"{prefix}GPU: {int(round(val))}°C", badge_color=color)
                 except (ValueError, TypeError):
                     pass
+
+    def _on_peripherals_updated(self, items: list) -> None:
+        """Обновление живых тайлов периферии с источником 'battery:...'."""
+        if not isinstance(items, list):
+            return
+        for btn in self.grid.get_buttons().values():
+            src = getattr(btn.button_config, "status_source", None) or ""
+            if src.startswith("battery:"):
+                btn.apply_peripherals_snapshot(items)
 
     def retranslate_ui(self) -> None:
         """Обновление локализованных надписей DeckView и дочерних панелей."""

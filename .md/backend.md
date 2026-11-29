@@ -1,6 +1,6 @@
 # DuckDock / TouchWM: Архитектурная спецификация модулей
 
-> **Статус:** v0.6.3 (Universal Media & SMTC Hub: `MediaHubView` с режимами `Web | Now Playing`, `SmtcBridge` для WinRT SMTC, `MediaCoordinator` с арбитражем и дифф-эмиссией, фикс `VK_MEDIA_PLAY_PAUSE = 0xB3` в DuckDeck, упаковка `winrt.*` и `locales` в PyInstaller)  
+> **Статус:** v0.6.4 (Монитор заряда беспроводной периферии `modules/peripherals/` с провайдерами PnP / XInput / GATT / HID (`HidVendorBatteryProvider` для 2.4 ГГц мыши Ajazz AJ159 Apex), сквозная интеграция в `ShowcaseView`, `SensorsView`, `DeckInteractivePanel`, `DeckView` и `SettingsCenterWindow`, 619 тестов PASS)  
 > **Целевая среда:** Windows 10/11 x64, 27" Primary (dGPU) + 7" 1024×600 JRP7813S Touchscreen (iGPU AMD Radeon Graphics).
 
 ---
@@ -28,7 +28,7 @@ flowchart TD
         UIB["core.ui_base.TouchModuleView (Qt.NoFocus & cleanup)"]
         WTheme["core.window_theme.apply_immersive_dark_titlebar"]
         Bus -.->|Signal: language_changed| UIB
-        Bus -.->|Signals: app/audio/media/telemetry_config_updated| Win
+        Bus -.->|Signals: app/audio/media/telemetry/peripherals_config_updated| Win
     end
 
     subgraph FeatureModules ["Слой функциональных модулей (modules/ - Feature Layer)"]
@@ -113,13 +113,23 @@ flowchart TD
         end
 
         subgraph ModSettings ["modules.settings"]
-            SConfig["config.AppConfig (+Media/Telemetry/AudioConfig)"]
+            SConfig["config.AppConfig (+Media/Telemetry/Audio/PeripheralsConfig)"]
             SView["view.SettingsView (TouchModuleView)"]
             SCenterMgr["center.manager.SettingsCenterManager (Singleton, 27'' Primary)"]
-            SCenterWin["center.window.SettingsCenterWindow (1160x760, 5 Tabs)"]
+            SCenterWin["center.window.SettingsCenterWindow (1160x760, 6 Tabs)"]
             SGenTab["center.general_tab.GeneralSettingsTab"]
             SCenterMgr --> SCenterWin
             SCenterWin --> SGenTab
+        end
+
+        subgraph ModPeripherals ["modules.peripherals (Wireless Battery Monitor)"]
+            PModels["models.PeripheralBatteryInfo & PeripheralCategory"]
+            PSvc["service.PeripheralsService (Dedup & Polling)"]
+            PProv["providers.* (PnP, XInput, GATT, HID Ajazz)"]
+            PTab["settings_tab.PeripheralsSettingsTab"]
+            PSvc --> PProv
+            PSvc -.-> PModels
+            SCenterWin --> PTab
         end
     end
 
@@ -159,6 +169,10 @@ flowchart TD
     Bus -.->|Signal: language_changed| EditorWin
     MBar -.->|Signal: media_action_requested| Bus
     MView -.->|Signal: media_state_changed| Bus
+    PSvc -.->|Signals: peripherals_updated, alert_sound| Bus
+    Bus -.->|peripherals_updated| Show
+    Bus -.->|peripherals_updated| TView
+    Bus -.->|peripherals_updated| DeckView
     Bus -.->|Dispatch| Win
 ```
 
@@ -285,9 +299,20 @@ flowchart TD
   - `Pure DND Invariant`: Назначение пресетов на кнопки холста производится строго через Drag & Drop. Клик по карточке в шторке нейтрализован (No-Op), исключая случайную перезапись выделенного или свободного слота. При Drop карточки на ячейку холста выполняется автоматическое выделение слота в `KeyPropertyInspector`.
   - Дорожные карты и архивация: Исторические планы `edit_action.md` и `edit_deckv2.md` перемещены в архив `.md/.archive/deck/`. Актуальные дорожные карты разработки: `.md/deck/edit_atrib1.md` (стабилизация ядра и типов) и `.md/deck/edit_atrib2.md` (спецификация и редизайн инспектора).
 
+### `modules.peripherals` — Монитор заряда беспроводной периферии
+
+- `models.py`: Pydantic v2 DTO `PeripheralBatteryInfo`, перечисления `PeripheralCategory` (`mouse`, `keyboard`, `headset`, `gamepad`, `other`) и `BatteryProviderType` (`pnp`, `xinput`, `gatt`, `hid`).
+- `providers/`:
+  - `pnp_provider.py` (`PnpBatteryProvider`): чтение уровня заряда из Windows PnP (`DEVPKEY_Device_BatteryLevel`) и BLE-устройств.
+  - `xinput_provider.py` (`XInputBatteryProvider`): опрос геймпадов через `XInputGetBatteryInformation`.
+  - `gatt_provider.py` (`GattBatteryProvider`): асинхронный WinRT BLE GATT опрос сервиса батареи (`0x180F` / `0x2A19`).
+  - `hid_provider.py` (`HidVendorBatteryProvider`): вендорный HID Feature/Output Report опрос 2.4 ГГц мышей (включая **Ajazz AJ159 Apex**).
+- `service.py` (`PeripheralsService`): агрегация провайдеров, дедупликация по `device_key`, фильтрация скрытых устройств и алиасов из `PeripheralsConfig`, трекинг низкого заряда и трансляция `bus.peripherals_updated` / `bus.peripherals_alert_sound_requested`.
+- `settings_tab.py` (`PeripheralsSettingsTab`): вкладка в `SettingsCenterWindow` для настройки порога, интервала, звука, категорий, алиасов и скрытия устройств.
+
 ### `modules.settings` — Управление конфигурацией приложения
 
-- `config.py`: Валидация и загрузка настроек приложения (`load_config()`), модели `DisplayConfig`, `StealthConfig`, `AppConfig`, атомарное сохранение `save_config()`.
+- `config.py`: Валидация и загрузка настроек приложения (`load_config()`), модели `DisplayConfig`, `StealthConfig`, `PeripheralsConfig`, `AppConfig`, атомарное сохранение `save_config()`.
 - `view.SettingsView(TouchModuleView)`: Каркас экрана настроек разрешения экрана, диммера, горячих клавиш и селектора языка.
 
 ### `ui.showcase_view` — Экран диагностики подсистем и быстрых настроек
@@ -303,7 +328,7 @@ flowchart TD
   - `manager.py` (`I18nManager`): Потокобезопасный синглтон с предзагрузкой словарей `locales/*.json` в плоскую хэш-таблицу dot-notation ($O(1)$ поиск), симметричным fallback-каскадом (RU <-> EN -> raw_key) и защищенным форматтером `SafeFormatter`.
   - `plural.py`: Вычисление грамматических форм множественных чисел для RU (`one`, `few`, `many`) и EN (`one`, `other`).
   - Экспорт функций быстрого доступа `t(key, **kwargs)` и `tp(key, count, **kwargs)`.
-- `event_bus.py`: Централизованная шина сигналов Qt `bus` (навигация, громкость, телеметрия, медиа: `media_state_changed`, `media_action_requested`, `media_sessions_updated`, `media_source_selected`, `media_auth_updated`, язык: `language_changed`, DuckDeck: `deck_notification`, `deck_page_changed`, `deck_config_updated`).
+- `event_bus.py`: Централизованная шина сигналов Qt `bus` (навигация, громкость, телеметрия, медиа: `media_state_changed`, `media_action_requested`, `media_sessions_updated`, `media_source_selected`, `media_auth_updated`, периферия: `peripherals_updated`, `peripherals_refresh_requested`, `peripherals_alert_sound_requested`, `peripherals_config_updated`, язык: `language_changed`, DuckDeck: `deck_notification`, `deck_page_changed`, `deck_config_updated`).
 - `focus_guardian.py`: Защита от перехвата фокуса и восстановление курсора мыши (`WS_EX_NOACTIVATE`, `SetWinEventHook`).
 - `mouse_barrier.py`: Аппаратный барьер курсора мыши (`ClipCursor`) с автоопределением физических границ основного монитора (`MonitorFromPoint` / `GetMonitorInfoW`, защита от искажения DPI-масштабом Qt) и переприменением границ (`set_primary_rect`) для предотвращения случайного вылета на второй экран.
 - `touch_filter.py`: Перехват сенсорных касаний и движок двухпальцевого вертикального свайпа (Swipe Engine).

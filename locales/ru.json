@@ -167,6 +167,7 @@
       "pc_locked": "ПК заблокирован",
       "pc_lock_error": "Ошибка блокировки: {error}",
       "dimmer_toggled": "Ночной режим",
+      "peripherals_refresh": "Опрос заряда периферии запущен",
       "dimmer_error": "Ошибка диммера: {error}",
       "page_navigated": "Переход на страницу: {page}",
       "unknown_cmd": "Неизвестная команда: {cmd}",
@@ -263,7 +264,8 @@
         "touchbar": {
           "media_title": "Медиаплеер",
           "clock_title": "Часы и навигация",
-          "telemetry_title": "Телеметрия"
+          "telemetry_title": "Телеметрия",
+          "peripherals_title": "Периферия"
         }
       },
       "inspector": {
@@ -384,6 +386,7 @@
           "swipe_sensitivity": "Чувствительность свайпа:",
           "show_cpu": "Мониторинг CPU",
           "show_gpu": "Мониторинг GPU",
+          "show_peripherals": "Заряд периферии",
           "refresh_interval": "Интервал обновления:",
           "refresh_1s": "1 сек",
           "refresh_2s": "2 сек",
@@ -580,6 +583,10 @@
         "obs_stream_toggle": {
           "title": "OBS: Стрим",
           "desc": "Старт / остановка трансляции в OBS Studio (Ctrl+F10)"
+        },
+        "peripherals_refresh": {
+          "title": "Заряд периферии",
+          "desc": "Показывает заряд и опрашивает беспроводные устройства"
         },
         "launch_terminal": {
           "title": "Терминал Windows",
@@ -817,7 +824,8 @@
         "telemetry": "Конструктор HardwareMonitor",
         "deck": "Редактор кнопок (DuckDeck)",
         "audio": "Звуковые устройства и микрофон",
-        "general": "Общие настройки"
+        "general": "Общие настройки",
+        "peripherals": "Беспроводная периферия"
       },
       "actions": {
         "apply": "Применить",
@@ -973,6 +981,47 @@
       "disable_btn": "☀️ Выключить затемнение ({percent}%)",
       "active_status": "Активен ({percent}%)",
       "inactive_status": "Выключен (0%)"
+    }
+  },
+  "peripherals": {
+    "title": "Беспроводная периферия",
+    "empty": "Беспроводные устройства не обнаружены",
+    "empty_active": "Нет активных беспроводных устройств",
+    "refresh_btn": "↻ Обновить",
+    "updated_at": "Обновлено: {time}",
+    "status": {
+      "charging": "⚡ Зарядка",
+      "sleep": "Спит / Нет связи",
+      "unknown": "--%"
+    },
+    "source": {
+      "pnp": "PnP",
+      "gatt": "BLE GATT",
+      "xinput": "XInput",
+      "hid": "2.4G HID"
+    },
+    "category": {
+      "mouse": "Мышь",
+      "keyboard": "Клавиатура",
+      "headset": "Наушники",
+      "gamepad": "Геймпад",
+      "other": "Устройство"
+    },
+    "alert": {
+      "low_battery": "🔋 Низкий заряд: {name} ({percent}%)"
+    },
+    "settings": {
+      "group_general": "Параметры мониторинга",
+      "group_devices": "Обнаруженные устройства",
+      "enabled": "Включить мониторинг беспроводной периферии",
+      "poll_interval": "Интервал опроса (сек):",
+      "low_threshold": "Порог предупреждения (%):",
+      "alert_sound": "Звуковой сигнал при низком заряде",
+      "col_device": "Устройство",
+      "col_alias": "Алиас",
+      "col_category": "Категория",
+      "col_hide": "Скрыть",
+      "no_devices": "Устройства пока не обнаружены. Нажмите «Обновить»."
     }
   }
 }

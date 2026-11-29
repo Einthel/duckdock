@@ -19,9 +19,8 @@ import os
 import subprocess
 import time
 import webbrowser
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Optional, Tuple
 
-import modules.deck.action_dispatcher as _dispatcher_mod
 from core.event_bus import bus
 from core.i18n import t
 from modules.deck.actions.hotkey_sender import send_hotkey
@@ -370,6 +369,10 @@ class SystemExecutor:
                 return True, t("deck.notify.dimmer_toggled")
             except Exception as dim_err:
                 return False, t("deck.notify.dimmer_error", error=str(dim_err))
+
+        if cmd == "peripherals_refresh":
+            bus.peripherals_refresh_requested.emit()
+            return True, t("deck.notify.peripherals_refresh")
 
         if cmd == "screenshot":
             return capture_screen(

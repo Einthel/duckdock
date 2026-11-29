@@ -3,6 +3,7 @@
 Проверяют DeckSoundEngine (preview_sound, stop_preview, is_preview_playing, play_tap с sound_override).
 """
 import struct
+import time
 import pytest
 from PySide6.QtWidgets import QApplication
 
@@ -10,8 +11,8 @@ from modules.deck.sound_engine import DeckSoundEngine
 
 
 def _create_valid_wav(path):
-    """Генерирует валидный минимальный 44-байтный WAV PCM файл для тестов."""
-    num_samples = 100
+    """Генерирует валидный 0.5-секундный WAV PCM файл для тестов."""
+    num_samples = 4000
     data = b"\x00" * (num_samples * 2)
     header = struct.pack(
         "<4sI4s4sIHHIIHH4sI",
@@ -53,6 +54,11 @@ def test_sound_engine_preview(qapp, tmp_path):
 
     started = engine.preview_sound(file_path, volume=0.5)
     assert started is True
+
+    # QSoundEffect в Qt 6 загружает источник асинхронно — даём event loop завершить загрузку
+    deadline = time.monotonic() + 1.0
+    while not engine.is_preview_playing() and time.monotonic() < deadline:
+        qapp.processEvents()
     assert engine.is_preview_playing() is True
 
     engine.stop_preview()

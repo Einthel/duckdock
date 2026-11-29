@@ -8,24 +8,21 @@
 """
 from __future__ import annotations
 
-import json
 import logging
 import os
 import shutil
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, List, Optional, Tuple, Union
 
 from pydantic import ValidationError
 
 from modules.deck.editor.dto import ButtonSlotDTO
 from modules.deck.models import (
     ActionCategory,
-    ActionType,
     DeckActionConfig,
     DeckButtonConfig,
     DeckConfigLoader,
     DeckPageConfig,
     DeckRootConfig,
-    HotkeyParams,
 )
 
 logger = logging.getLogger("duckdock.deck.editor.adapter")

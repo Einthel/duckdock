@@ -276,6 +276,20 @@ class ActionPresetsRegistry:
         # 3. 🚀 launchers (Приложения и Файлы)
         # =========================================================
         ActionPresetDefinition(
+            id="peripherals_refresh",
+            category="system_control",
+            title_key="deck.editor.presets.peripherals_refresh.title",
+            desc_key="deck.editor.presets.peripherals_refresh.desc",
+            icon="🔋",
+            color_accent="#4ade80",
+            status_source="battery:lowest",
+            base_action=DeckActionConfig(
+                action_type="system",
+                params=SystemActionParams(command="peripherals_refresh").model_dump(exclude_none=True),
+            ),
+            keywords=["battery", "peripherals", "mouse", "headset", "gamepad", "батарея", "заряд", "мышь", "наушники"],
+        ),
+        ActionPresetDefinition(
             id="launch_terminal",
             category="launchers",
             title_key="deck.editor.presets.launch_terminal.title",

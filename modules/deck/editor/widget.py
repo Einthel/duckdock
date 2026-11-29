@@ -7,9 +7,7 @@
 from __future__ import annotations
 
 import logging
-import os
-import sys
-from typing import Any, Optional
+from typing import Any, Optional, Union
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QKeySequence, QShortcut, QUndoStack

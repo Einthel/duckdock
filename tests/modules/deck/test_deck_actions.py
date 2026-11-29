@@ -344,7 +344,7 @@ def test_clipboard_helper_cross_thread_dispatch(qapp):
     """Тест безопасной передачи QPixmap в буфер обмена из фонового потока на GUI-поток."""
     import threading
     from PySide6.QtCore import QThread
-    from modules.deck.actions.screen_capture import ClipboardHelper, copy_pixmap_to_clipboard
+    from modules.deck.actions.screen_capture import ClipboardHelper
 
     slot_thread = []
 
@@ -825,17 +825,13 @@ def test_action_runnable_combat_handlers_integrity(qapp):
 # =============================================================================
 from modules.deck.models import (
     ActionPresetDefinition,
-    AudioActionParams,
     DeckActionNormalizer,
     DeckNavActionParams,
     HotkeyActionParams,
-    LaunchActionParams,
     MacroActionParams,
     MediaActionParams,
-    SystemActionParams,
     TextActionParams,
 )
-from pydantic import ValidationError
 
 
 @pytest.mark.parametrize(

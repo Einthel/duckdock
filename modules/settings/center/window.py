@@ -39,6 +39,7 @@ TAB_DEFINITIONS: Tuple[Tuple[str, str, str], ...] = (
     ("deck", "🎛", "settings.center.tabs.deck"),
     ("audio", "🔊", "settings.center.tabs.audio"),
     ("general", "⚙", "settings.center.tabs.general"),
+    ("peripherals", "🔋", "settings.center.tabs.peripherals"),
 )
 
 

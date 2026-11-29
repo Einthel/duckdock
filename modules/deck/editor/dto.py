@@ -71,6 +71,7 @@ class TouchbarTelemetryDTO:
 
     show_cpu: bool = True
     show_gpu: bool = True
+    show_peripherals: bool = True
     refresh_interval_s: int = 2
 
 

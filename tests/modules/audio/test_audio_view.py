@@ -245,7 +245,6 @@ def test_audio_view_retranslate_ui(qapp):
 @pytest.mark.gui
 def test_audio_view_filters_hidden_processes_on_config_update(qapp):
     """Проверка фильтрации hidden_process_names и quick_toggle_device_ids в AudioMixerView."""
-    from core.event_bus import bus
     from modules.audio.models import AudioDeviceInfo
     from modules.audio.settings_tab import AudioSettingsTab
     from modules.settings.config import AppConfig

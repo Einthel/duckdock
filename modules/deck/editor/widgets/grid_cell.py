@@ -298,7 +298,7 @@ class EditorGridCell(QFrame):
         Обработка клика мыши: эмиттирует cell_clicked(slot_index) при нажатии ЛКМ или ПКМ.
         """
         if event.button() == Qt.LeftButton:
-            self._drag_start_pos = event.pos()
+            self._drag_start_pos = event.position().toPoint()
             self.cell_clicked.emit(self.slot_index)
             event.accept()
         elif event.button() == Qt.RightButton:
