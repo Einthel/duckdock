@@ -1,6 +1,6 @@
 # DuckDock / TouchWM: Архитектурная спецификация модулей
 
-> **Статус:** v0.6.5 (Фаза 3: Dependency Rule & Sibling Isolation — `core/config_schema.py`, `core/settings_base.py`, `core/widgets/`, `core/module_registry.py` со слотами расширений, EventBus-развязка `audio_command_requested` / `open_settings_requested`, 0 межмодульных импортов в `modules/`, 630 тестов PASS)  
+> **Статус:** v0.6.6 (Завершены Фазы 1–5 Global Fix: единая дизайн-система `core/theme.py` Dark Obsidian v2, тач-эргономика `>=44px`, реестр модулей `core/module_registry.py`, декомпозиция `SensorsView` / `DeckInteractivePanel` / `ButtonPropertyForm`, 100% паритет RU/EN i18n, `ruff check .` = 0, **635 тестов PASS**)  
 > **Целевая среда:** Windows 10/11 x64, 27" Primary (dGPU) + 7" 1024×600 JRP7813S Touchscreen (iGPU AMD Radeon Graphics).
 
 ---
@@ -117,8 +117,7 @@ flowchart TD
         end
 
         subgraph ModSettings ["modules.settings"]
-            SConfig["config.AppConfig (+Media/Telemetry/Audio/PeripheralsConfig)"]
-            SView["view.SettingsView (TouchModuleView)"]
+            SConfig["config.AppConfig (shim -> core.config_schema)"]
             SCenterMgr["center.manager.SettingsCenterManager (Singleton, 27'' Primary)"]
             SCenterWin["center.window.SettingsCenterWindow (1160x760, 6 Tabs)"]
             SGenTab["center.general_tab.GeneralSettingsTab"]
@@ -227,7 +226,10 @@ flowchart TD
 - `worker.TelemetryWorker`: Фоновый поток `QThread` (интервал 1000 мс) с неблокирующим TCP-пингом `measure_network_latency()`.
 - `history.TelemetryHistory` & `history.RingBuffer`: Кольцевой буфер 60 точек метрик без утечек памяти.
 - `models.TelemetrySnapshot`: Типизированная схема метрик CPU, GPU, RAM, Storage, Fan, Net, Ping.
-- `view.SensorsView(TouchModuleView)`: Полноэкранный NOC-дашборд 944×600 (Hero-карточки CPU/GPU, NOC-сетка RAM/Net/SSD/Chassis, графики Sparkline).
+- `view.SensorsView(TouchModuleView)`: Полноэкранный NOC-дашборд 944×600 (оркестрация и пресеты раскладки `noc_2_4` / `compact_6` / `hero_only`).
+- `widgets/`: Декомпозированные доменные карточки и форматтеры:
+  - `header_bar.py` (`TelemetryHeaderBar`), `formatters.py` (`_format_uptime`, `_format_net_speed`, `_temp_color_hex`, `_format_temp`)
+  - `cpu_card.py` (`CpuMasterCard`), `gpu_card.py` (`GpuMasterCard`), `ram_card.py` (`RamCard`), `network_card.py` (`NetworkCard`), `storage_card.py` (`StorageCard`), `chassis_card.py` (`ChassisCard`).
 
 ### `modules.media` — Универсальный медиа-хаб (`Web` + WinRT SMTC `Now Playing`)
 
@@ -311,13 +313,18 @@ flowchart TD
   - `xinput_provider.py` (`XInputBatteryProvider`): опрос геймпадов через `XInputGetBatteryInformation`.
   - `gatt_provider.py` (`GattBatteryProvider`): асинхронный WinRT BLE GATT опрос сервиса батареи (`0x180F` / `0x2A19`).
   - `hid_provider.py` (`HidVendorBatteryProvider`): вендорный HID Feature/Output Report опрос 2.4 ГГц мышей (включая **Ajazz AJ159 Apex**).
-- `service.py` (`PeripheralsService`): агрегация провайдеров, дедупликация по `device_key`, фильтрация скрытых устройств и алиасов из `PeripheralsConfig`, трекинг низкого заряда и трансляция `bus.peripherals_updated` / `bus.peripherals_alert_sound_requested`.
+- `service.py` (`PeripheralsService`): агрегация провайдеров, дедупликация по `device_key`, фильтрация скрытых устройств и алиасов из `PeripheralsConfig`, трекинг низкого заряда и трансляция `bus.peripherals_updated` / `bus.peripherals_alert_sound_requested`, а также метод мгновенной выдачи кэша известных устройств при открытии настроек.
+- `widgets/`:
+  - `battery_card.py` (`BatteryCard`), `battery_panel.py` (`BatteryPanel` для `ShowcaseView`), `battery_badge_strip.py` (`BatteryBadgeStrip` для `DeckRightSection` и `PeripheralsSensorsWidget` для `SensorsView` через слоты расширений `core.module_registry`).
 - `settings_tab.py` (`PeripheralsSettingsTab`): вкладка в `SettingsCenterWindow` для настройки порога, интервала, звука, категорий, алиасов и скрытия устройств.
 
-### `modules.settings` — Управление конфигурацией приложения
+### `modules.settings` — Управление конфигурацией и Единый центр настроек
 
-- `config.py`: Валидация и загрузка настроек приложения (`load_config()`), модели `DisplayConfig`, `StealthConfig`, `PeripheralsConfig`, `AppConfig`, атомарное сохранение `save_config()`.
-- `view.SettingsView(TouchModuleView)`: Каркас экрана настроек разрешения экрана, диммера, горячих клавиш и селектора языка.
+- `config.py`: Re-export фасад над `core/config_schema.py` (`AppConfig`, `DisplayConfig`, `StealthConfig`, `PeripheralsConfig`, `load_config()`, `save_config()`).
+- `center/`:
+  - `manager.py` (`SettingsCenterManager`): потокобезопасный синглтон-менеджер окна настроек на основном 27" мониторе (Parentless Stealth Focus).
+  - `window.py` (`SettingsCenterWindow`, 1160×760): единый центр настроек с левой навигацией на **6 вкладок** в порядке `SETTINGS_TAB_ORDER` (`media`, `telemetry`, `deck`, `audio`, `general`, `peripherals`), отслеживанием `dirty`-состояния и атомарным сохранением без гонок lost-update.
+  - `general_tab.py` (`GeneralSettingsTab`): общие настройки, мониторы, язык, диммер и Stealth-параметры.
 
 ### `ui.showcase_view` — Экран диагностики подсистем и быстрых настроек
 
@@ -327,6 +334,10 @@ flowchart TD
 
 ## 4. Слой фундамента ядра (`core/`)
 
+- `theme.py`: Единая дизайн-система **Dark Obsidian v2** (токены `SURFACE_0_CANVAS..3_HOVER`, `BORDER_*`, `TEXT_*`, статусные/акцентные цвета, типографика, радиусы, `TOUCH_MIN_SIZE = 44`, `apply_touch_scroll(scroll_area)`).
+- `module_registry.py`: Декларативный реестр модулей (`MODULE_REGISTRY`, `ModuleDescriptor`, `SIDEBAR_MODULES`, `SETTINGS_MODULES`, `SETTINGS_TAB_ORDER`) по строковым `module_id` (`media`, `telemetry`, `deck`, `audio`, `showcase`, `general`, `peripherals`) и реестр слотов расширений (`register_extension_widget` / `create_extension_widget`).
+- `config_schema.py` & `settings_base.py`: Базовые схемы `AppConfig` и контракт вкладок `BaseSettingsTab`.
+- `widgets/` (`core/widgets/`): Переиспользуемые тач-примитивы `SparklineWidget`, `TouchSlider`, `MarqueeLabel` (в `ui/widgets/` сохранены re-export шимы).
 - `dpi.py`: Инициализация Per-Monitor DPI Awareness V2 (`SetProcessDpiAwarenessContext(-4)`).
 - `i18n/`: Полнофункциональный движок интернационализации и локализации (I18n):
   - `manager.py` (`I18nManager`): Потокобезопасный синглтон с предзагрузкой словарей `locales/*.json` в плоскую хэш-таблицу dot-notation ($O(1)$ поиск), симметричным fallback-каскадом (RU <-> EN -> raw_key) и защищенным форматтером `SafeFormatter`.

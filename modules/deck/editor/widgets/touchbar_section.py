@@ -92,15 +92,15 @@ class TouchbarSectionWidget(QFrame):
         text_layout.setSpacing(1)
         text_layout.setAlignment(Qt.AlignVCenter)
 
-        lbl_track = QLabel("YouTube Music", self)
-        lbl_track.setObjectName("lblTouchbarMediaTrack")
-        lbl_track.setProperty("class", "TouchbarMediaTrack")
-        text_layout.addWidget(lbl_track)
+        self._lbl_track = QLabel(t("deck.editor.touchbar.media_track_preview"), self)
+        self._lbl_track.setObjectName("lblTouchbarMediaTrack")
+        self._lbl_track.setProperty("class", "TouchbarMediaTrack")
+        text_layout.addWidget(self._lbl_track)
 
-        lbl_artist = QLabel("DuckDeck Player", self)
-        lbl_artist.setObjectName("lblTouchbarMediaArtist")
-        lbl_artist.setProperty("class", "TouchbarMediaArtist")
-        text_layout.addWidget(lbl_artist)
+        self._lbl_artist = QLabel(t("deck.editor.touchbar.media_artist_preview"), self)
+        self._lbl_artist.setObjectName("lblTouchbarMediaArtist")
+        self._lbl_artist.setProperty("class", "TouchbarMediaArtist")
+        text_layout.addWidget(self._lbl_artist)
 
         layout.addLayout(text_layout)
         layout.addStretch(1)
@@ -143,15 +143,15 @@ class TouchbarSectionWidget(QFrame):
         sensors_layout.setSpacing(2)
         sensors_layout.setAlignment(Qt.AlignVCenter)
 
-        lbl_cpu = QLabel("CPU 48°C", self)
-        lbl_cpu.setObjectName("lblTouchbarCpu")
-        lbl_cpu.setProperty("class", "TouchbarTelemetrySensor")
-        sensors_layout.addWidget(lbl_cpu)
+        self._lbl_cpu = QLabel(t("deck.editor.touchbar.cpu_preview"), self)
+        self._lbl_cpu.setObjectName("lblTouchbarCpu")
+        self._lbl_cpu.setProperty("class", "TouchbarTelemetrySensor")
+        sensors_layout.addWidget(self._lbl_cpu)
 
-        lbl_gpu = QLabel("GPU 52°C", self)
-        lbl_gpu.setObjectName("lblTouchbarGpu")
-        lbl_gpu.setProperty("class", "TouchbarTelemetrySensor")
-        sensors_layout.addWidget(lbl_gpu)
+        self._lbl_gpu = QLabel(t("deck.editor.touchbar.gpu_preview"), self)
+        self._lbl_gpu.setObjectName("lblTouchbarGpu")
+        self._lbl_gpu.setProperty("class", "TouchbarTelemetrySensor")
+        sensors_layout.addWidget(self._lbl_gpu)
 
         layout.addLayout(sensors_layout)
         layout.addStretch(1)
@@ -168,15 +168,15 @@ class TouchbarSectionWidget(QFrame):
         layout.setSpacing(6)
         layout.setAlignment(Qt.AlignCenter)
 
-        lbl_mouse = QLabel("🖱 85%", self)
-        lbl_mouse.setObjectName("lblTouchbarPeripheralsMouse")
-        lbl_mouse.setProperty("class", "TouchbarTelemetrySensor")
-        layout.addWidget(lbl_mouse)
+        self._lbl_mouse = QLabel(t("deck.editor.touchbar.mouse_preview"), self)
+        self._lbl_mouse.setObjectName("lblTouchbarPeripheralsMouse")
+        self._lbl_mouse.setProperty("class", "TouchbarTelemetrySensor")
+        layout.addWidget(self._lbl_mouse)
 
-        lbl_headset = QLabel("🎧 60%", self)
-        lbl_headset.setObjectName("lblTouchbarPeripheralsHeadset")
-        lbl_headset.setProperty("class", "TouchbarTelemetrySensor")
-        layout.addWidget(lbl_headset)
+        self._lbl_headset = QLabel(t("deck.editor.touchbar.headset_preview"), self)
+        self._lbl_headset.setObjectName("lblTouchbarPeripheralsHeadset")
+        self._lbl_headset.setProperty("class", "TouchbarTelemetrySensor")
+        layout.addWidget(self._lbl_headset)
 
     def _build_fallback_ui(self) -> None:
         layout = QHBoxLayout(self)
@@ -217,10 +217,22 @@ class TouchbarSectionWidget(QFrame):
 
     def retranslate_ui(self) -> None:
         """
-        Обновляет подсказку секции через t(self.title_key) согласно текущей локали.
+        Обновляет подсказку и текстовые метки секции согласно текущей локали.
         """
         if self.title_key:
             self.setToolTip(t(self.title_key))
+        if hasattr(self, "_lbl_track"):
+            self._lbl_track.setText(t("deck.editor.touchbar.media_track_preview"))
+        if hasattr(self, "_lbl_artist"):
+            self._lbl_artist.setText(t("deck.editor.touchbar.media_artist_preview"))
+        if hasattr(self, "_lbl_cpu"):
+            self._lbl_cpu.setText(t("deck.editor.touchbar.cpu_preview"))
+        if hasattr(self, "_lbl_gpu"):
+            self._lbl_gpu.setText(t("deck.editor.touchbar.gpu_preview"))
+        if hasattr(self, "_lbl_mouse"):
+            self._lbl_mouse.setText(t("deck.editor.touchbar.mouse_preview"))
+        if hasattr(self, "_lbl_headset"):
+            self._lbl_headset.setText(t("deck.editor.touchbar.headset_preview"))
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         """

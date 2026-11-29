@@ -23,6 +23,22 @@ from PySide6.QtWidgets import (
 )
 
 from core.i18n import t
+from core.theme import (
+    ACCENT_BLUE,
+    ACCENT_BLUE_HOVER,
+    ACCENT_CYAN,
+    BORDER_FOCUS_BASE,
+    BORDER_HOVER,
+    BORDER_SURFACE_1,
+    BORDER_SURFACE_2,
+    RADIUS_MD,
+    SURFACE_1_PANEL,
+    SURFACE_2_CARD,
+    SURFACE_3_HOVER,
+    TEXT_MUTED_SUBTLE,
+    TEXT_PRIMARY_HIGH,
+    TEXT_SECONDARY_MED,
+)
 from modules.deck.editor.styles import INPUT_HEIGHT
 
 MODIFIER_KEYS = ["Ctrl", "Alt", "Shift", "Win"]
@@ -53,111 +69,111 @@ SYSTEM_HOTKEY_PRESETS = [
     "Win+D",
 ]
 
-HOTKEY_POPOVER_QSS = """
-QWidget#hotkeyBuilderPopover {
-    background-color: #121824;
-    border: 1px solid #334155;
-    border-radius: 10px;
-}
+HOTKEY_POPOVER_QSS = f"""
+QWidget#hotkeyBuilderPopover {{
+    background-color: {SURFACE_1_PANEL};
+    border: 1px solid {BORDER_HOVER};
+    border-radius: {RADIUS_MD}px;
+}}
 
-QLabel.HotkeyPopoverHeader {
-    color: #f8fafc;
+QLabel.HotkeyPopoverHeader {{
+    color: {TEXT_PRIMARY_HIGH};
     font-size: 12px;
     font-weight: bold;
-}
+}}
 
-QLabel.HotkeyPopoverLabel {
-    color: #94a3b8;
+QLabel.HotkeyPopoverLabel {{
+    color: {TEXT_SECONDARY_MED};
     font-size: 11px;
-}
+}}
 
-QPushButton.HotkeyModButton {
-    background-color: #1e293b;
-    color: #cbd5e1;
-    border: 1px solid #334155;
+QPushButton.HotkeyModButton {{
+    background-color: {SURFACE_2_CARD};
+    color: {TEXT_PRIMARY_HIGH};
+    border: 1px solid {BORDER_SURFACE_2};
     border-radius: 5px;
     font-size: 11px;
     font-weight: 600;
     padding: 4px 8px;
-}
+}}
 
-QPushButton.HotkeyModButton:hover {
-    background-color: #334155;
-    color: #f8fafc;
-}
+QPushButton.HotkeyModButton:hover {{
+    background-color: {SURFACE_3_HOVER};
+    color: {TEXT_PRIMARY_HIGH};
+}}
 
-QPushButton.HotkeyModButton:checked {
-    background-color: #0369a1;
+QPushButton.HotkeyModButton:checked {{
+    background-color: {ACCENT_BLUE};
     color: #ffffff;
-    border: 1px solid #38bdf8;
-}
+    border: 1px solid {ACCENT_CYAN};
+}}
 
-QPushButton.HotkeyPresetPill {
-    background-color: #141924;
-    color: #38bdf8;
-    border: 1px solid #202a3c;
+QPushButton.HotkeyPresetPill {{
+    background-color: {SURFACE_2_CARD};
+    color: {ACCENT_CYAN};
+    border: 1px solid {BORDER_SURFACE_2};
     border-radius: 5px;
     font-size: 10px;
     font-weight: 600;
     padding: 3px 7px;
-}
+}}
 
-QPushButton.HotkeyPresetPill:hover {
-    background-color: #1c2940;
-    border-color: #38bdf8;
+QPushButton.HotkeyPresetPill:hover {{
+    background-color: {SURFACE_3_HOVER};
+    border-color: {ACCENT_CYAN};
     color: #ffffff;
-}
+}}
 
-QPushButton.HotkeyPopoverClearBtn {
+QPushButton.HotkeyPopoverClearBtn {{
     background-color: transparent;
-    color: #94a3b8;
-    border: 1px solid #334155;
+    color: {TEXT_SECONDARY_MED};
+    border: 1px solid {BORDER_SURFACE_2};
     border-radius: 5px;
     font-size: 11px;
     padding: 4px 10px;
-}
+}}
 
-QPushButton.HotkeyPopoverClearBtn:hover {
-    color: #f8fafc;
-    border-color: #64748b;
-}
+QPushButton.HotkeyPopoverClearBtn:hover {{
+    color: {TEXT_PRIMARY_HIGH};
+    border-color: {TEXT_MUTED_SUBTLE};
+}}
 
-QPushButton.HotkeyPopoverApplyBtn {
-    background-color: #0078d4;
+QPushButton.HotkeyPopoverApplyBtn {{
+    background-color: {BORDER_FOCUS_BASE};
     color: #ffffff;
-    border: 1px solid #0078d4;
+    border: 1px solid {BORDER_FOCUS_BASE};
     border-radius: 5px;
     font-size: 11px;
     font-weight: 600;
     padding: 4px 12px;
-}
+}}
 
-QPushButton.HotkeyPopoverApplyBtn:hover {
-    background-color: #0284c7;
-    border-color: #38bdf8;
-}
+QPushButton.HotkeyPopoverApplyBtn:hover {{
+    background-color: {ACCENT_BLUE_HOVER};
+    border-color: {ACCENT_CYAN};
+}}
 
-QComboBox#comboHotkeySpecialKey {
-    background-color: #141924;
-    border: 1px solid #202a3c;
+QComboBox#comboHotkeySpecialKey {{
+    background-color: {SURFACE_2_CARD};
+    border: 1px solid {BORDER_SURFACE_2};
     border-radius: 5px;
-    color: #f8fafc;
+    color: {TEXT_PRIMARY_HIGH};
     font-size: 11px;
     padding: 2px 8px;
-}
+}}
 
-QLineEdit#editHotkeyCustomKey {
-    background-color: #141924;
-    border: 1px solid #202a3c;
+QLineEdit#editHotkeyCustomKey {{
+    background-color: {SURFACE_2_CARD};
+    border: 1px solid {BORDER_SURFACE_2};
     border-radius: 5px;
-    color: #f8fafc;
+    color: {TEXT_PRIMARY_HIGH};
     font-size: 11px;
     padding: 2px 8px;
-}
+}}
 
-QLineEdit#editHotkeyCustomKey:focus {
-    border: 1px solid #38bdf8;
-}
+QLineEdit#editHotkeyCustomKey:focus {{
+    border: 1px solid {ACCENT_CYAN};
+}}
 """
 
 
@@ -198,7 +214,7 @@ class HotkeyBuilderPopover(QWidget):
         sep = QFrame(self)
         sep.setFrameShape(QFrame.HLine)
         sep.setFixedHeight(1)
-        sep.setStyleSheet("background-color: #1e293b; border: none;")
+        sep.setStyleSheet(f"background-color: {BORDER_SURFACE_1}; border: none;")
         root.addWidget(sep)
 
         # Секция модификаторов

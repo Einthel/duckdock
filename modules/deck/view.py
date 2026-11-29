@@ -32,78 +32,94 @@ from modules.deck.models import (
 )
 from modules.deck.widgets.deck_button import DeckButtonWidget
 from modules.deck.widgets.deck_grid import DeckGrid
+from core.theme import (
+    ACCENT_CYAN,
+    BORDER_HOVER,
+    BORDER_SURFACE_1,
+    BORDER_SURFACE_2,
+    RADIUS_XL,
+    STATUS_DANGER,
+    STATUS_SUCCESS_ALT,
+    STATUS_WARNING,
+    SURFACE_0_CANVAS,
+    SURFACE_1_PANEL,
+    SURFACE_2_CARD,
+    SURFACE_3_HOVER,
+    TEXT_PRIMARY_HIGH,
+    TEXT_SECONDARY_MED,
+)
 from modules.deck.widgets.header_bar import HeaderBar
 from modules.deck.widgets.interactive_panel import DeckInteractivePanel
 
 logger = logging.getLogger("duckdock.deck.ui")
 
-DECK_QSS = """
+DECK_QSS = f"""
 /* Базовый контейнер DeckView */
-QWidget#DeckView {
-    background-color: #0b0f19;
-}
+QWidget#DeckView {{
+    background-color: {SURFACE_0_CANVAS};
+}}
 
 /* Зарезервированная интерактивная панель DeckInteractivePanel */
-QWidget#DeckInteractivePanel, QFrame#DeckInteractivePanel {
-    background-color: #111622;
-    border: 1px solid #1e2638;
-    border-radius: 14px;
-}
+QWidget#DeckInteractivePanel, QFrame#DeckInteractivePanel {{
+    background-color: {SURFACE_1_PANEL};
+    border: 1px solid {BORDER_SURFACE_1};
+    border-radius: {RADIUS_XL}px;
+}}
 
 /* Разделители между секциями интерактивной панели */
-QFrame#DeckCenterSection {
+QFrame#DeckCenterSection {{
     background-color: transparent;
     border-top: none;
     border-bottom: none;
-    border-left: 1px solid #1e2638;
-    border-right: 1px solid #1e2638;
-}
+    border-left: 1px solid {BORDER_SURFACE_1};
+    border-right: 1px solid {BORDER_SURFACE_1};
+}}
 
-QFrame#DeckLeftSection, QFrame#DeckRightSection {
+QFrame#DeckLeftSection, QFrame#DeckRightSection {{
     background-color: transparent;
     border: none;
-}
+}}
 
 /* Сенсорный тайл DeckButtonWidget (состояния [state="..."]) */
-QFrame.deck-button {
-    background-color: #161b26;
-    border: 1px solid #232b3e;
-}
+QFrame.deck-button {{
+    background-color: {SURFACE_2_CARD};
+    border: 1px solid {BORDER_SURFACE_2};
+}}
 
-QFrame.deck-button[state="idle"] {
-    background-color: #161b26;
-    border: 1px solid #232b3e;
-}
+QFrame.deck-button[state="idle"] {{
+    background-color: {SURFACE_2_CARD};
+    border: 1px solid {BORDER_SURFACE_2};
+}}
 
-QFrame.deck-button[state="pressed"] {
-    background-color: #10141d;
-    border: 1px solid #334155;
-}
+QFrame.deck-button[state="pressed"] {{
+    background-color: {SURFACE_3_HOVER};
+    border: 1px solid {BORDER_HOVER};
+}}
 
-QFrame.deck-button[state="executing"] {
-    background-color: #161b26;
-    border: 2px solid #38bdf8;
-}
+QFrame.deck-button[state="executing"] {{
+    background-color: {SURFACE_2_CARD};
+    border: 2px solid {ACCENT_CYAN};
+}}
 
-QFrame.deck-button[state="success"] {
-    background-color: #12241e;
-    border: 2px solid #10b981;
-}
+QFrame.deck-button[state="success"] {{
+    background-color: {SURFACE_2_CARD};
+    border: 2px solid {STATUS_SUCCESS_ALT};
+}}
 
-QFrame.deck-button[state="error"] {
-    background-color: #271417;
-    border: 2px solid #ef4444;
-}
+QFrame.deck-button[state="error"] {{
+    background-color: {SURFACE_2_CARD};
+    border: 2px solid {STATUS_DANGER};
+}}
 
 /* Текстовые метки тайла */
-QLabel.deck-btn-title {
-    color: #e2e8f0;
+QLabel.deck-btn-title {{
+    color: {TEXT_PRIMARY_HIGH};
     font-weight: bold;
-}
+}}
 
-QLabel.deck-btn-status {
-    color: #94a3b8;
-}
+QLabel.deck-btn-status {{
+    color: {TEXT_SECONDARY_MED};
+}}
 """
 
 
@@ -664,13 +680,13 @@ class DeckView(TouchModuleView):
                 try:
                     val = float(cpu_temp)
                     if val < 60.0:
-                        color = "#10b981"
+                        color = STATUS_SUCCESS_ALT
                         prefix = ""
                     elif val < 75.0:
-                        color = "#f59e0b"
+                        color = STATUS_WARNING
                         prefix = ""
                     else:
-                        color = "#ef4444"
+                        color = STATUS_DANGER
                         prefix = "⚠️ "
                     btn.update_status(status_text=f"{prefix}CPU: {int(round(val))}°C", badge_color=color)
                 except (ValueError, TypeError):
@@ -679,13 +695,13 @@ class DeckView(TouchModuleView):
                 try:
                     val = float(gpu_temp)
                     if val < 60.0:
-                        color = "#10b981"
+                        color = STATUS_SUCCESS_ALT
                         prefix = ""
                     elif val < 75.0:
-                        color = "#f59e0b"
+                        color = STATUS_WARNING
                         prefix = ""
                     else:
-                        color = "#ef4444"
+                        color = STATUS_DANGER
                         prefix = "⚠️ "
                     btn.update_status(status_text=f"{prefix}GPU: {int(round(val))}°C", badge_color=color)
                 except (ValueError, TypeError):

@@ -5,21 +5,21 @@ from __future__ import annotations
 
 from typing import Any
 
+from core.theme import (
+    BORDER_FOCUS_BASE,
+    BORDER_FOCUS_NEON,
+    BORDER_SURFACE_1,
+    BORDER_SURFACE_2,
+    FONT_FAMILY_UI,
+    SURFACE_0_CANVAS,
+    SURFACE_1_PANEL,
+    SURFACE_2_CARD,
+    SURFACE_3_HOVER,
+    TEXT_MUTED_SUBTLE,
+    TEXT_PRIMARY_HIGH,
+    TEXT_SECONDARY_MED,
+)
 from core.window_theme import apply_immersive_dark_titlebar
-
-SURFACE_0_CANVAS = "#0b0d13"
-SURFACE_1_PANEL = "#0f141f"
-SURFACE_2_CARD = "#141924"
-SURFACE_3_HOVER = "#1c2940"
-
-BORDER_SURFACE_1 = "#1e2638"
-BORDER_SURFACE_2 = "#202a3c"
-BORDER_FOCUS_NEON = "#38bdf8"
-BORDER_FOCUS_BASE = "#2563eb"
-
-TEXT_PRIMARY_HIGH = "#f8fafc"
-TEXT_SECONDARY_MED = "#94a3b8"
-TEXT_MUTED_SUBTLE = "#64748b"
 
 WINDOW_DEFAULT_SIZE = (1120, 800)
 WINDOW_MIN_SIZE = WINDOW_DEFAULT_SIZE
@@ -30,7 +30,7 @@ QMainWindow#settings_center_window,
 QWidget#settings_center_root {{
     background-color: {SURFACE_0_CANVAS};
     color: {TEXT_PRIMARY_HIGH};
-    font-family: "Segoe UI", "Inter", sans-serif;
+    font-family: {FONT_FAMILY_UI};
 }}
 
 QFrame#settings_center_nav {{

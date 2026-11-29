@@ -151,7 +151,9 @@
       "ready": "Готов к работе",
       "opening_editor": "Запуск редактора на основном экране...",
       "settings_in_dev": "Настройки Deck (в разработке v0.5.0)",
-      "config_reloaded": "Конфигурация DuckDeck успешно обновлена"
+      "config_reloaded": "Конфигурация DuckDeck успешно обновлена",
+      "cpu_temp": "CPU: {temp}°C",
+      "gpu_temp": "GPU: {temp}°C"
     },
     "notify": {
       "hotkey_success": "Хоткей {keys}",
@@ -665,6 +667,14 @@
       },
       "tooltips": {
         "wip_feature": "Функция находится в разработке"
+      },
+      "touchbar": {
+        "media_track_preview": "YouTube Music",
+        "media_artist_preview": "Плеер DuckDeck",
+        "cpu_preview": "CPU 48°C",
+        "gpu_preview": "GPU 52°C",
+        "mouse_preview": "🖱 85%",
+        "headset_preview": "🎧 60%"
       }
     }
   },
@@ -730,7 +740,11 @@
       "unit_rpm": "об/мин",
       "unit_ghz": "ГГц",
       "unit_mhz": "МГц",
-      "unit_gb": "ГБ"
+      "unit_gb": "ГБ",
+      "cpu_placeholder": "Процессор",
+      "storage_placeholder": "NVMe SSD",
+      "temp_placeholder": "--.-°C",
+      "storage_temp_placeholder": "--°C"
     },
     "tooltips": {
       "sparkline": "История за 60 секунд"

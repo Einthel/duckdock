@@ -6,6 +6,14 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from core.event_bus import bus
 from core.i18n import t
+from core.theme import (
+    ACCENT_CYAN,
+    BORDER_SURFACE_2,
+    RADIUS_MD,
+    SURFACE_1_PANEL,
+    TEXT_MUTED_SUBTLE,
+    TEXT_PRIMARY_HIGH,
+)
 from core.ui_base import TouchModuleView
 from modules.peripherals.models import PeripheralBatteryInfo
 from modules.peripherals.widgets.helpers import (
@@ -46,7 +54,7 @@ class PeripheralsShowcaseCard(TouchModuleView):
 
         self.lbl_title = QLabel(self.card)
         self.lbl_title.setFocusPolicy(Qt.NoFocus)
-        self.lbl_title.setStyleSheet("color: #38bdf8; font-weight: bold; font-size: 13px;")
+        self.lbl_title.setStyleSheet(f"color: {ACCENT_CYAN}; font-weight: bold; font-size: 13px;")
         card_layout.addWidget(self.lbl_title)
 
         self.items_layout = QHBoxLayout()
@@ -55,7 +63,7 @@ class PeripheralsShowcaseCard(TouchModuleView):
 
         self.lbl_empty = QLabel(self.card)
         self.lbl_empty.setFocusPolicy(Qt.NoFocus)
-        self.lbl_empty.setStyleSheet("color: #64748b; font-size: 12px;")
+        self.lbl_empty.setStyleSheet(f"color: {TEXT_MUTED_SUBTLE}; font-size: 12px;")
         card_layout.addWidget(self.lbl_empty)
 
         outer.addWidget(self.card)
@@ -87,7 +95,7 @@ class PeripheralsShowcaseCard(TouchModuleView):
             pill = QFrame(self.card)
             pill.setFocusPolicy(Qt.NoFocus)
             pill.setStyleSheet(
-                "background-color: #111625; border: 1px solid #232b3e; border-radius: 8px; padding: 4px 8px;"
+                f"background-color: {SURFACE_1_PANEL}; border: 1px solid {BORDER_SURFACE_2}; border-radius: {RADIUS_MD}px; padding: 4px 8px;"
             )
             pill_layout = QHBoxLayout(pill)
             pill_layout.setContentsMargins(6, 4, 6, 4)
@@ -100,7 +108,7 @@ class PeripheralsShowcaseCard(TouchModuleView):
 
             lbl_name = QLabel(dev.display_name, pill)
             lbl_name.setFocusPolicy(Qt.NoFocus)
-            lbl_name.setStyleSheet("color: #e2e8f0; font-size: 12px; font-weight: 600; border: none; background: transparent;")
+            lbl_name.setStyleSheet(f"color: {TEXT_PRIMARY_HIGH}; font-size: 12px; font-weight: 600; border: none; background: transparent;")
             pill_layout.addWidget(lbl_name)
 
             pct_text = f"{dev.battery_percent}%" if dev.battery_percent is not None else t("peripherals.status.unknown")

@@ -66,7 +66,7 @@ def test_styles_tokens_and_qss():
     assert BG_CARD == SURFACE_2_CARD == "#141924"
     assert BG_STRIP == SURFACE_1_PANEL == "#0f141f"
     assert BORDER_SUBTLE == "#1e2638"
-    assert BORDER_FOCUS == "#0078d4"
+    assert BORDER_FOCUS == "#2563eb"
     assert BORDER_FOCUS_ACCENT == "#38bdf8"
     assert TEXT_PRIMARY == "#f8fafc"
     assert TEXT_PLACEHOLDER == "#64748b"

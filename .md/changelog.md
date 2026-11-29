@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.6] - 2026-11-29
+
+### Added
+
+- **Единая дизайн-система `core/theme.py` (Dark Obsidian v2)**:
+  - Централизованы цветовые токены (`SURFACE_*`, `BORDER_*`, `TEXT_*`, статусные/акцентные цвета), радиусы, шрифты, стандарт `TOUCH_MIN_SIZE = 44` и helper `apply_touch_scroll()`.
+  - Все 7" представления, `DeckEditor`, `SettingsCenter` и поповеры переведены на единые токены темы; мелкие тач-кнопки увеличены до `>=44×44 px`, залипающие `:hover` заменены на `:pressed` и `[active="true"]`.
+
+### Changed
+
+- **Декомпозиция God-файлов (Шаг 5.1)**:
+  - `modules/deck/widgets/interactive_panel.py` (928 → 127 строк) разнесён в `dot_paging.py`, `center_section.py`, `left_section.py`, `right_section.py` с сохранением реэкспортов.
+  - `modules/telemetry/view.py` (1357 → 593 строки) декомпозирован на `SensorsView` и доменные виджеты в `modules/telemetry/widgets/` (`formatters.py`, `header_bar.py`, `cpu_card.py`, `gpu_card.py`, `ram_card.py`, `network_card.py`, `storage_card.py`, `chassis_card.py`).
+  - `modules/deck/editor/widgets/button_property_form.py` (1876 → 729 строк) разбит на координатор `ButtonPropertyForm` и подмодули в `modules/deck/editor/widgets/property_subforms/` (`constants.py`, `color_accent_picker.py`, `input_subforms.py`, `audio_media_subforms.py`, `system_deck_subforms.py`, `routing.py`).
+- **Синхронизация версий и документации (Шаг 5.2)**:
+  - Версия проекта синхронизирована до `0.7.0` в `pyproject.toml`, `main.py` и `.md/backend.md`; в `.md/backend.md` задокументированы 6 вкладок `SettingsCenterWindow`, `modules/peripherals`, `core/theme.py` и `core/module_registry.py`.
+
+### Fixed
+
+- **i18n-чистота**: вынесены остаточные хардкодные строки до `retranslate_ui()` в `modules/audio/view.py`, `modules/telemetry/widgets/`, `modules/deck/widgets/right_section.py` и `modules/deck/editor/widgets/touchbar_section.py` в `locales/ru.json` и `locales/en.json` (100% паритет).
+
 ## [0.6.5] - 2026-11-29
 
 ### Changed

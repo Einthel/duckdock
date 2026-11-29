@@ -15,6 +15,27 @@ from PySide6.QtGui import QPixmap
 
 from core.event_bus import bus
 from core.i18n import t
+from core.theme import (
+    ACCENT_BLUE,
+    ACCENT_BLUE_GLOW,
+    ACCENT_BLUE_HOVER,
+    ACCENT_BLUE_LIGHT,
+    ACCENT_BLUE_PRESSED,
+    ACCENT_CYAN,
+    BORDER_HOVER,
+    BORDER_SURFACE_2,
+    RADIUS_LG,
+    RADIUS_MD,
+    SURFACE_0_CANVAS,
+    SURFACE_1_PANEL,
+    SURFACE_2_CARD,
+    SURFACE_3_HOVER,
+    TEXT_MUTED_SUBTLE,
+    TEXT_PRIMARY_HIGH,
+    TEXT_SECONDARY_MED,
+    TOUCH_MIN_SIZE,
+    apply_touch_scroll,
+)
 from core.ui_base import TouchModuleView
 from modules.media.coordinator import MediaCoordinator
 from modules.media.interceptor import DESKTOP_CHROME_UA, FIREFOX_UA
@@ -29,151 +50,240 @@ try:
 except ImportError:
     HAS_WEBENGINE = False
 
-YOUTUBE_QSS = """
-QFrame.media-card {
-    background-color: #161b26;
-    border: 1px solid #232b3e;
-    border-radius: 12px;
-    padding: 16px;
-}
+YOUTUBE_QSS = f"""
+MediaHubView {{
+    background-color: {SURFACE_0_CANVAS};
+}}
 
-QPushButton.media-ctrl-btn {
-    background-color: #1e293b;
-    color: #f8fafc;
-    border: 1px solid #334155;
+QLabel#media_header_title {{
+    color: {TEXT_PRIMARY_HIGH};
+    font-size: 14px;
+    font-weight: bold;
+    background: transparent;
+}}
+
+QLabel#media_np_cover {{
+    background-color: {SURFACE_1_PANEL};
+    color: {ACCENT_CYAN};
+    border: 1px solid {BORDER_SURFACE_2};
+    border-radius: {RADIUS_LG}px;
+    font-size: 48px;
+}}
+
+QLabel#media_np_title {{
+    color: {TEXT_PRIMARY_HIGH};
+    font-size: 20px;
+    font-weight: bold;
+    background: transparent;
+}}
+
+QLabel#media_np_artist {{
+    color: {TEXT_SECONDARY_MED};
+    font-size: 14px;
+    background: transparent;
+}}
+
+QLabel#media_smtc_sessions_title {{
+    color: {TEXT_SECONDARY_MED};
+    font-size: 12px;
+    font-weight: bold;
+    letter-spacing: 0.5px;
+    background: transparent;
+}}
+
+QLabel#media_no_sessions {{
+    color: {TEXT_MUTED_SUBTLE};
+    font-size: 13px;
+    padding: 8px 0;
+    background: transparent;
+}}
+
+QLabel#media_fallback_title {{
+    color: {TEXT_PRIMARY_HIGH};
+    font-size: 18px;
+    font-weight: bold;
+    background: transparent;
+}}
+
+QLabel#media_fallback_subtitle {{
+    color: {TEXT_MUTED_SUBTLE};
+    font-size: 13px;
+    background: transparent;
+}}
+
+QLabel#media_vol_label {{
+    color: {TEXT_SECONDARY_MED};
+    font-size: 13px;
+    background: transparent;
+}}
+
+QFrame.media-card {{
+    background-color: {SURFACE_2_CARD};
+    border: 1px solid {BORDER_SURFACE_2};
+    border-radius: {RADIUS_LG}px;
+    padding: 16px;
+}}
+
+QPushButton.media-ctrl-btn {{
+    background-color: {SURFACE_2_CARD};
+    color: {TEXT_PRIMARY_HIGH};
+    border: 1px solid {BORDER_HOVER};
     border-radius: 24px;
     font-size: 18px;
     min-width: 48px;
     min-height: 48px;
-}
+}}
 
-QPushButton.media-ctrl-btn:hover {
-    background-color: #2563eb;
-    border-color: #60a5fa;
-}
+QPushButton.media-ctrl-btn:pressed {{
+    background-color: {ACCENT_BLUE};
+    border-color: {ACCENT_BLUE_GLOW};
+}}
 
-QPushButton.quick-btn {
-    background-color: #1e293b;
-    color: #94a3b8;
-    border: 1px solid #334155;
-    border-radius: 8px;
+QPushButton.quick-btn {{
+    background-color: {SURFACE_2_CARD};
+    color: {TEXT_SECONDARY_MED};
+    border: 1px solid {BORDER_HOVER};
+    border-radius: {RADIUS_MD}px;
     padding: 8px 14px;
     font-size: 13px;
     font-weight: bold;
-}
+    min-width: {TOUCH_MIN_SIZE}px;
+    min-height: {TOUCH_MIN_SIZE}px;
+}}
 
-QPushButton.quick-btn:hover {
-    background-color: #3b82f6;
+QPushButton.quick-btn:pressed {{
+    background-color: {ACCENT_BLUE_PRESSED};
     color: #ffffff;
-}
+    border-color: {ACCENT_BLUE_GLOW};
+}}
 
-QPushButton.reload-btn {
-    background-color: #1e293b;
-    color: #94a3b8;
-    border: 1px solid #334155;
-    border-radius: 8px;
+QPushButton.quick-btn[active="true"] {{
+    background-color: {ACCENT_BLUE};
+    color: #ffffff;
+    border-color: {ACCENT_BLUE_GLOW};
+}}
+
+QPushButton.reload-btn {{
+    background-color: {SURFACE_2_CARD};
+    color: {TEXT_SECONDARY_MED};
+    border: 1px solid {BORDER_HOVER};
+    border-radius: {RADIUS_MD}px;
     font-size: 14px;
-    min-width: 36px;
-    min-height: 32px;
-}
+    min-width: {TOUCH_MIN_SIZE}px;
+    min-height: {TOUCH_MIN_SIZE}px;
+}}
 
-QPushButton.reload-btn:hover {
-    background-color: #3b82f6;
+QPushButton.reload-btn:pressed {{
+    background-color: {ACCENT_BLUE};
     color: #ffffff;
-}
+    border-color: {ACCENT_BLUE_GLOW};
+}}
 
-QSlider::groove:horizontal {
-    background-color: #1e293b;
+QSlider::groove:horizontal {{
+    background-color: {SURFACE_2_CARD};
     height: 8px;
     border-radius: 4px;
-}
+}}
 
-QSlider::sub-page:horizontal {
-    background-color: #3b82f6;
+QSlider::sub-page:horizontal {{
+    background-color: {ACCENT_BLUE_LIGHT};
     border-radius: 4px;
-}
+}}
 
-QSlider::handle:horizontal {
-    background-color: #60a5fa;
+QSlider::handle:horizontal {{
+    background-color: {ACCENT_BLUE_GLOW};
     width: 20px;
     margin-top: -6px;
     margin-bottom: -6px;
     border-radius: 10px;
-}
+}}
 
-QPushButton.hub-tab-btn {
-    background-color: #1e293b;
-    color: #94a3b8;
-    border: 1px solid #334155;
-    border-radius: 8px;
+QPushButton.hub-tab-btn {{
+    background-color: {SURFACE_2_CARD};
+    color: {TEXT_SECONDARY_MED};
+    border: 1px solid {BORDER_HOVER};
+    border-radius: {RADIUS_MD}px;
     padding: 8px 14px;
     font-size: 13px;
     font-weight: bold;
-    min-height: 44px;
-}
+    min-height: {TOUCH_MIN_SIZE}px;
+    min-width: {TOUCH_MIN_SIZE}px;
+}}
 
-QPushButton.hub-tab-btn:checked {
-    background-color: #2563eb;
+QPushButton.hub-tab-btn:pressed {{
+    background-color: {SURFACE_3_HOVER};
+    color: {TEXT_PRIMARY_HIGH};
+}}
+
+QPushButton.hub-tab-btn:checked,
+QPushButton.hub-tab-btn[active="true"] {{
+    background-color: {ACCENT_BLUE};
     color: #ffffff;
-    border-color: #60a5fa;
-}
+    border-color: {ACCENT_BLUE_GLOW};
+}}
 
-QPushButton.np-ctrl-btn {
-    background-color: #1e293b;
-    color: #f8fafc;
-    border: 1px solid #334155;
+QPushButton.np-ctrl-btn {{
+    background-color: {SURFACE_2_CARD};
+    color: {TEXT_PRIMARY_HIGH};
+    border: 1px solid {BORDER_HOVER};
     border-radius: 28px;
     font-size: 22px;
     min-width: 64px;
     min-height: 56px;
-}
+}}
 
-QPushButton.np-ctrl-btn:hover {
-    background-color: #2563eb;
-    border-color: #60a5fa;
-}
+QPushButton.np-ctrl-btn:pressed {{
+    background-color: {ACCENT_BLUE};
+    border-color: {ACCENT_BLUE_GLOW};
+}}
 
-QPushButton.np-play-btn {
-    background-color: #2563eb;
+QPushButton.np-play-btn {{
+    background-color: {ACCENT_BLUE};
     color: #ffffff;
-    border: 1px solid #60a5fa;
+    border: 1px solid {ACCENT_BLUE_GLOW};
     border-radius: 28px;
     font-size: 24px;
     min-width: 72px;
     min-height: 56px;
-}
+}}
 
-QPushButton.np-play-btn:hover {
-    background-color: #3b82f6;
-}
+QPushButton.np-play-btn:pressed {{
+    background-color: {ACCENT_BLUE_PRESSED};
+}}
 
-QPushButton.source-chip-btn {
-    background-color: #1e293b;
-    color: #cbd5e1;
-    border: 1px solid #334155;
-    border-radius: 10px;
+QPushButton.source-chip-btn {{
+    background-color: {SURFACE_2_CARD};
+    color: {TEXT_PRIMARY_HIGH};
+    border: 1px solid {BORDER_HOVER};
+    border-radius: {RADIUS_MD}px;
     padding: 8px 14px;
     font-size: 13px;
     font-weight: bold;
-    min-height: 44px;
+    min-height: {TOUCH_MIN_SIZE}px;
+    min-width: {TOUCH_MIN_SIZE}px;
     text-align: left;
-}
+}}
 
-QPushButton.source-chip-btn:checked {
-    background-color: #1d4ed8;
+QPushButton.source-chip-btn:pressed {{
+    background-color: {SURFACE_3_HOVER};
+}}
+
+QPushButton.source-chip-btn:checked,
+QPushButton.source-chip-btn[active="true"] {{
+    background-color: {ACCENT_BLUE_HOVER};
     color: #ffffff;
-    border-color: #60a5fa;
-}
+    border-color: {ACCENT_BLUE_GLOW};
+}}
 
-QLabel.source-badge {
-    background-color: #1e293b;
-    color: #38bdf8;
-    border: 1px solid #334155;
-    border-radius: 8px;
+QLabel.source-badge {{
+    background-color: {SURFACE_2_CARD};
+    color: {ACCENT_CYAN};
+    border: 1px solid {BORDER_HOVER};
+    border-radius: {RADIUS_MD}px;
     padding: 4px 10px;
     font-size: 12px;
     font-weight: bold;
-}
+}}
 """
 
 if HAS_WEBENGINE:
@@ -260,7 +370,7 @@ class MediaHubView(TouchModuleView):
         quick_bar.setSpacing(8)
 
         self.lbl_header = QLabel(t("media.header.title"))
-        self.lbl_header.setStyleSheet("color: #f1f5f9; font-size: 14px; font-weight: bold;")
+        self.lbl_header.setObjectName("media_header_title")
         quick_bar.addWidget(self.lbl_header)
         quick_bar.addStretch()
 
@@ -282,6 +392,7 @@ class MediaHubView(TouchModuleView):
 
         self.btn_reload = QPushButton("🔄")
         self.btn_reload.setProperty("class", "reload-btn")
+        self.btn_reload.setMinimumSize(TOUCH_MIN_SIZE, TOUCH_MIN_SIZE)
         self.btn_reload.setFocusPolicy(Qt.NoFocus)
         self.btn_reload.setToolTip(t("media.player.reload_tooltip"))
         self.btn_reload.clicked.connect(self.reload_page)
@@ -360,13 +471,10 @@ class MediaHubView(TouchModuleView):
         hero_layout.setSpacing(18)
 
         self.lbl_np_cover = QLabel("🎵", hero_card)
+        self.lbl_np_cover.setObjectName("media_np_cover")
         self.lbl_np_cover.setFixedSize(160, 160)
         self.lbl_np_cover.setAlignment(Qt.AlignCenter)
         self.lbl_np_cover.setFocusPolicy(Qt.NoFocus)
-        self.lbl_np_cover.setStyleSheet(
-            "background-color: #0f172a; color: #38bdf8; border: 1px solid #232b3e; "
-            "border-radius: 12px; font-size: 48px;"
-        )
         hero_layout.addWidget(self.lbl_np_cover)
 
         info_col = QVBoxLayout()
@@ -381,15 +489,15 @@ class MediaHubView(TouchModuleView):
         info_col.addLayout(badge_row)
 
         self.lbl_np_title = QLabel(t("media.hub.no_track"), hero_card)
+        self.lbl_np_title.setObjectName("media_np_title")
         self.lbl_np_title.setWordWrap(True)
         self.lbl_np_title.setFocusPolicy(Qt.NoFocus)
-        self.lbl_np_title.setStyleSheet("color: #f8fafc; font-size: 20px; font-weight: bold;")
         info_col.addWidget(self.lbl_np_title)
 
         self.lbl_np_artist = QLabel("", hero_card)
+        self.lbl_np_artist.setObjectName("media_np_artist")
         self.lbl_np_artist.setWordWrap(True)
         self.lbl_np_artist.setFocusPolicy(Qt.NoFocus)
-        self.lbl_np_artist.setStyleSheet("color: #94a3b8; font-size: 14px;")
         info_col.addWidget(self.lbl_np_artist)
 
         info_col.addStretch()
@@ -432,10 +540,8 @@ class MediaHubView(TouchModuleView):
 
         header_row = QHBoxLayout()
         self.lbl_smtc_sessions_title = QLabel(t("media.smtc.sessions_title"), sessions_card)
+        self.lbl_smtc_sessions_title.setObjectName("media_smtc_sessions_title")
         self.lbl_smtc_sessions_title.setFocusPolicy(Qt.NoFocus)
-        self.lbl_smtc_sessions_title.setStyleSheet(
-            "color: #94a3b8; font-size: 12px; font-weight: bold; letter-spacing: 0.5px;"
-        )
         header_row.addWidget(self.lbl_smtc_sessions_title)
         header_row.addStretch()
 
@@ -459,15 +565,15 @@ class MediaHubView(TouchModuleView):
         sessions_layout.addLayout(header_row)
 
         self.lbl_no_sessions = QLabel(t("media.smtc.no_sessions"), sessions_card)
+        self.lbl_no_sessions.setObjectName("media_no_sessions")
         self.lbl_no_sessions.setFocusPolicy(Qt.NoFocus)
-        self.lbl_no_sessions.setStyleSheet("color: #64748b; font-size: 13px; padding: 8px 0;")
         sessions_layout.addWidget(self.lbl_no_sessions)
 
         scroll = QScrollArea(sessions_card)
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.NoFrame)
-        scroll.setFocusPolicy(Qt.NoFocus)
         scroll.setStyleSheet("background: transparent;")
+        apply_touch_scroll(scroll)
 
         sessions_container = QWidget(scroll)
         sessions_container.setStyleSheet("background: transparent;")
@@ -602,11 +708,11 @@ class MediaHubView(TouchModuleView):
         card_layout.setSpacing(16)
 
         self.lbl_fallback_title = QLabel(t("media.fallback.title"))
-        self.lbl_fallback_title.setStyleSheet("color: #e2e8f0; font-size: 18px; font-weight: bold;")
+        self.lbl_fallback_title.setObjectName("media_fallback_title")
         card_layout.addWidget(self.lbl_fallback_title)
 
         self.lbl_fallback_subtitle = QLabel(t("media.fallback.subtitle"))
-        self.lbl_fallback_subtitle.setStyleSheet("color: #64748b; font-size: 13px;")
+        self.lbl_fallback_subtitle.setObjectName("media_fallback_subtitle")
         card_layout.addWidget(self.lbl_fallback_subtitle)
 
         card_layout.addStretch()
@@ -642,7 +748,7 @@ class MediaHubView(TouchModuleView):
         # Слайдер громкости
         vol_layout = QHBoxLayout()
         self.lbl_vol = QLabel(t("media.fallback.volume_label"))
-        self.lbl_vol.setStyleSheet("color: #94a3b8; font-size: 13px;")
+        self.lbl_vol.setObjectName("media_vol_label")
         vol_layout.addWidget(self.lbl_vol)
 
         vol_slider = QSlider(Qt.Horizontal)

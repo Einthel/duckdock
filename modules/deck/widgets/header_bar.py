@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QWidget
 
 from modules.deck.models import DeckPageConfig
 from core.i18n import t
+from core.theme import TEXT_SECONDARY_MED, TOUCH_MIN_SIZE
 
 
 class HeaderBar(QFrame):
@@ -40,7 +41,7 @@ class HeaderBar(QFrame):
 
     def _setup_ui(self) -> None:
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(12, 4, 12, 4)
+        layout.setContentsMargins(12, 2, 12, 2)
         layout.setSpacing(8)
 
         # Контейнер кнопок-пилюль
@@ -55,13 +56,13 @@ class HeaderBar(QFrame):
         self.lbl_status = QLabel("", self)
         self.lbl_status.setAlignment(Qt.AlignCenter)
         self.lbl_status.setFocusPolicy(Qt.NoFocus)
-        self.lbl_status.setStyleSheet("color: #94a3b8; font-size: 11px;")
+        self.lbl_status.setStyleSheet(f"color: {TEXT_SECONDARY_MED}; font-size: 11px;")
         layout.addWidget(self.lbl_status, 1, Qt.AlignCenter)
 
         # Кнопка перезагрузки JSON конфигурации
         self.btn_reload = QPushButton("🔄", self)
         self.btn_reload.setFocusPolicy(Qt.NoFocus)
-        self.btn_reload.setFixedSize(36, 36)
+        self.btn_reload.setFixedSize(TOUCH_MIN_SIZE, TOUCH_MIN_SIZE)
         self.btn_reload.setProperty("class", "deck-reload-btn")
         self.btn_reload.setToolTip(t("deck.header.reload_tooltip"))
         self.btn_reload.clicked.connect(self.reload_requested.emit)
@@ -91,6 +92,7 @@ class HeaderBar(QFrame):
         for page in pages:
             btn = QPushButton(page.name, self.pills_container)
             btn.setFocusPolicy(Qt.NoFocus)
+            btn.setMinimumSize(TOUCH_MIN_SIZE, TOUCH_MIN_SIZE)
             btn.setProperty("class", "deck-pill-btn")
             btn.setProperty("active", "true" if page.id == active_page_id else "false")
             btn.clicked.connect(lambda checked=False, pid=page.id: self.page_selected.emit(pid))

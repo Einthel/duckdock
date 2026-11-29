@@ -5,6 +5,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
 
 from core.event_bus import bus
+from core.theme import BORDER_SURFACE_2, RADIUS_SM, SURFACE_1_PANEL
 from core.ui_base import TouchModuleView
 from modules.peripherals.models import PeripheralBatteryInfo
 from modules.peripherals.widgets.helpers import (
@@ -65,8 +66,8 @@ class BatteryBadgeStrip(TouchModuleView):
             badge = QLabel(f"{icon} {bolt}{dev.battery_percent}%", self)
             badge.setFocusPolicy(Qt.NoFocus)
             badge.setStyleSheet(
-                f"background-color: #111625; color: {color}; border: 1px solid #232b3e; "
-                "border-radius: 6px; padding: 2px 6px; font-size: 11px; font-weight: 600;"
+                f"background-color: {SURFACE_1_PANEL}; color: {color}; border: 1px solid {BORDER_SURFACE_2}; "
+                f"border-radius: {RADIUS_SM}px; padding: 2px 6px; font-size: 11px; font-weight: 600;"
             )
             self._layout.addWidget(badge)
         self._layout.addStretch()

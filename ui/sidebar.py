@@ -19,81 +19,101 @@ from core.module_registry import (
     get_settings_module_id_for_sidebar_index,
 )
 
+from core.theme import (
+    ACCENT_BLUE,
+    ACCENT_BLUE_GLOW,
+    ACCENT_BLUE_LIGHT,
+    ACCENT_BLUE_PRESSED,
+    BORDER_HOVER,
+    BORDER_SURFACE_1,
+    BORDER_SURFACE_2,
+    RADIUS_LG,
+    RADIUS_MD,
+    RADIUS_SM,
+    STATUS_DANGER,
+    STATUS_DANGER_DARK,
+    SURFACE_1_PANEL,
+    SURFACE_2_CARD,
+    SURFACE_3_HOVER,
+    TEXT_PRIMARY_HIGH,
+    TEXT_SECONDARY_MED,
+)
+
 __all__ = ["SidebarDock"]
 
-SIDEBAR_QSS = """
-QFrame#sidebar {
-    background-color: #12141a;
-    border-right: 1px solid #1f2430;
-}
+SIDEBAR_QSS = f"""
+QFrame#sidebar {{
+    background-color: {SURFACE_1_PANEL};
+    border-right: 1px solid {BORDER_SURFACE_1};
+}}
 
-QPushButton.sidebar-btn {
-    background-color: #1a1e28;
-    color: #8b9bb4;
-    border: 1px solid #282f40;
-    border-radius: 12px;
+QPushButton.sidebar-btn {{
+    background-color: {SURFACE_2_CARD};
+    color: {TEXT_SECONDARY_MED};
+    border: 1px solid {BORDER_SURFACE_2};
+    border-radius: {RADIUS_LG}px;
     font-size: 20px;
     font-weight: bold;
-}
+}}
 
-QPushButton.sidebar-btn:pressed {
-    background-color: #1e3a8a;
+QPushButton.sidebar-btn:pressed {{
+    background-color: {ACCENT_BLUE_PRESSED};
     color: #ffffff;
-    border-color: #3b82f6;
-}
+    border-color: {ACCENT_BLUE_LIGHT};
+}}
 
-QPushButton.sidebar-btn[active="true"] {
-    background-color: #2563eb;
+QPushButton.sidebar-btn[active="true"] {{
+    background-color: {ACCENT_BLUE};
     color: #ffffff;
-    border-color: #60a5fa;
-}
+    border-color: {ACCENT_BLUE_GLOW};
+}}
 
 /* Сквозной Mini Media Bar */
-QFrame#mini_media_bar {
-    background-color: #161b26;
-    border: 1px solid #232b3e;
-    border-radius: 10px;
-}
+QFrame#mini_media_bar {{
+    background-color: {SURFACE_2_CARD};
+    border: 1px solid {BORDER_SURFACE_2};
+    border-radius: {RADIUS_MD}px;
+}}
 
-QLabel#media_title {
-    color: #60a5fa;
+QLabel#media_title {{
+    color: {ACCENT_BLUE_GLOW};
     font-size: 10px;
     font-weight: bold;
     padding: 2px;
-}
+}}
 
-QPushButton.mini-media-btn {
-    background-color: #1e2430;
-    color: #cbd5e1;
-    border: 1px solid #2d3748;
-    border-radius: 6px;
+QPushButton.mini-media-btn {{
+    background-color: {SURFACE_2_CARD};
+    color: {TEXT_PRIMARY_HIGH};
+    border: 1px solid {BORDER_HOVER};
+    border-radius: {RADIUS_SM}px;
     font-size: 11px;
-}
+}}
 
-QPushButton.mini-media-btn:pressed {
-    background-color: #2563eb;
+QPushButton.mini-media-btn:pressed {{
+    background-color: {ACCENT_BLUE};
     color: #ffffff;
-    border-color: #60a5fa;
-}
+    border-color: {ACCENT_BLUE_GLOW};
+}}
 
-QPushButton.action-btn {
-    background-color: #1e2430;
-    color: #94a3b8;
-    border: 1px solid #2d3748;
-    border-radius: 12px;
+QPushButton.action-btn {{
+    background-color: {SURFACE_2_CARD};
+    color: {TEXT_SECONDARY_MED};
+    border: 1px solid {BORDER_HOVER};
+    border-radius: {RADIUS_LG}px;
     font-size: 16px;
-}
+}}
 
-QPushButton.action-btn:pressed {
-    background-color: #334155;
-    color: #f8fafc;
-}
+QPushButton.action-btn:pressed {{
+    background-color: {SURFACE_3_HOVER};
+    color: {TEXT_PRIMARY_HIGH};
+}}
 
-QPushButton.action-btn[toggled_state="true"] {
-    background-color: #dc2626;
+QPushButton.action-btn[toggled_state="true"] {{
+    background-color: {STATUS_DANGER_DARK};
     color: #ffffff;
-    border-color: #ef4444;
-}
+    border-color: {STATUS_DANGER};
+}}
 """
 
 

@@ -28,100 +28,118 @@ from PySide6.QtWidgets import (
 )
 
 from core.i18n import t
+from core.theme import (
+    ACCENT_BLUE,
+    ACCENT_BLUE_HOVER,
+    ACCENT_CYAN,
+    BORDER_HOVER,
+    BORDER_SURFACE_1,
+    BORDER_SURFACE_2,
+    RADIUS_MD,
+    STATUS_SUCCESS_ALT,
+    STATUS_WARNING,
+    SURFACE_1_PANEL,
+    SURFACE_2_CARD,
+    SURFACE_3_HOVER,
+    TEXT_MUTED_SUBTLE,
+    TEXT_PRIMARY_HIGH,
+    TEXT_SECONDARY_MED,
+    TEXT_SLOT_INDEX,
+)
 
 logger = logging.getLogger("duckdock.deck.editor.font_popover")
 
 TEXT_COLORS = [
-    "#f8fafc",  # Белый (Slate 50)
-    "#94a3b8",  # Серый (Slate 400)
-    "#38bdf8",  # Неоновый голубой (Cyan)
-    "#f59e0b",  # Янтарный (Amber)
-    "#10b981",  # Изумрудный (Emerald)
+    TEXT_PRIMARY_HIGH,   # Белый (Slate 50)
+    TEXT_SECONDARY_MED,  # Серый (Slate 400)
+    ACCENT_CYAN,         # Неоновый голубой (Cyan)
+    STATUS_WARNING,      # Янтарный (Amber)
+    STATUS_SUCCESS_ALT,  # Изумрудный (Emerald)
 ]
 
 FONT_SIZES = [9, 11, 13, 15]
 
-FONT_POPOVER_QSS = """
-QWidget#fontCustomizationPopover {
-    background-color: #121824;
-    border: 1px solid #334155;
-    border-radius: 10px;
-}
+FONT_POPOVER_QSS = f"""
+QWidget#fontCustomizationPopover {{
+    background-color: {SURFACE_1_PANEL};
+    border: 1px solid {BORDER_HOVER};
+    border-radius: {RADIUS_MD}px;
+}}
 
-QLabel.PopoverHeader {
-    color: #f8fafc;
+QLabel.PopoverHeader {{
+    color: {TEXT_PRIMARY_HIGH};
     font-size: 12px;
     font-weight: bold;
-}
+}}
 
-QLabel.PopoverSectionLabel {
-    color: #94a3b8;
+QLabel.PopoverSectionLabel {{
+    color: {TEXT_SECONDARY_MED};
     font-size: 11px;
-}
+}}
 
-QPushButton.PopoverOptionButton {
-    background-color: #1e293b;
-    color: #cbd5e1;
-    border: 1px solid #334155;
+QPushButton.PopoverOptionButton {{
+    background-color: {SURFACE_2_CARD};
+    color: {TEXT_PRIMARY_HIGH};
+    border: 1px solid {BORDER_SURFACE_2};
     border-radius: 5px;
     font-size: 11px;
     padding: 3px 6px;
-}
+}}
 
-QPushButton.PopoverOptionButton:hover {
-    background-color: #334155;
-    color: #f8fafc;
-    border-color: #475569;
-}
+QPushButton.PopoverOptionButton:hover {{
+    background-color: {SURFACE_3_HOVER};
+    color: {TEXT_PRIMARY_HIGH};
+    border-color: {BORDER_HOVER};
+}}
 
-QPushButton.PopoverOptionButton[active="true"] {
-    background-color: #0369a1;
+QPushButton.PopoverOptionButton[active="true"] {{
+    background-color: {ACCENT_BLUE};
     color: #ffffff;
-    border: 1px solid #38bdf8;
+    border: 1px solid {ACCENT_CYAN};
     font-weight: bold;
-}
+}}
 
-QPushButton.PopoverColorSwatch {
+QPushButton.PopoverColorSwatch {{
     border-radius: 9px;
-    border: 1px solid #334155;
-}
+    border: 1px solid {BORDER_SURFACE_2};
+}}
 
-QPushButton.PopoverColorSwatch[active="true"] {
+QPushButton.PopoverColorSwatch[active="true"] {{
     border: 2px solid #ffffff;
-}
+}}
 
-QPushButton.PopoverResetButton {
+QPushButton.PopoverResetButton {{
     background-color: transparent;
-    color: #64748b;
-    border: 1px dashed #475569;
+    color: {TEXT_MUTED_SUBTLE};
+    border: 1px dashed {TEXT_SLOT_INDEX};
     border-radius: 5px;
     font-size: 10px;
     padding: 2px 6px;
-}
+}}
 
-QPushButton.PopoverResetButton:hover {
-    color: #cbd5e1;
-    border-color: #94a3b8;
-}
+QPushButton.PopoverResetButton:hover {{
+    color: {TEXT_PRIMARY_HIGH};
+    border-color: {TEXT_SECONDARY_MED};
+}}
 
-QCheckBox.PopoverCheckBox {
-    color: #cbd5e1;
+QCheckBox.PopoverCheckBox {{
+    color: {TEXT_PRIMARY_HIGH};
     font-size: 11px;
     spacing: 6px;
-}
+}}
 
-QCheckBox.PopoverCheckBox::indicator {
+QCheckBox.PopoverCheckBox::indicator {{
     width: 14px;
     height: 14px;
     border-radius: 3px;
-    border: 1px solid #475569;
-    background-color: #1e293b;
-}
+    border: 1px solid {TEXT_SLOT_INDEX};
+    background-color: {SURFACE_2_CARD};
+}}
 
-QCheckBox.PopoverCheckBox::indicator:checked {
-    background-color: #0284c7;
-    border-color: #38bdf8;
-}
+QCheckBox.PopoverCheckBox::indicator:checked {{
+    background-color: {ACCENT_BLUE_HOVER};
+    border-color: {ACCENT_CYAN};
+}}
 """
 
 
@@ -175,7 +193,7 @@ class FontCustomizationPopover(QWidget):
 
         sep1 = QFrame(self)
         sep1.setFrameShape(QFrame.HLine)
-        sep1.setStyleSheet("border: none; background-color: #1e293b; height: 1px;")
+        sep1.setStyleSheet(f"border: none; background-color: {BORDER_SURFACE_1}; height: 1px;")
         root_layout.addWidget(sep1)
 
         # Секция 1: Размер шрифта
@@ -313,7 +331,7 @@ class FontCustomizationPopover(QWidget):
             if is_active:
                 btn.setStyleSheet(f"background-color: {hex_col}; border-radius: 9px; border: 2px solid #ffffff;")
             else:
-                btn.setStyleSheet(f"background-color: {hex_col}; border-radius: 9px; border: 1px solid #334155;")
+                btn.setStyleSheet(f"background-color: {hex_col}; border-radius: 9px; border: 1px solid {BORDER_SURFACE_2};")
 
         # Скрытие заголовка
         self.chk_hide_title.blockSignals(True)
@@ -364,7 +382,7 @@ class FontCustomizationPopover(QWidget):
             if is_active:
                 btn.setStyleSheet(f"background-color: {hex_col}; border-radius: 9px; border: 2px solid #ffffff;")
             else:
-                btn.setStyleSheet(f"background-color: {hex_col}; border-radius: 9px; border: 1px solid #334155;")
+                btn.setStyleSheet(f"background-color: {hex_col}; border-radius: 9px; border: 1px solid {BORDER_SURFACE_2};")
 
     def _emit_change(self) -> None:
         self.font_changed.emit({

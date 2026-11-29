@@ -41,7 +41,7 @@ TAB_DEFINITIONS: Tuple[Tuple[str, str, str], ...] = tuple(
 
 class SettingsCenterWindow(QMainWindow):
     """
-    Окно Единого центра настроек DuckDock с левой навигацией на 5 вкладок,
+    Окно Единого центра настроек DuckDock с левой навигацией на 6 вкладок,
     областью контента QStackedWidget и нижней панелью статуса/действий.
     """
 

@@ -7,182 +7,209 @@ from typing import Dict, Optional
 
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFrame,
-    QPushButton, QScrollArea, QScroller, QFileIconProvider
+    QPushButton, QScrollArea, QFileIconProvider
 )
 from PySide6.QtCore import Qt, QTimer, QFileInfo
 
 from core.event_bus import bus
 from core.i18n import t, tp
+from core.theme import (
+    ACCENT_BLUE,
+    ACCENT_BLUE_GLOW,
+    ACCENT_BLUE_LIGHT,
+    ACCENT_CYAN,
+    BORDER_HOVER,
+    BORDER_SURFACE_1,
+    BORDER_SURFACE_2,
+    RADIUS_LG,
+    RADIUS_MD,
+    STATUS_DANGER,
+    STATUS_DANGER_DARK,
+    SURFACE_0_CANVAS,
+    SURFACE_2_CARD,
+    SURFACE_3_HOVER,
+    TEXT_MUTED_SUBTLE,
+    TEXT_PRIMARY_HIGH,
+    TEXT_SECONDARY_MED,
+    TEXT_SLOT_INDEX,
+    TOUCH_MIN_SIZE,
+    apply_touch_scroll,
+)
 from core.ui_base import TouchModuleView
 from modules.audio.models import AudioSessionInfo
 from modules.audio.service import AudioManager
 from core.config_schema import AudioConfig, load_config
 from core.widgets.touch_slider import TouchSlider
 
-AUDIO_QSS = """
-QFrame.audio-master-card {
-    background-color: #161b26;
-    border: 1px solid #232b3e;
-    border-radius: 12px;
+AUDIO_QSS = f"""
+AudioView {{
+    background-color: {SURFACE_0_CANVAS};
+}}
+
+QLabel#audio_title {{
+    color: {TEXT_PRIMARY_HIGH};
+    font-size: 16px;
+    font-weight: bold;
+    background: transparent;
+}}
+
+QLabel#audio_device {{
+    color: {TEXT_MUTED_SUBTLE};
+    font-size: 12px;
+    background: transparent;
+}}
+
+QLabel#audio_master_vol {{
+    color: {ACCENT_CYAN};
+    font-size: 20px;
+    font-weight: bold;
+    background: transparent;
+}}
+
+QFrame.audio-master-card {{
+    background-color: {SURFACE_2_CARD};
+    border: 1px solid {BORDER_SURFACE_2};
+    border-radius: {RADIUS_LG}px;
     padding: 12px 16px;
-}
+}}
 
-QFrame.audio-session-card {
-    background-color: #161b26;
-    border: 1px solid #1e2638;
-    border-radius: 12px;
+QFrame.audio-session-card {{
+    background-color: {SURFACE_2_CARD};
+    border: 1px solid {BORDER_SURFACE_1};
+    border-radius: {RADIUS_LG}px;
     padding: 8px 14px;
-}
+}}
 
-QLabel.section-header {
-    color: #94a3b8;
+QLabel.section-header {{
+    color: {TEXT_SECONDARY_MED};
     font-size: 13px;
     font-weight: bold;
     letter-spacing: 1px;
     text-transform: uppercase;
-}
+}}
 
-QLabel.card-title {
-    color: #f8fafc;
+QLabel.card-title {{
+    color: {TEXT_PRIMARY_HIGH};
     font-size: 14px;
     font-weight: bold;
-}
+}}
 
-QLabel.card-subtitle {
-    color: #64748b;
+QLabel.card-subtitle {{
+    color: {TEXT_MUTED_SUBTLE};
     font-size: 11px;
-}
+}}
 
-QLabel.vol-badge {
-    color: #38bdf8;
+QLabel.vol-badge {{
+    color: {ACCENT_CYAN};
     font-size: 15px;
     font-weight: bold;
     min-width: 44px;
     text-align: right;
-}
+}}
 
-QPushButton.mute-btn {
-    background-color: #1e2430;
-    color: #94a3b8;
-    border: 1px solid #2d3748;
-    border-radius: 10px;
+QPushButton.mute-btn {{
+    background-color: {SURFACE_2_CARD};
+    color: {TEXT_SECONDARY_MED};
+    border: 1px solid {BORDER_HOVER};
+    border-radius: {RADIUS_MD}px;
     font-size: 18px;
     min-width: 52px;
     max-width: 52px;
-    min-height: 44px;
-    max-height: 44px;
-}
+    min-height: {TOUCH_MIN_SIZE}px;
+    max-height: {TOUCH_MIN_SIZE}px;
+}}
 
-QPushButton.mute-btn:pressed {
-    background-color: #2b3547;
-    border-color: #3b82f6;
+QPushButton.mute-btn:pressed {{
+    background-color: {SURFACE_3_HOVER};
+    border-color: {ACCENT_BLUE_LIGHT};
     color: #ffffff;
-}
+}}
 
-QPushButton.mute-btn[muted="true"] {
-    background-color: #dc2626;
+QPushButton.mute-btn[muted="true"] {{
+    background-color: {STATUS_DANGER_DARK};
     color: #ffffff;
-    border-color: #ef4444;
-}
+    border-color: {STATUS_DANGER};
+}}
 
-QPushButton.master-mute-btn {
-    background-color: #1e2430;
-    color: #38bdf8;
-    border: 1px solid #2d3748;
-    border-radius: 10px;
+QPushButton.master-mute-btn {{
+    background-color: {SURFACE_2_CARD};
+    color: {ACCENT_CYAN};
+    border: 1px solid {BORDER_HOVER};
+    border-radius: {RADIUS_MD}px;
     font-size: 15px;
     font-weight: bold;
     min-width: 90px;
-    min-height: 44px;
+    min-height: {TOUCH_MIN_SIZE}px;
     padding: 0 10px;
-}
+}}
 
-QPushButton.master-mute-btn:pressed {
-    background-color: #2b3547;
-    border-color: #38bdf8;
-}
+QPushButton.master-mute-btn:pressed {{
+    background-color: {SURFACE_3_HOVER};
+    border-color: {ACCENT_CYAN};
+}}
 
-QPushButton.master-mute-btn[muted="true"] {
-    background-color: #dc2626;
+QPushButton.master-mute-btn[muted="true"] {{
+    background-color: {STATUS_DANGER_DARK};
     color: #ffffff;
-    border-color: #ef4444;
-}
+    border-color: {STATUS_DANGER};
+}}
 
-QPushButton.refresh-btn {
-    background-color: #1e2430;
-    color: #94a3b8;
-    border: 1px solid #2d3748;
-    border-radius: 8px;
+QPushButton.refresh-btn {{
+    background-color: {SURFACE_2_CARD};
+    color: {TEXT_SECONDARY_MED};
+    border: 1px solid {BORDER_HOVER};
+    border-radius: {RADIUS_MD}px;
     font-size: 14px;
-    padding: 4px 10px;
-}
+    padding: 4px 12px;
+    min-width: {TOUCH_MIN_SIZE}px;
+    min-height: {TOUCH_MIN_SIZE}px;
+}}
 
-QPushButton.refresh-btn:pressed {
-    background-color: #334155;
-    color: #f8fafc;
-}
+QPushButton.refresh-btn:pressed {{
+    background-color: {SURFACE_3_HOVER};
+    color: {TEXT_PRIMARY_HIGH};
+    border-color: {ACCENT_CYAN};
+}}
 
 /* Стилизация сенсорных слайдеров (TouchSlider) */
-QSlider::groove:horizontal {
-    background: #1e293b;
+QSlider::groove:horizontal {{
+    background: {SURFACE_2_CARD};
     height: 10px;
     border-radius: 5px;
-}
+}}
 
-QSlider::sub-page:horizontal {
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #2563eb, stop:1 #38bdf8);
+QSlider::sub-page:horizontal {{
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {ACCENT_BLUE}, stop:1 {ACCENT_CYAN});
     height: 10px;
     border-radius: 5px;
-}
+}}
 
-QSlider::sub-page:horizontal:disabled {
-    background: #475569;
-}
+QSlider::sub-page:horizontal:disabled {{
+    background: {TEXT_SLOT_INDEX};
+}}
 
-QSlider::handle:horizontal {
+QSlider::handle:horizontal {{
     background: #ffffff;
-    border: 3px solid #38bdf8;
+    border: 3px solid {ACCENT_CYAN};
     width: 26px;
     margin-top: -8px;
     margin-bottom: -8px;
     border-radius: 13px;
-}
+}}
 
-QSlider::handle:horizontal:hover {
-    background: #e2e8f0;
-    border-color: #60a5fa;
+QSlider::handle:horizontal:pressed {{
+    background: {TEXT_PRIMARY_HIGH};
+    border-color: {ACCENT_BLUE_GLOW};
     width: 28px;
     margin-top: -9px;
     margin-bottom: -9px;
     border-radius: 14px;
-}
+}}
 
-/* Скроллбар для списка сессий */
-QScrollArea {
+QScrollArea {{
     background: transparent;
     border: none;
-}
-
-QScrollBar:vertical {
-    background: #0b0d13;
-    width: 6px;
-    margin: 0px;
-    border-radius: 3px;
-}
-
-QScrollBar::handle:vertical {
-    background: #283347;
-    min-height: 24px;
-    border-radius: 3px;
-}
-
-QScrollBar::handle:vertical:hover {
-    background: #3b82f6;
-}
-
-QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
-    height: 0px;
-}
+}}
 """
 
 
@@ -328,12 +355,12 @@ class AudioMixerView(TouchModuleView):
         title_box = QVBoxLayout()
         title_box.setSpacing(2)
 
-        self.lbl_title = QLabel("WINDOWS CORE AUDIO MIXER")
-        self.lbl_title.setStyleSheet("color: #f1f5f9; font-size: 16px; font-weight: bold;")
+        self.lbl_title = QLabel(t("audio.header.title"))
+        self.lbl_title.setObjectName("audio_title")
         title_box.addWidget(self.lbl_title)
 
         self.lbl_device = QLabel(self.audio_manager.get_master_device_name())
-        self.lbl_device.setStyleSheet("color: #64748b; font-size: 12px;")
+        self.lbl_device.setObjectName("audio_device")
         title_box.addWidget(self.lbl_device)
         header_layout.addLayout(title_box)
 
@@ -342,7 +369,7 @@ class AudioMixerView(TouchModuleView):
         current_dev = self.audio_manager.get_master_device_name()
         self.btn_switch_device = QPushButton(self._format_device_button_text(current_dev))
         self.btn_switch_device.setProperty("class", "refresh-btn")
-        self.btn_switch_device.setFixedHeight(40)
+        self.btn_switch_device.setFixedHeight(TOUCH_MIN_SIZE)
         self.btn_switch_device.setMinimumWidth(140)
         self.btn_switch_device.setFocusPolicy(Qt.NoFocus)
         self.btn_switch_device.clicked.connect(self._on_switch_device_clicked)
@@ -350,6 +377,7 @@ class AudioMixerView(TouchModuleView):
 
         self.btn_refresh = QPushButton("🔄 " + t("audio.actions.refresh"))
         self.btn_refresh.setProperty("class", "refresh-btn")
+        self.btn_refresh.setMinimumSize(TOUCH_MIN_SIZE, TOUCH_MIN_SIZE)
         self.btn_refresh.setFocusPolicy(Qt.NoFocus)
         self.btn_refresh.clicked.connect(lambda: self._refresh_sessions(force_rebuild=True))
         header_layout.addWidget(self.btn_refresh)
@@ -369,7 +397,7 @@ class AudioMixerView(TouchModuleView):
         m_header.addStretch()
 
         self.lbl_master_vol = QLabel("100%")
-        self.lbl_master_vol.setStyleSheet("color: #38bdf8; font-size: 20px; font-weight: bold;")
+        self.lbl_master_vol.setObjectName("audio_master_vol")
         m_header.addWidget(self.lbl_master_vol)
         m_layout.addLayout(m_header)
 
@@ -397,13 +425,10 @@ class AudioMixerView(TouchModuleView):
         root_layout.addWidget(self.lbl_apps)
 
         self.scroll_area = QScrollArea()
-        self.scroll_area.setFocusPolicy(Qt.NoFocus)
         self.scroll_area.setWidgetResizable(True)
         self.scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.scroll_area.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-
-        # Включение кинетической прокрутки жестом пальца
-        QScroller.grabGesture(self.scroll_area.viewport(), QScroller.LeftMouseButtonGesture)
+        apply_touch_scroll(self.scroll_area)
 
         self.sessions_container = QWidget()
         self.sessions_layout = QVBoxLayout(self.sessions_container)

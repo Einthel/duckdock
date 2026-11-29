@@ -13,64 +13,113 @@ from PySide6.QtCore import Qt
 from core.event_bus import bus
 from core.i18n import I18nManager, t
 from core.ui_base import TouchModuleView
+from core.theme import (
+    ACCENT_BLUE,
+    ACCENT_BLUE_GLOW,
+    ACCENT_BLUE_LIGHT,
+    ACCENT_BLUE_PRESSED,
+    BORDER_HOVER,
+    BORDER_SURFACE_2,
+    RADIUS_LG,
+    RADIUS_MD,
+    STATUS_INFO,
+    STATUS_WARNING,
+    SURFACE_0_CANVAS,
+    SURFACE_2_CARD,
+    SURFACE_3_HOVER,
+    TEXT_PRIMARY_HIGH,
+    TEXT_SECONDARY_MED,
+    TOUCH_MIN_SIZE,
+)
 from modules.peripherals.widgets.battery_card import PeripheralsShowcaseCard
 from core.config_schema import load_config, save_config
 
-SHOWCASE_QSS = """
-QFrame.diag-card {
-    background-color: #161b26;
-    border: 1px solid #232b3e;
-    border-radius: 12px;
+SHOWCASE_QSS = f"""
+ShowcaseView {{
+    background-color: {SURFACE_0_CANVAS};
+}}
+
+QLabel#showcase_title {{
+    color: {TEXT_PRIMARY_HIGH};
+    font-size: 15px;
+    font-weight: bold;
+    background: transparent;
+}}
+
+QFrame.diag-card {{
+    background-color: {SURFACE_2_CARD};
+    border: 1px solid {BORDER_SURFACE_2};
+    border-radius: {RADIUS_LG}px;
     padding: 14px;
-}
+}}
 
-QLabel.diag-label {
-    color: #94a3b8;
+QLabel.diag-head {{
+    color: {STATUS_INFO};
+    font-weight: bold;
     font-size: 13px;
-}
+    background: transparent;
+}}
 
-QLabel.diag-value {
-    color: #38bdf8;
+QLabel.diag-label {{
+    color: {TEXT_SECONDARY_MED};
+    font-size: 13px;
+}}
+
+QLabel.diag-value {{
+    color: {STATUS_INFO};
     font-size: 14px;
     font-weight: bold;
-}
+}}
 
-QPushButton.test-btn {
-    background-color: #2563eb;
+QLabel.diag-value[active="true"] {{
+    color: {STATUS_WARNING};
+}}
+
+QPushButton.test-btn {{
+    background-color: {ACCENT_BLUE};
     color: #ffffff;
-    border: none;
-    border-radius: 8px;
+    border: 1px solid {ACCENT_BLUE_LIGHT};
+    border-radius: {RADIUS_MD}px;
     padding: 10px 16px;
     font-weight: bold;
-}
+    min-height: {TOUCH_MIN_SIZE}px;
+    min-width: {TOUCH_MIN_SIZE}px;
+}}
 
-QPushButton.test-btn:hover {
-    background-color: #3b82f6;
-}
+QPushButton.test-btn:pressed {{
+    background-color: {ACCENT_BLUE_PRESSED};
+    border-color: {ACCENT_BLUE_GLOW};
+}}
 
-QPushButton.lang-btn {
-    background-color: #1e293b;
-    color: #94a3b8;
-    border: 1px solid #334155;
-    border-radius: 8px;
+QPushButton.test-btn[active="true"] {{
+    background-color: {STATUS_WARNING};
+    color: #000000;
+    border-color: {STATUS_WARNING};
+}}
+
+QPushButton.lang-btn {{
+    background-color: {SURFACE_2_CARD};
+    color: {TEXT_SECONDARY_MED};
+    border: 1px solid {BORDER_HOVER};
+    border-radius: {RADIUS_MD}px;
     padding: 10px 18px;
     font-weight: bold;
     font-size: 13px;
-    min-height: 42px;
+    min-height: {TOUCH_MIN_SIZE}px;
     min-width: 140px;
-}
+}}
 
-QPushButton.lang-btn:hover {
-    background-color: #2563eb;
-    color: #ffffff;
-    border-color: #60a5fa;
-}
+QPushButton.lang-btn:pressed {{
+    background-color: {SURFACE_3_HOVER};
+    color: {TEXT_PRIMARY_HIGH};
+    border-color: {ACCENT_BLUE_GLOW};
+}}
 
-QPushButton.lang-btn[active="true"] {
-    background-color: #2563eb;
+QPushButton.lang-btn[active="true"] {{
+    background-color: {ACCENT_BLUE};
     color: #ffffff;
-    border: 1px solid #60a5fa;
-}
+    border: 1px solid {ACCENT_BLUE_GLOW};
+}}
 """
 
 
@@ -89,18 +138,24 @@ class ShowcaseView(TouchModuleView):
     def _on_dimmer_opacity_changed(self, opacity: float):
         self._current_opacity = opacity
         pct = int(opacity * 100)
-        if opacity > 0.05:
+        is_active = opacity > 0.05
+        if is_active:
             self.btn_test_dimmer.setText(t("showcase.dimmer.disable_btn", percent=pct))
-            self.btn_test_dimmer.setStyleSheet("background-color: #f59e0b; color: #000000;")
             if self.lbl_dimmer_status:
                 self.lbl_dimmer_status.setText(t("showcase.dimmer.active_status", percent=pct))
-                self.lbl_dimmer_status.setStyleSheet("color: #f59e0b; font-size: 14px; font-weight: bold;")
         else:
             self.btn_test_dimmer.setText(t("showcase.dimmer.enable_btn"))
-            self.btn_test_dimmer.setStyleSheet("")
             if self.lbl_dimmer_status:
                 self.lbl_dimmer_status.setText(t("showcase.dimmer.inactive_status"))
-                self.lbl_dimmer_status.setStyleSheet("color: #38bdf8; font-size: 14px; font-weight: bold;")
+        self.btn_test_dimmer.setProperty("active", "true" if is_active else "false")
+        if self.btn_test_dimmer.style():
+            self.btn_test_dimmer.style().unpolish(self.btn_test_dimmer)
+            self.btn_test_dimmer.style().polish(self.btn_test_dimmer)
+        if self.lbl_dimmer_status:
+            self.lbl_dimmer_status.setProperty("active", "true" if is_active else "false")
+            if self.lbl_dimmer_status.style():
+                self.lbl_dimmer_status.style().unpolish(self.lbl_dimmer_status)
+                self.lbl_dimmer_status.style().polish(self.lbl_dimmer_status)
 
     def _init_ui(self):
         layout = QVBoxLayout(self)
@@ -108,7 +163,7 @@ class ShowcaseView(TouchModuleView):
         layout.setSpacing(12)
 
         self.lbl_title = QLabel(t("showcase.title"))
-        self.lbl_title.setStyleSheet("color: #f1f5f9; font-size: 15px; font-weight: bold;")
+        self.lbl_title.setObjectName("showcase_title")
         layout.addWidget(self.lbl_title)
 
         grid = QGridLayout()
@@ -163,7 +218,7 @@ class ShowcaseView(TouchModuleView):
         layout.setSpacing(8)
 
         self.lbl_lang_head = QLabel()
-        self.lbl_lang_head.setStyleSheet("color: #38bdf8; font-weight: bold; font-size: 13px;")
+        self.lbl_lang_head.setProperty("class", "diag-head")
         self.lbl_lang_head.setFocusPolicy(Qt.NoFocus)
         layout.addWidget(self.lbl_lang_head)
 
@@ -218,7 +273,7 @@ class ShowcaseView(TouchModuleView):
         layout.setSpacing(8)
 
         head = QLabel(t("showcase.cards.display"))
-        head.setStyleSheet("color: #38bdf8; font-weight: bold; font-size: 13px;")
+        head.setProperty("class", "diag-head")
         layout.addWidget(head)
 
         k1, v1 = self._add_row(layout, t("showcase.display.resolution"), t("showcase.display.resolution_val"))
@@ -233,7 +288,7 @@ class ShowcaseView(TouchModuleView):
         layout.setSpacing(8)
 
         head = QLabel(t("showcase.cards.stealth"))
-        head.setStyleSheet("color: #38bdf8; font-weight: bold; font-size: 13px;")
+        head.setProperty("class", "diag-head")
         layout.addWidget(head)
 
         k1, v1 = self._add_row(layout, t("showcase.stealth.ws_noactivate"), t("showcase.stealth.ws_noactivate_val"))
@@ -248,7 +303,7 @@ class ShowcaseView(TouchModuleView):
         layout.setSpacing(8)
 
         head = QLabel(t("showcase.cards.tiling"))
-        head.setStyleSheet("color: #38bdf8; font-weight: bold; font-size: 13px;")
+        head.setProperty("class", "diag-head")
         layout.addWidget(head)
 
         k1, v1 = self._add_row(layout, t("showcase.tiling.tiling_zone"), t("showcase.tiling.tiling_zone_val"))
@@ -263,7 +318,7 @@ class ShowcaseView(TouchModuleView):
         layout.setSpacing(8)
 
         head = QLabel(t("showcase.cards.services"))
-        head.setStyleSheet("color: #38bdf8; font-weight: bold; font-size: 13px;")
+        head.setProperty("class", "diag-head")
         layout.addWidget(head)
 
         k1, v1 = self._add_row(layout, t("showcase.services.dimmer"), t("showcase.dimmer.inactive_status"))

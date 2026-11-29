@@ -90,7 +90,7 @@ def test_audio_view_device_switch_button_and_eventbus_sync(qapp):
         try:
             # 1. Проверка наличия кнопки и ее базовых свойств
             assert hasattr(view, "btn_switch_device")
-            assert view.btn_switch_device.height() == 40
+            assert view.btn_switch_device.height() == 44
             assert view.btn_switch_device.minimumWidth() >= 140
             assert view.btn_switch_device.focusPolicy() == Qt.NoFocus
             assert "🔊 Динамики Realtek" in view.btn_switch_device.text()

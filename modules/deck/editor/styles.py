@@ -8,25 +8,23 @@ from typing import Any, Optional
 
 from PySide6.QtWidgets import QFrame, QWidget
 
+from core.theme import (
+    ACCENT_DANGER,
+    BORDER_FOCUS_BASE,
+    BORDER_FOCUS_NEON,
+    BORDER_HOVER,
+    BORDER_SURFACE_1,
+    BORDER_SURFACE_2,
+    SURFACE_0_CANVAS,
+    SURFACE_1_PANEL,
+    SURFACE_2_CARD,
+    SURFACE_3_HOVER,
+    TEXT_MUTED_SUBTLE,
+    TEXT_PRIMARY_HIGH,
+    TEXT_SECONDARY_MED,
+    TEXT_SLOT_INDEX,
+)
 from core.window_theme import apply_immersive_dark_titlebar
-
-# ==============================================================================
-# Дизайн-токены Dark Obsidian v2 (4-уровневая система поверхностей и палитра Slate)
-# ==============================================================================
-SURFACE_0_CANVAS = "#0b0d13"       # Deep Canvas / Void
-SURFACE_1_PANEL = "#0f141f"        # Panels, Drawer, Inspector base
-SURFACE_2_CARD = "#141924"         # Cells, Preview Tile, Inputs base
-SURFACE_3_HOVER = "#1c2940"        # Hover background & Active Selection
-
-BORDER_SURFACE_1 = "#1e2638"       # Тонкая граница панелей
-BORDER_SURFACE_2 = "#202a3c"       # Граница интерактивных ячеек
-BORDER_FOCUS_NEON = "#38bdf8"      # Неоновый акцент выделения
-BORDER_FOCUS_BASE = "#0078d4"      # Синий базовый фокус
-
-TEXT_SLOT_INDEX = "#475569"        # Приглушенные индексы [0]..[9] (Slate 600)
-TEXT_PRIMARY_HIGH = "#f8fafc"      # Основной текст (Slate 50)
-TEXT_SECONDARY_MED = "#94a3b8"     # Вторичный текст (Slate 400)
-TEXT_MUTED_SUBTLE = "#64748b"      # Подписи и плейсхолдеры (Slate 500)
 
 # ==============================================================================
 # Re-export Shims для 100% обратной совместимости (Dark Obsidian v1 -> v2)
@@ -45,20 +43,17 @@ BORDER_FOCUS = BORDER_FOCUS_BASE
 BORDER_FOCUS_ACCENT = BORDER_FOCUS_NEON
 BORDER_SELECTED = BORDER_FOCUS_BASE
 BORDER_SELECTED_GLOW = BORDER_FOCUS_NEON
-BORDER_HOVER = "#2e3d5c"
 
 TEXT_PRIMARY = TEXT_PRIMARY_HIGH
 TEXT_SECONDARY = TEXT_SECONDARY_MED
 TEXT_MUTED = TEXT_MUTED_SUBTLE
 TEXT_PLACEHOLDER = TEXT_MUTED_SUBTLE
 
-ACCENT_DANGER = "#ef4444"
-
 # Константы тулбара и выпадающих списков (Header Bar & Dropdowns)
 BG_DROPDOWN = "#222227"
 BG_DROPDOWN_HOVER = "#2a2a32"
 BG_DROPDOWN_OPEN = "#18181b"
-BORDER_DROPDOWN_FOCUS = "#0078d4"
+BORDER_DROPDOWN_FOCUS = BORDER_FOCUS_BASE
 
 TOOLTIP_BG = "#1e1e24"
 TOOLTIP_BORDER = "#3f3f46"
@@ -1719,8 +1714,8 @@ QPushButton#iconLibraryCancelBtn:hover {{
 
 QPushButton.IconLibrarySelectBtn,
 QPushButton#iconLibrarySelectBtn {{
-    background-color: #0078d4;
-    border: 1px solid #0078d4;
+    background-color: {BORDER_FOCUS_BASE};
+    border: 1px solid {BORDER_FOCUS_BASE};
     border-radius: 6px;
     color: #ffffff;
     padding: 6px 18px;

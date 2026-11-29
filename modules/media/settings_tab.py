@@ -29,6 +29,8 @@ from PySide6.QtWidgets import (
 )
 
 from core.event_bus import bus
+from core.theme import DARK_DIALOG_QSS
+from core.window_theme import apply_immersive_dark_titlebar
 from core.i18n import t
 from modules.media.interceptor import DESKTOP_CHROME_UA, FIREFOX_UA
 from modules.media.web_profile import WebProfileManager
@@ -80,6 +82,8 @@ class MediaOAuthDialog(QDialog):
         self.setAttribute(Qt.WA_DeleteOnClose, True)
         self.setMinimumSize(860, 640)
         self.setWindowTitle(t("settings.center.media.oauth_dialog_title"))
+        self.setStyleSheet(DARK_DIALOG_QSS)
+        apply_immersive_dark_titlebar(self)
         self._service_id = service_id
         self._prev_ua: Optional[str] = None
 

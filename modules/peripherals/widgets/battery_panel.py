@@ -7,6 +7,20 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLay
 
 from core.event_bus import bus
 from core.i18n import t
+from core.theme import (
+    ACCENT_BLUE,
+    ACCENT_CYAN,
+    BORDER_HOVER,
+    BORDER_SURFACE_1,
+    RADIUS_MD,
+    RADIUS_SM,
+    SURFACE_1_PANEL,
+    SURFACE_2_CARD,
+    TEXT_MUTED_SUBTLE,
+    TEXT_PRIMARY_HIGH,
+    TEXT_SECONDARY_MED,
+    TOUCH_MIN_SIZE,
+)
 from core.ui_base import TouchModuleView
 from modules.peripherals.models import PeripheralBatteryInfo
 from modules.peripherals.widgets.helpers import (
@@ -41,7 +55,7 @@ class PeripheralsSensorsWidget(TouchModuleView):
         self.frame = QFrame(self)
         self.frame.setFocusPolicy(Qt.NoFocus)
         self.frame.setStyleSheet(
-            "QFrame { background-color: #111625; border: 1px solid #1e2638; border-radius: 8px; }"
+            f"QFrame {{ background-color: {SURFACE_1_PANEL}; border: 1px solid {BORDER_SURFACE_1}; border-radius: {RADIUS_MD}px; }}"
         )
         root = QVBoxLayout(self.frame)
         root.setContentsMargins(10, 8, 10, 8)
@@ -52,17 +66,19 @@ class PeripheralsSensorsWidget(TouchModuleView):
 
         self.lbl_title = QLabel(self.frame)
         self.lbl_title.setFocusPolicy(Qt.NoFocus)
-        self.lbl_title.setStyleSheet("color: #f8fafc; font-size: 12px; font-weight: 700; border: none;")
+        self.lbl_title.setStyleSheet(f"color: {TEXT_PRIMARY_HIGH}; font-size: 12px; font-weight: 700; border: none;")
         header.addWidget(self.lbl_title)
 
         header.addStretch()
 
         self.btn_refresh = QPushButton(self.frame)
         self.btn_refresh.setFocusPolicy(Qt.NoFocus)
+        self.btn_refresh.setMinimumSize(TOUCH_MIN_SIZE, TOUCH_MIN_SIZE)
         self.btn_refresh.setStyleSheet(
-            "QPushButton { background-color: #1e293b; color: #38bdf8; border: 1px solid #334155; "
-            "border-radius: 6px; padding: 3px 10px; font-size: 11px; font-weight: 600; }"
-            "QPushButton:pressed { background-color: #2563eb; color: #ffffff; }"
+            f"QPushButton {{ background-color: {SURFACE_2_CARD}; color: {ACCENT_CYAN}; border: 1px solid {BORDER_HOVER}; "
+            f"border-radius: {RADIUS_SM}px; padding: 3px 12px; font-size: 11px; font-weight: 600; "
+            f"min-width: {TOUCH_MIN_SIZE}px; min-height: {TOUCH_MIN_SIZE}px; }}"
+            f"QPushButton:pressed {{ background-color: {ACCENT_BLUE}; color: #ffffff; }}"
         )
         self.btn_refresh.clicked.connect(lambda: bus.peripherals_refresh_requested.emit())
         header.addWidget(self.btn_refresh)
@@ -74,7 +90,7 @@ class PeripheralsSensorsWidget(TouchModuleView):
 
         self.lbl_empty = QLabel(self.frame)
         self.lbl_empty.setFocusPolicy(Qt.NoFocus)
-        self.lbl_empty.setStyleSheet("color: #64748b; font-size: 11px; border: none;")
+        self.lbl_empty.setStyleSheet(f"color: {TEXT_MUTED_SUBTLE}; font-size: 11px; border: none;")
         root.addWidget(self.lbl_empty)
 
         outer.addWidget(self.frame)
@@ -104,9 +120,9 @@ class PeripheralsSensorsWidget(TouchModuleView):
         for dev in self._devices[:5]:
             card = QFrame(self.frame)
             card.setFocusPolicy(Qt.NoFocus)
-            border_color = "#1e2638" if dev.is_connected else "#334155"
+            border_color = BORDER_SURFACE_1 if dev.is_connected else BORDER_HOVER
             card.setStyleSheet(
-                f"QFrame {{ background-color: #0f172a; border: 1px solid {border_color}; border-radius: 6px; }}"
+                f"QFrame {{ background-color: {SURFACE_2_CARD}; border: 1px solid {border_color}; border-radius: {RADIUS_SM}px; }}"
             )
             col = QVBoxLayout(card)
             col.setContentsMargins(8, 6, 8, 6)
@@ -121,7 +137,7 @@ class PeripheralsSensorsWidget(TouchModuleView):
 
             lbl_name = QLabel(dev.display_name, card)
             lbl_name.setFocusPolicy(Qt.NoFocus)
-            name_color = "#f1f5f9" if dev.is_connected else "#94a3b8"
+            name_color = TEXT_PRIMARY_HIGH if dev.is_connected else TEXT_SECONDARY_MED
             lbl_name.setStyleSheet(f"color: {name_color}; font-size: 11px; font-weight: 700; border: none;")
             top.addWidget(lbl_name)
             top.addStretch()
@@ -151,7 +167,7 @@ class PeripheralsSensorsWidget(TouchModuleView):
 
             lbl_meta = QLabel(status_text, card)
             lbl_meta.setFocusPolicy(Qt.NoFocus)
-            lbl_meta.setStyleSheet("color: #64748b; font-size: 10px; border: none;")
+            lbl_meta.setStyleSheet(f"color: {TEXT_MUTED_SUBTLE}; font-size: 10px; border: none;")
             meta.addWidget(lbl_meta)
             col.addLayout(meta)
 

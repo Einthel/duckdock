@@ -32,27 +32,33 @@ from modules.peripherals.service import PeripheralsService
 from modules.peripherals.settings_tab import PeripheralsSettingsTab
 from modules.settings.center.manager import SettingsCenterManager
 from core.config_schema import AppConfig
+from core.theme import (
+    BORDER_HOVER,
+    RADIUS_LG,
+    SURFACE_0_CANVAS,
+    SURFACE_2_CARD,
+)
 from modules.telemetry.settings_tab import TelemetrySettingsTab
 from modules.telemetry.view import SensorsView
 from ui.dimmer_overlay import DimmerOverlay
 from ui.showcase_view import ShowcaseView
 from ui.sidebar import SidebarDock
 
-MAIN_QSS = """
-QMainWindow {
-    background-color: #0b0d13;
-}
+MAIN_QSS = f"""
+QMainWindow {{
+    background-color: {SURFACE_0_CANVAS};
+}}
 
-QStackedWidget {
-    background-color: #0e1118;
-}
+QStackedWidget {{
+    background-color: {SURFACE_0_CANVAS};
+}}
 
-QFrame.placeholder-card {
-    background-color: #161b26;
-    border: 1px dashed #2d3748;
-    border-radius: 12px;
+QFrame.placeholder-card {{
+    background-color: {SURFACE_2_CARD};
+    border: 1px dashed {BORDER_HOVER};
+    border-radius: {RADIUS_LG}px;
     padding: 24px;
-}
+}}
 """
 
 class MainWindow(QMainWindow):
@@ -217,7 +223,7 @@ class MainWindow(QMainWindow):
         while self.workspace.count() <= max_idx:
             container = QWidget(self.workspace)
             container.setFocusPolicy(Qt.NoFocus)
-            container.setStyleSheet("background-color: #0b0d13;")
+            container.setStyleSheet(f"background-color: {SURFACE_0_CANVAS};")
             self.workspace.addWidget(container)
 
         while self.workspace.count() > max(5, max_idx + 1):

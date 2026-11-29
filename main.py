@@ -80,7 +80,7 @@ def main(argv: list[str] | None = None) -> int:
         print("[+] DuckDeck Editor успешно открыт на основном экране!")
         return app.exec()
 
-    print("[*] Запуск DuckDock / TouchWM v0.4.1...")
+    print("[*] Запуск DuckDock / TouchWM v0.6.6...")
     # Загрузка конфигурации
     config = load_config()
 

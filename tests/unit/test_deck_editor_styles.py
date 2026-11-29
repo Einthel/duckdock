@@ -70,7 +70,7 @@ def test_border_and_focus_tokens():
     assert BORDER_SURFACE_1 == "#1e2638"
     assert BORDER_SURFACE_2 == "#202a3c"
     assert BORDER_FOCUS_NEON == "#38bdf8"
-    assert BORDER_FOCUS_BASE == "#0078d4"
+    assert BORDER_FOCUS_BASE == "#2563eb"
     assert BORDER_FOCUS == BORDER_FOCUS_BASE
     assert BORDER_FOCUS_ACCENT == BORDER_FOCUS_NEON
 
