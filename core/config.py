@@ -1,9 +1,9 @@
 """
 Re-export Shim для обратной совместимости.
-Модуль перенесен в modules.settings.config.
+Модуль перенесен в core.config_schema.
 """
 import sys
-import modules.settings.config as _config
+import core.config_schema as _config
 
 globals().update({k: v for k, v in _config.__dict__.items() if not k.startswith("__")})
 

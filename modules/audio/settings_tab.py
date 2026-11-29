@@ -29,8 +29,8 @@ from PySide6.QtWidgets import (
 from core.event_bus import bus
 from core.i18n import t
 from modules.audio.service import AudioManager
-from modules.settings.center.base import BaseSettingsTab, disable_wheel_on_inputs
-from modules.settings.config import AppConfig, AudioConfig, load_config, save_config
+from core.settings_base import BaseSettingsTab, disable_wheel_on_inputs
+from core.config_schema import AppConfig, AudioConfig, load_config, save_config
 
 
 class AudioSettingsTab(BaseSettingsTab):
@@ -301,8 +301,14 @@ class AudioSettingsTab(BaseSettingsTab):
             if self.audio_manager.set_default_capture_device(selected_mic):
                 self._initial_capture_id = selected_mic
 
-        new_audio = self.build_audio_config()
-        updated_cfg = self._config.model_copy(update={"audio": new_audio})
+        latest_cfg = load_config(self._config_path)
+        new_audio = self.build_audio_config().model_copy(
+            update={
+                "panel_sound_device_id": latest_cfg.audio.panel_sound_device_id,
+                "panel_sound_volume": latest_cfg.audio.panel_sound_volume,
+            }
+        )
+        updated_cfg = latest_cfg.model_copy(update={"audio": new_audio})
         if not save_config(updated_cfg, self._config_path):
             return False
 

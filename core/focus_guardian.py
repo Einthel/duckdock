@@ -3,13 +3,16 @@
 Предотвращает кражу фокуса у полноэкранных игр и приложений на основном мониторе
 при касании сенсорного 7" экрана (800x600 / 1024x600).
 """
+import ctypes
+import logging
 import sys
 import time
-import ctypes
 from ctypes import wintypes
 from typing import Optional, Tuple
 
 from PySide6.QtCore import QObject, QThread, Signal, QTimer
+
+logger = logging.getLogger("duckdock.core.focus_guardian")
 
 try:
     import win32gui
@@ -45,6 +48,7 @@ class _FocusHookThread(QThread):
     def __init__(self, parent: Optional[QObject] = None):
         super().__init__(parent)
         self._running = False
+        self._stop_requested = False
         self._hook = None
         self.thread_id: Optional[int] = None
         if HAS_WIN32:
@@ -58,7 +62,7 @@ class _FocusHookThread(QThread):
             self.foreground_changed.emit(int(hwnd))
 
     def run(self):
-        if not HAS_WIN32 or self._c_callback is None:
+        if not HAS_WIN32 or self._c_callback is None or self._stop_requested:
             return
 
         self.thread_id = win32api.GetCurrentThreadId()
@@ -79,34 +83,37 @@ class _FocusHookThread(QThread):
             WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
         )
 
-        msg = wintypes.MSG()
-        while self._running:
-            res = user32.GetMessageW(ctypes.byref(msg), 0, 0, 0)
-            if res <= 0:
-                break
-            user32.TranslateMessage(ctypes.byref(msg))
-            user32.DispatchMessageW(ctypes.byref(msg))
+        try:
+            msg = wintypes.MSG()
+            while self._running and not self._stop_requested and not self.isInterruptionRequested():
+                res = user32.GetMessageW(ctypes.byref(msg), 0, 0, 0)
+                if res <= 0:
+                    break
+                user32.TranslateMessage(ctypes.byref(msg))
+                user32.DispatchMessageW(ctypes.byref(msg))
+        finally:
+            if self._hook:
+                try:
+                    user32.UnhookWinEvent(self._hook)
+                except Exception:
+                    pass
+                self._hook = None
+            self.thread_id = None
 
     def stop(self):
+        self._stop_requested = True
         self._running = False
-        if self._hook and HAS_WIN32:
+        self.requestInterruption()
+        tid = self.thread_id
+        if tid and HAS_WIN32:
             try:
-                ctypes.windll.user32.UnhookWinEvent(self._hook)
-            except Exception:
-                pass
-            self._hook = None
-
-        if self.thread_id and HAS_WIN32:
-            try:
-                # WM_QUIT = 0x0012
-                ctypes.windll.user32.PostThreadMessageW(self.thread_id, 0x0012, 0, 0)
+                # WM_QUIT = 0x0012 — пробуждает GetMessageW для снятия хука в его же потоке
+                ctypes.windll.user32.PostThreadMessageW(tid, 0x0012, 0, 0)
             except Exception:
                 pass
 
         self.quit()
-        if not self.wait(500):
-            self.terminate()
-            self.wait(200)
+        self.wait(1000)
 
 
 class FocusGuardian(QObject):
@@ -250,27 +257,27 @@ class FocusGuardian(QObject):
             try:
                 win32process.AttachThreadInput(current_tid, target_tid, True)
                 attached = True
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("AttachThreadInput(True) failed: %s", exc)
 
             # Альтернативный толчок очереди через клавишу Alt (VK_MENU)
             try:
                 win32api.keybd_event(win32con.VK_MENU, 0, 0, 0)
                 win32api.keybd_event(win32con.VK_MENU, 0, win32con.KEYEVENTF_KEYUP, 0)
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("keybd_event(VK_MENU) failed: %s", exc)
 
             try:
                 win32gui.SetForegroundWindow(target_hwnd)
                 win32gui.BringWindowToTop(target_hwnd)
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("SetForegroundWindow failed: %s", exc)
 
             if attached:
                 try:
                     win32process.AttachThreadInput(current_tid, target_tid, False)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.debug("AttachThreadInput(False) failed: %s", exc)
 
         except Exception as e:
             print(f"[!] Ошибка возврата фокуса: {e}")

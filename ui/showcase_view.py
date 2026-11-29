@@ -14,7 +14,7 @@ from core.event_bus import bus
 from core.i18n import I18nManager, t
 from core.ui_base import TouchModuleView
 from modules.peripherals.widgets.battery_card import PeripheralsShowcaseCard
-from modules.settings.config import load_config, save_config
+from core.config_schema import load_config, save_config
 
 SHOWCASE_QSS = """
 QFrame.diag-card {
@@ -191,9 +191,10 @@ class ShowcaseView(TouchModuleView):
         mgr = I18nManager()
         if mgr.current_language == lang_code:
             return
-        if self.config:
-            self.config.language = lang_code
-            save_config(self.config)
+        latest_cfg = load_config()
+        latest_cfg.language = lang_code
+        if save_config(latest_cfg):
+            self.config = latest_cfg
         mgr.set_language(lang_code, emit_signal=True)
         self._update_language_buttons()
 
@@ -334,10 +335,16 @@ class ShowcaseView(TouchModuleView):
         self._update_language_buttons()
 
     def cleanup(self) -> None:
-        try:
-            bus.dimmer_opacity_changed.disconnect(self._on_dimmer_opacity_changed)
-        except Exception:
-            pass
+        if getattr(self, "_cleaned_up", False):
+            return
+        self._cleaned_up = True
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", category=RuntimeWarning)
+            try:
+                bus.dimmer_opacity_changed.disconnect(self._on_dimmer_opacity_changed)
+            except Exception:
+                pass
         if hasattr(self, "peripherals_card") and self.peripherals_card is not None:
             self.peripherals_card.cleanup()
         super().cleanup()

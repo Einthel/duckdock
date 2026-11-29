@@ -95,6 +95,7 @@ class PeripheralsService(QObject):
         self._connected_bus = False
 
         bus.peripherals_refresh_requested.connect(self.refresh_now)
+        bus.peripherals_snapshot_requested.connect(self.emit_cached_snapshot)
         bus.peripherals_config_updated.connect(self._on_config_updated)
         self._connected_bus = True
 
@@ -120,8 +121,10 @@ class PeripheralsService(QObject):
         """Останавливает фоновый поток опроса."""
         if self._thread is not None:
             self._thread.stop()
-            self._thread.wait(2000)
-            self._thread = None
+            if self._thread.wait(2000):
+                self._thread = None
+            else:
+                logger.warning("PeripheralsService: poll thread did not stop within 2000ms")
 
     def cleanup(self) -> None:
         """Освобождает ресурсы и отписывается от EventBus."""
@@ -129,19 +132,36 @@ class PeripheralsService(QObject):
         if self._connected_bus:
             try:
                 bus.peripherals_refresh_requested.disconnect(self.refresh_now)
+                bus.peripherals_snapshot_requested.disconnect(self.emit_cached_snapshot)
                 bus.peripherals_config_updated.disconnect(self._on_config_updated)
             except Exception:
                 pass
             self._connected_bus = False
 
+    def get_cached_devices(self, include_hidden: bool = False) -> List[PeripheralBatteryInfo]:
+        """Возвращает текущий кэш известных устройств без запуска нового опроса."""
+        if not include_hidden:
+            return self._build_visible_list()
+        result: List[PeripheralBatteryInfo] = []
+        for dev_id, dev in self._known_devices.items():
+            alias = self._config.aliases.get(dev_id, dev.alias)
+            category = self._config.categories.get(dev_id, dev.category)
+            result.append(dev.model_copy(update={"alias": alias, "category": category}))
+        result.sort(key=lambda d: (not d.is_connected, d.display_name.lower()))
+        return result
+
+    def emit_cached_snapshot(self) -> None:
+        """Мгновенно публикует текущий кэш устройств в EventBus."""
+        self._emit_snapshot(self.get_cached_devices(include_hidden=False))
+
     def refresh_now(self) -> None:
-        """Запрашивает внеочередной опрос."""
+        """Запрашивает внеочередной опрос в фоновом потоке (без блокировки GUI)."""
         if not self._config.enabled:
             return
         if self._thread is not None and self._thread.isRunning():
             self._thread.request_refresh()
         else:
-            self.poll_once()
+            self.start()
 
     def _on_config_updated(self, raw_config: dict) -> None:
         try:

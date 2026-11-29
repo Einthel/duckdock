@@ -105,16 +105,25 @@ class MouseBarrier:
         except Exception:
             return False
 
-    def is_cursor_in_primary(self) -> bool:
-        """Проверить, находится ли системный курсор в пределах основного монитора."""
+    @staticmethod
+    def get_cursor_pos() -> Optional[Tuple[int, int]]:
+        """Получить текущие физические координаты системного курсора."""
         if not HAS_WIN32:
-            return False
+            return None
         try:
             x, y = win32api.GetCursorPos()
-            px, py, pw, ph = self.primary_rect
-            return px <= x < px + pw and py <= y < py + ph
+            return (int(x), int(y))
         except Exception:
+            return None
+
+    def is_cursor_in_primary(self) -> bool:
+        """Проверить, находится ли системный курсор в пределах основного монитора."""
+        pos = self.get_cursor_pos()
+        if pos is None:
             return False
+        x, y = pos
+        px, py, pw, ph = self.primary_rect
+        return px <= x < px + pw and py <= y < py + ph
 
     def enable(self):
         """Включить режим аппаратного барьера."""

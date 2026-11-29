@@ -11,7 +11,18 @@ import logging
 import time
 from typing import Any, Dict, Optional, Tuple
 
-from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
+from PySide6.QtCore import (
+    QCoreApplication,
+    QMetaObject,
+    QObject,
+    QRunnable,
+    Qt,
+    QThread,
+    QThreadPool,
+    QTimer,
+    Signal,
+    Slot,
+)
 
 from core.event_bus import bus
 from core.i18n import t
@@ -34,6 +45,47 @@ from modules.deck.models import (
 )
 
 logger = logging.getLogger("duckdock.deck.dispatcher")
+
+
+_AUDIO_SYSTEM_COMMANDS = frozenset({
+    "toggle_mic_mute",
+    "toggle_master_mute",
+    "toggle_playback_device",
+})
+
+
+def _is_gui_audio_action(cfg: DeckActionConfig) -> bool:
+    """Возвращает True, если действие обращается к STA COM AudioManager."""
+    if cfg.action_type == "audio":
+        return True
+    if cfg.action_type == "system":
+        params = cfg.get_typed_params()
+        return getattr(params, "command", None) in _AUDIO_SYSTEM_COMMANDS
+    return False
+
+
+class _GuiAudioInvoker(QObject):
+    """Мост для выполнения STA COM аудио-команд в главном GUI-потоке."""
+
+    def __init__(self, parent: Optional[QObject] = None):
+        super().__init__(parent)
+        self._fn: Any = None
+        self._result: Tuple[bool, str] = (False, "")
+
+    @Slot()
+    def invoke(self) -> None:
+        if self._fn is not None:
+            self._result = self._fn()
+
+    def call_on_gui_thread(self, fn: Any) -> Tuple[bool, str]:
+        app = QCoreApplication.instance()
+        if app is None or QThread.currentThread() == app.thread():
+            return fn()
+        if self.thread() != app.thread():
+            self.moveToThread(app.thread())
+        self._fn = fn
+        QMetaObject.invokeMethod(self, "invoke", Qt.BlockingQueuedConnection)
+        return self._result
 
 
 class WorkerSignals(QObject):
@@ -69,6 +121,11 @@ class ActionRunnable(QRunnable):
         self.sound_engine = sound_engine
         self.setAutoDelete(True)
 
+    def _call_audio_safe(self, fn: Any) -> Tuple[bool, str]:
+        """Гарантирует выполнение STA COM аудио-команды в GUI-потоке."""
+        invoker = _GuiAudioInvoker()
+        return invoker.call_on_gui_thread(fn)
+
     def _execute_sub_action(self, action_config: DeckActionConfig) -> Tuple[bool, str]:
         """Исполняет одиночное действие внутри того же потока (для цепочек макросов)."""
         return self._run_action_config(action_config)
@@ -85,10 +142,12 @@ class ActionRunnable(QRunnable):
                 return LaunchExecutor.execute(typed_params, action_config=cfg)
 
             case "audio":
-                return AudioExecutor.execute(
-                    params=typed_params,
-                    audio_manager=self.audio_manager,
-                    action_config=cfg,
+                return self._call_audio_safe(
+                    lambda: AudioExecutor.execute(
+                        params=typed_params,
+                        audio_manager=self.audio_manager,
+                        action_config=cfg,
+                    )
                 )
 
             case "media":
@@ -98,6 +157,10 @@ class ActionRunnable(QRunnable):
                 return TextExecutor.execute(typed_params)
 
             case "system":
+                if getattr(typed_params, "command", None) in _AUDIO_SYSTEM_COMMANDS:
+                    return self._call_audio_safe(
+                        lambda: SystemExecutor.execute(typed_params, audio_manager=self.audio_manager)
+                    )
                 return SystemExecutor.execute(typed_params, audio_manager=self.audio_manager)
 
             case "deck_nav":
@@ -230,6 +293,24 @@ class DeckActionDispatcher(QObject):
             except Exception as e:
                 logger.debug(f"Ошибка эмиссии deck_notification: {e}")
 
+            return True
+
+        # Аудио-действия выполняются на GUI-потоке во избежание кросс-поточного доступа к STA COM AudioManager
+        if _is_gui_audio_action(action_config):
+            def _run_on_gui() -> None:
+                self.action_started.emit(button_id_str)
+                try:
+                    ok, msg = self.execute_action(
+                        action_config,
+                        audio_manager=self.audio_manager,
+                        sound_engine=self.sound_engine,
+                    )
+                except Exception as exc:
+                    logger.error(f"Ошибка выполнения аудио-действия '{action_config.action_type}': {exc}")
+                    ok, msg = False, t("deck.notify.generic_error", error=str(exc))
+                self.action_finished.emit(button_id_str, ok, msg)
+
+            QTimer.singleShot(0, _run_on_gui)
             return True
 
         # Боевой режим

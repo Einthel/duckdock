@@ -27,8 +27,8 @@ from core.event_bus import bus
 from core.i18n import t
 from modules.peripherals.models import PeripheralBatteryInfo
 from modules.peripherals.widgets.helpers import parse_devices_payload
-from modules.settings.center.base import BaseSettingsTab, disable_wheel_on_inputs
-from modules.settings.config import AppConfig, PeripheralsConfig, load_config, save_config
+from core.settings_base import BaseSettingsTab, disable_wheel_on_inputs
+from core.config_schema import AppConfig, PeripheralsConfig, load_config, save_config
 
 DEVICE_CATEGORIES = ("mouse", "keyboard", "headset", "gamepad", "other")
 
@@ -57,6 +57,7 @@ class PeripheralsSettingsTab(BaseSettingsTab):
         self._bus_connected = True
         self.discard_changes()
         self.retranslate_ui()
+        bus.peripherals_snapshot_requested.emit()
 
     def _init_ui(self) -> None:
         outer = QVBoxLayout(self)

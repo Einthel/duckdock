@@ -1,6 +1,6 @@
 # DuckDock / TouchWM: Архитектурная спецификация модулей
 
-> **Статус:** v0.6.4 (Монитор заряда беспроводной периферии `modules/peripherals/` с провайдерами PnP / XInput / GATT / HID (`HidVendorBatteryProvider` для 2.4 ГГц мыши Ajazz AJ159 Apex), сквозная интеграция в `ShowcaseView`, `SensorsView`, `DeckInteractivePanel`, `DeckView` и `SettingsCenterWindow`, 619 тестов PASS)  
+> **Статус:** v0.6.5 (Фаза 3: Dependency Rule & Sibling Isolation — `core/config_schema.py`, `core/settings_base.py`, `core/widgets/`, `core/module_registry.py` со слотами расширений, EventBus-развязка `audio_command_requested` / `open_settings_requested`, 0 межмодульных импортов в `modules/`, 630 тестов PASS)  
 > **Целевая среда:** Windows 10/11 x64, 27" Primary (dGPU) + 7" 1024×600 JRP7813S Touchscreen (iGPU AMD Radeon Graphics).
 
 ---
@@ -12,7 +12,7 @@ flowchart TD
     subgraph Bootstrap ["Точка входа & Платформа"]
         Main["main.py"] -->|1. Init DPI V2| DPI["core.dpi.init_dpi_awareness()"]
         Main -->|2. iGPU Chromium Flags| Env["os.environ (QTWEBENGINE_CHROMIUM_FLAGS)"]
-        Main -->|3. Load Config| Cfg["modules.settings.config.load_config()"]
+        Main -->|3. Load Config| Cfg["core.config_schema.load_config()"]
         Main -->|4. Launch Qt| App["QApplication"]
         App --> Win["ui.main_window.MainWindow (1024x600)"]
         Main -->|CLI: --editor / --deck-editor| EditorWin["modules.deck.editor.DeckEditorWindow"]
@@ -26,8 +26,12 @@ flowchart TD
         MB["core.mouse_barrier.MouseBarrier"]
         TF["core.touch_filter.TouchCursorFilter (Swipe Engine)"]
         UIB["core.ui_base.TouchModuleView (Qt.NoFocus & cleanup)"]
+        ModReg["core.module_registry (module_id & extension slots)"]
+        SetBase["core.settings_base.BaseSettingsTab"]
+        CoreWidgets["core.widgets (TouchSlider, MarqueeLabel, SparklineWidget)"]
         WTheme["core.window_theme.apply_immersive_dark_titlebar"]
         Bus -.->|Signal: language_changed| UIB
+        Bus -.->|Signals: audio_command_requested, open_settings_requested| Win
         Bus -.->|Signals: app/audio/media/telemetry/peripherals_config_updated| Win
     end
 

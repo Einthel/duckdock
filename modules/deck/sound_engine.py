@@ -259,8 +259,8 @@ class DeckSoundEngine(QObject):
             old_eff = self._soundboard_pool.pop(0)
             try:
                 old_eff.stop()
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("Failed to stop evicted soundboard effect: %s", exc)
 
         try:
             effect = QSoundEffect(self)
@@ -327,8 +327,8 @@ class DeckSoundEngine(QObject):
         if self._preview_effect is not None:
             try:
                 return self._preview_effect.isPlaying()
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("Failed to check preview playing state: %s", exc)
         return False
 
     def play_page_switch(self) -> None:

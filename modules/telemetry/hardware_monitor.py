@@ -260,37 +260,37 @@ class HardwareMonitor:
 
             self._last_net_bytes = current_bytes
             self._last_net_time = now
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("Network stats collection error: %s", exc)
 
     def _collect_psutil_fallback(self, snapshot: TelemetrySnapshot) -> None:
         """Заполнение базовой телеметрии из psutil."""
         try:
             snapshot.cpu_load = round(psutil.cpu_percent(interval=None), 1)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("psutil cpu_percent error: %s", exc)
 
         try:
             cpu_freq = psutil.cpu_freq()
             if cpu_freq:
                 snapshot.cpu_clock = round(cpu_freq.current, 0)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("psutil cpu_freq error: %s", exc)
 
         try:
             mem = psutil.virtual_memory()
             snapshot.ram_total_gb = round(mem.total / (1024**3), 2)
             snapshot.ram_used_gb = round(mem.used / (1024**3), 2)
             snapshot.ram_load_pct = round(mem.percent, 1)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("psutil virtual_memory error: %s", exc)
 
         try:
             disk = psutil.disk_usage("C:\\")
             snapshot.storage_name = "System (C:)"
             snapshot.storage_activity = round(disk.percent, 1)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("psutil disk_usage error: %s", exc)
 
     def _extract_lhm_telemetry(self, snapshot: TelemetrySnapshot) -> None:
         """Парсинг сенсоров LibreHardwareMonitor и наполнение снимка."""
@@ -334,8 +334,8 @@ class HardwareMonitor:
                 freq = psutil.cpu_freq()
                 if freq:
                     snapshot.cpu_clock = round(freq.current, 0)
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("psutil cpu_freq fallback error: %s", exc)
 
         if snapshot.ram_total_gb == 0.0:
             mem = psutil.virtual_memory()
@@ -348,8 +348,8 @@ class HardwareMonitor:
                 disk = psutil.disk_usage("C:\\")
                 snapshot.storage_name = "System (C:)"
                 snapshot.storage_activity = round(disk.percent, 1)
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("psutil disk_usage fallback error: %s", exc)
 
     def _parse_cpu(self, h: Any, snapshot: TelemetrySnapshot) -> None:
         """Извлечение датчиков процессора."""

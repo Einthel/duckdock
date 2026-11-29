@@ -30,11 +30,11 @@ from PySide6.QtWidgets import (
 from core.event_bus import bus
 from core.i18n import t
 from core.ui_base import TouchModuleView
-from modules.settings.config import TelemetryCardConfig, TelemetryConfig, load_config
+from core.config_schema import TelemetryCardConfig, TelemetryConfig, load_config
 from modules.telemetry.history import TelemetryHistory
 from modules.telemetry.models import TelemetrySnapshot
 from modules.telemetry.worker import TelemetryWorker
-from ui.widgets.sparkline import SparklineWidget
+from core.widgets.sparkline import SparklineWidget
 
 
 # ==============================================================================
@@ -277,6 +277,10 @@ class SensorsView(TouchModuleView):
         self._owns_worker = False
         self._auto_start = auto_start
         self._peripherals_widget = peripherals_widget
+        if self._peripherals_widget is None:
+            from core.module_registry import create_extension_widget
+
+            self._peripherals_widget = create_extension_widget("telemetry.peripherals_panel", self)
         self._last_snapshot: Optional[TelemetrySnapshot] = None
         try:
             self._telemetry_config = load_config().telemetry

@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QFrame, QVBoxLayout, QHBoxLayout, QPushButton
 
 from core.event_bus import bus
 from core.i18n import t
-from ui.widgets.marquee_label import MarqueeLabel
+from core.widgets.marquee_label import MarqueeLabel
 
 
 class MiniMediaBar(QFrame):

@@ -1,7 +1,7 @@
 """
 Подсистема настроек и конфигурации DuckDock.
 """
-from modules.settings.config import (
+from core.config_schema import (
     AppConfig,
     DimmerConfig,
     DisplayConfig,
@@ -11,7 +11,6 @@ from modules.settings.config import (
     load_config,
     save_config,
 )
-from modules.settings.view import SETTINGS_QSS, SettingsView
 
 __all__ = [
     "AppConfig",
@@ -22,6 +21,4 @@ __all__ = [
     "TrackedAppConfig",
     "load_config",
     "save_config",
-    "SettingsView",
-    "SETTINGS_QSS",
 ]

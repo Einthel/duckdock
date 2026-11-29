@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.5] - 2026-11-29
+
+### Changed
+
+- **Архитектурный рефакторинг Фазы 3 (Dependency Rule & Sibling Isolation)**:
+  - **Вынос контрактов и виджетов в `core/`**: `AppConfig` / `load_config` / `save_config` перенесены в `core/config_schema.py`, `BaseSettingsTab` — в `core/settings_base.py`, общие тач-виджеты (`TouchSlider`, `MarqueeLabel`, `SparklineWidget`) — в `core/widgets/` (с сохранением re-export шимов обратной совместимости); вызов `win32api.GetCursorPos()` инкапсулирован в `MouseBarrier.get_cursor_pos()`.
+  - **Развязка `modules/deck` через `EventBus`**: добавлены сигналы `bus.audio_command_requested` (`Signal(object)`) и `bus.open_settings_requested` (`Signal(str, dict)`). `AudioExecutor`, `SystemExecutor`, `DeckView` и `DeckInteractivePanel` больше не импортируют `modules.audio.*` или `modules.settings.*` напрямую.
+  - **Единый реестр модулей (`core/module_registry.py`)**: введены строковые `module_id` (`media`, `telemetry`, `deck`, `audio`, `showcase`, `general`, `peripherals`), декларативные дескрипторы `MODULE_REGISTRY` и слоты расширений (`register_extension_widget` / `create_extension_widget`) для `PeripheralsSensorsWidget` и `BatteryBadgeStrip` без ручной инъекции в `MainWindow`.
+  - **Логирование и тесты**: операционные `except Exception: pass` в `core/focus_guardian.py`, `modules/telemetry/hardware_monitor.py`, `modules/deck/sound_engine.py` и `modules/media/smtc_bridge.py` заменены на `logger.debug(...)`; добавлены интеграционные тесты `tests/integration/test_phase3_architecture.py` (всего **630 passed**).
+
+### Removed
+
+- Удалены неиспользуемые шимы `ui/modules/{audio_view,deck_view,sensors_view,youtube_view}.py` и устаревший `modules/settings/view.py` (`SettingsView`); 16 шимов в `core/` помечены `[DEPRECATED]`.
+
 ## [0.6.4] - 2026-11-29
 
 ### Added

@@ -16,9 +16,9 @@
 import pytest
 from PySide6.QtCore import Qt
 
-from core.config import AppConfig
+from core.config_schema import AppConfig
 from core.i18n import I18nManager, t
-from modules.settings.view import SettingsView
+from modules.settings.center.general_tab import GeneralSettingsTab
 from ui.main_window import MainWindow
 
 
@@ -39,7 +39,7 @@ def test_i18n_hot_reload_end_to_end(qapp, monkeypatch):
 
     config = AppConfig(language="ru")
     win = MainWindow(config)
-    settings_view = SettingsView(config=config, parent=win)
+    general_tab = GeneralSettingsTab(config=config)
 
     try:
         # =====================================================================
@@ -76,15 +76,13 @@ def test_i18n_hot_reload_end_to_end(qapp, monkeypatch):
         assert win.page_showcase.lbl_dimmer_status.text() == "Выключен (0%)"
         assert win.page_showcase.btn_lang_ru.property("active") == "true"
 
-        # Экран настроек
-        assert settings_view.lbl_title.text() == "Настройки DuckDock"
-        assert settings_view.btn_lang_ru.property("active") == "true"
-        assert settings_view.btn_lang_en.property("active") == "false"
+        # Вкладка общих настроек
+        assert general_tab.cmb_language.currentData() == "ru"
 
         # =====================================================================
         # 2. Горячая смена языка: RU -> EN через селектор настроек
         # =====================================================================
-        settings_view._on_language_selected("en")
+        win.page_showcase._on_language_selected("en")
         qapp.processEvents()
 
         # Сайдбар
@@ -115,15 +113,14 @@ def test_i18n_hot_reload_end_to_end(qapp, monkeypatch):
         assert win.page_showcase.card_stealth_head.text() == "STEALTH TOUCH GUARDIAN"
         assert win.page_showcase.lbl_dimmer_status.text() == "Disabled (0%)"
 
-        # Экран настроек
-        assert settings_view.lbl_title.text() == "DuckDock Settings"
-        assert settings_view.btn_lang_ru.property("active") == "false"
-        assert settings_view.btn_lang_en.property("active") == "true"
+        # Вкладка общих настроек
+        general_tab.retranslate_ui()
+        assert general_tab.grp_language.title() == t("settings.center.general.general_section")
 
         # =====================================================================
         # 3. Горячая смена языка обратно: EN -> RU
         # =====================================================================
-        settings_view._on_language_selected("ru")
+        win.page_showcase._on_language_selected("ru")
         qapp.processEvents()
 
         assert win.sidebar.btn_audio.toolTip() == "Аудиомикшер"
@@ -134,8 +131,8 @@ def test_i18n_hot_reload_end_to_end(qapp, monkeypatch):
         assert win.page_sensors.lbl_cooling_status.text() == "● ОБДУВ В НОРМЕ"
         assert win.page_yt.btn_login.text() == "🔑 Войти"
         assert win.page_showcase.card_dpi_head.text() == "ПАРАМЕТРЫ ДИСПЛЕЯ"
-        assert settings_view.lbl_title.text() == "Настройки DuckDock"
-        assert settings_view.btn_lang_ru.property("active") == "true"
+        general_tab.retranslate_ui()
+        assert general_tab.grp_language.title() == t("settings.center.general.general_section")
 
         # =====================================================================
         # 4. Проверка инварианта Stealth Focus во всех модулях
@@ -146,9 +143,8 @@ def test_i18n_hot_reload_end_to_end(qapp, monkeypatch):
         assert win.page_sensors.focusPolicy() == Qt.NoFocus
         assert win.page_yt.focusPolicy() == Qt.NoFocus
         assert win.page_showcase.focusPolicy() == Qt.NoFocus
-        assert settings_view.focusPolicy() == Qt.NoFocus
 
     finally:
-        settings_view.cleanup()
-        settings_view.deleteLater()
+        general_tab.cleanup()
+        general_tab.deleteLater()
         win.close()

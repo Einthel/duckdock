@@ -15,7 +15,13 @@ from PySide6.QtCore import QObject
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QWidget
 
-from modules.settings.center.base import BaseSettingsTab
+from core.event_bus import bus
+from core.module_registry import (
+    get_settings_index,
+    get_settings_tab_factories,
+    register_settings_tab_factory,
+)
+from core.settings_base import BaseSettingsTab
 from modules.settings.center.styles import WINDOW_DEFAULT_SIZE
 
 logger = logging.getLogger("duckdock.settings.center.manager")
@@ -52,12 +58,12 @@ class SettingsCenterManager:
     @classmethod
     def register_tab_factory(
         cls,
-        tab_index: int,
+        tab_index: int | str,
         factory: Callable[[], BaseSettingsTab],
     ) -> None:
-        """Зарегистрировать фабрику вкладки по индексу 0..4 без прямого импорта модулей."""
+        """Зарегистрировать фабрику вкладки по module_id или индексу без прямого импорта модулей."""
         with cls._lock:
-            cls._tab_factories[tab_index] = factory
+            register_settings_tab_factory(tab_index, factory)
 
     def __new__(cls, *args, **kwargs) -> SettingsCenterManager:
         if cls._instance is None:
@@ -69,7 +75,9 @@ class SettingsCenterManager:
     @classmethod
     def open_settings(
         cls,
-        tab_index: Optional[int] = None,
+        tab_index: Optional[int | str] = None,
+        module_id: Optional[str] = None,
+        context: Optional[dict] = None,
     ) -> QWidget:
         """
         Открывает или выводит на передний план окно SettingsCenterWindow.
@@ -91,12 +99,12 @@ class SettingsCenterManager:
                 from modules.settings.center.window import SettingsCenterWindow
 
                 window = SettingsCenterWindow(parent=None)
-                window.register_tab(4, GeneralSettingsTab())
-                for idx, factory in list(cls._tab_factories.items()):
+                window.register_tab("general", GeneralSettingsTab())
+                for key, factory in get_settings_tab_factories().items():
                     try:
-                        window.register_tab(idx, factory())
+                        window.register_tab(key, factory())
                     except Exception as exc:
-                        logger.warning("Failed to build registered tab %s: %s", idx, exc)
+                        logger.warning("Failed to build registered tab %s: %s", key, exc)
                 window.destroyed.connect(cls._on_window_destroyed)
                 cls._center_window = window
                 logger.info("SettingsCenterWindow instance created.")
@@ -112,13 +120,28 @@ class SettingsCenterManager:
             window.raise_()
             window.activateWindow()
 
-            if tab_index is not None and hasattr(window, "set_active_tab"):
+            target = module_id if module_id is not None else tab_index
+            if target is not None and hasattr(window, "set_active_tab"):
                 try:
-                    window.set_active_tab(int(tab_index))
+                    resolved_idx = get_settings_index(target)
+                    window.set_active_tab(resolved_idx)
+                    if context and "page_id" in context and context["page_id"] is not None:
+                        tab_widget = window.get_tab("deck") if hasattr(window, "get_tab") else None
+                        if (
+                            tab_widget is not None
+                            and hasattr(tab_widget, "editor_widget")
+                            and hasattr(tab_widget.editor_widget, "set_page")
+                        ):
+                            tab_widget.editor_widget.set_page(context["page_id"])
                 except Exception as exc:
-                    logger.warning("Failed to set tab %s in SettingsCenterWindow: %s", tab_index, exc)
+                    logger.warning("Failed to set tab %s in SettingsCenterWindow: %s", target, exc)
 
             return window
+
+    @classmethod
+    def _on_open_settings_requested(cls, module_id: str, context: dict) -> None:
+        """Слот шины EventBus для открытия SettingsCenter по module_id."""
+        cls.open_settings(module_id=module_id, context=context)
 
     @classmethod
     def _center_on_primary_screen(cls, window: QWidget) -> None:
@@ -190,5 +213,7 @@ class SettingsCenterManager:
             cls._center_window = None
             logger.debug("SettingsCenterWindow destroyed signal received.")
 
+
+bus.open_settings_requested.connect(SettingsCenterManager._on_open_settings_requested)
 
 __all__ = ["SettingsCenterManager"]

@@ -9,6 +9,7 @@ from collections import OrderedDict
 import logging
 import os
 import threading
+import time
 from typing import Any, Literal, Optional
 
 import psutil
@@ -68,11 +69,14 @@ class SmtcBridge(QObject):
         self._session_objects: dict[str, Any] = {}
 
         self._sessions_lock = threading.Lock()
+        self._winrt_lock = threading.Lock()
         self._sessions: list[SmtcSessionInfo] = []
         self._selected_session_id: Optional[str] = None
         self._active_session_id: Optional[str] = None
 
         self._thumbnail_cache: OrderedDict[tuple[str, str, str], str] = OrderedDict()
+        self._process_tree_cache: Optional[tuple[set[int], set[str]]] = None
+        self._process_tree_cache_ts: float = 0.0
         self._started = False
         self._loop_ready = threading.Event()
 
@@ -230,9 +234,17 @@ class SmtcBridge(QObject):
     # Anti-Echo Guard
     # ------------------------------------------------------------------
 
-    @staticmethod
-    def _get_own_process_tree() -> tuple[set[int], set[str]]:
-        """Возвращает PID и имена текущего процесса и всех его дочерних процессов."""
+    _PROCESS_TREE_TTL_SEC = 5.0
+
+    def _get_own_process_tree(self) -> tuple[set[int], set[str]]:
+        """Возвращает PID и имена текущего процесса и всех его дочерних процессов (с кэшем TTL)."""
+        now = time.monotonic()
+        if (
+            self._process_tree_cache is not None
+            and (now - self._process_tree_cache_ts) < self._PROCESS_TREE_TTL_SEC
+        ):
+            return self._process_tree_cache
+
         own_pid = os.getpid()
         pids: set[int] = {own_pid}
         names: set[str] = set()
@@ -249,9 +261,12 @@ class SmtcBridge(QObject):
                         names.add(child_name.lower())
                 except (psutil.Error, OSError):
                     continue
-        except (psutil.Error, OSError):
-            pass
-        return pids, names
+        except (psutil.Error, OSError) as exc:
+            logger.debug("SmtcBridge: ошибка чтения дерева процессов: %s", exc)
+        result = (pids, names)
+        self._process_tree_cache = result
+        self._process_tree_cache_ts = now
+        return result
 
     def _is_echo_session(
         self,
@@ -428,16 +443,17 @@ class SmtcBridge(QObject):
             pass
 
     def _clear_winrt_subscriptions(self) -> None:
-        if self._manager is not None and self._manager_token is not None:
-            try:
-                self._manager.remove_sessions_changed(self._manager_token)
-            except Exception:
-                pass
-            self._manager_token = None
+        with self._winrt_lock:
+            if self._manager is not None and self._manager_token is not None:
+                try:
+                    self._manager.remove_sessions_changed(self._manager_token)
+                except Exception:
+                    pass
+                self._manager_token = None
 
-        for sess, m_tok, p_tok in list(self._session_tokens.values()):
-            self._remove_session_tokens(sess, m_tok, p_tok)
-        self._session_tokens.clear()
+            for sess, m_tok, p_tok in list(self._session_tokens.values()):
+                self._remove_session_tokens(sess, m_tok, p_tok)
+            self._session_tokens.clear()
 
     async def _build_track_state(self, app_id: str, session: Any) -> MediaTrackState:
         is_playing = self._is_session_playing(session)

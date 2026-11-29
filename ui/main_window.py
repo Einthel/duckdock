@@ -30,10 +30,8 @@ from modules.media.view import YouTubeView
 from modules.peripherals.models import PeripheralsConfig as PeripheralsModuleConfig
 from modules.peripherals.service import PeripheralsService
 from modules.peripherals.settings_tab import PeripheralsSettingsTab
-from modules.peripherals.widgets.battery_badge_strip import BatteryBadgeStrip
-from modules.peripherals.widgets.battery_panel import PeripheralsSensorsWidget
 from modules.settings.center.manager import SettingsCenterManager
-from modules.settings.config import AppConfig
+from core.config_schema import AppConfig
 from modules.telemetry.settings_tab import TelemetrySettingsTab
 from modules.telemetry.view import SensorsView
 from ui.dimmer_overlay import DimmerOverlay
@@ -76,11 +74,11 @@ class MainWindow(QMainWindow):
         self._init_window_flags()
         self._init_ui()
         self._connect_signals()
-        SettingsCenterManager.register_tab_factory(0, lambda: MediaSettingsTab())
-        SettingsCenterManager.register_tab_factory(1, lambda: TelemetrySettingsTab())
-        SettingsCenterManager.register_tab_factory(2, lambda: DeckSettingsTab())
-        SettingsCenterManager.register_tab_factory(3, lambda: AudioSettingsTab())
-        SettingsCenterManager.register_tab_factory(5, lambda: PeripheralsSettingsTab())
+        SettingsCenterManager.register_tab_factory("media", lambda: MediaSettingsTab())
+        SettingsCenterManager.register_tab_factory("telemetry", lambda: TelemetrySettingsTab())
+        SettingsCenterManager.register_tab_factory("deck", lambda: DeckSettingsTab())
+        SettingsCenterManager.register_tab_factory("audio", lambda: AudioSettingsTab())
+        SettingsCenterManager.register_tab_factory("peripherals", lambda: PeripheralsSettingsTab())
 
         # Позиционирование на второй монитор
         self.reposition_to_subscreen()
@@ -109,12 +107,14 @@ class MainWindow(QMainWindow):
             self.focus_guardian.start_hook()
 
         # 2. Инициализация Touch Event Filter & Swipe Engine
+        qapp = QApplication.instance()
+        if qapp:
+            qapp.aboutToQuit.connect(self._cleanup)
+
         if self.config.stealth.anti_cursor_warp:
             self.touch_filter = TouchCursorFilter(self.focus_guardian, self)
-            qapp = QApplication.instance()
             if qapp:
                 qapp.installEventFilter(self.touch_filter)
-                qapp.aboutToQuit.connect(self._cleanup)
 
         # 3. Таймер барьера мыши и трекера положения курсора (30 мс)
         self._barrier_timer = QTimer(self)
@@ -149,6 +149,7 @@ class MainWindow(QMainWindow):
 
     def _init_ui(self):
         self.central_widget = QWidget(self)
+        self.central_widget.setFocusPolicy(Qt.NoFocus)
         self.central_widget.setAttribute(Qt.WA_AcceptTouchEvents, True)
         self.setCentralWidget(self.central_widget)
 
@@ -163,6 +164,7 @@ class MainWindow(QMainWindow):
 
         # 2. Рабочая область
         self.workspace = QStackedWidget(self)
+        self.workspace.setFocusPolicy(Qt.NoFocus)
         self.workspace.setObjectName("workspace_stackedW")
         self.workspace.setFixedSize(
             self.config.layout.workspace_width,
@@ -175,11 +177,11 @@ class MainWindow(QMainWindow):
         self.workspace.addWidget(self.page_yt)
 
         # 1: Sensors (AIDA64)
-        self.page_sensors = SensorsView(self, peripherals_widget=PeripheralsSensorsWidget(self))
+        self.page_sensors = SensorsView(self)
         self.workspace.addWidget(self.page_sensors)
 
         # 2: DuckDeck (Macro Panel & Controls)
-        self.page_deck = DeckView(parent=self, battery_strip=BatteryBadgeStrip(parent=self))
+        self.page_deck = DeckView(parent=self)
         self.workspace.addWidget(self.page_deck)
 
         # 3: Audio Mixer (Windows Core Audio PyCaw)
@@ -214,6 +216,7 @@ class MainWindow(QMainWindow):
 
         while self.workspace.count() <= max_idx:
             container = QWidget(self.workspace)
+            container.setFocusPolicy(Qt.NoFocus)
             container.setStyleSheet("background-color: #0b0d13;")
             self.workspace.addWidget(container)
 
@@ -347,12 +350,9 @@ class MainWindow(QMainWindow):
     def _on_barrier_tick(self):
         """Периодическое обновление барьера мыши и трекера координат."""
         self.mouse_barrier.update()
-        try:
-            import win32api
-            x, y = win32api.GetCursorPos()
-            self.focus_guardian.update_primary_cursor(x, y)
-        except Exception:
-            pass
+        pos = self.mouse_barrier.get_cursor_pos()
+        if pos is not None:
+            self.focus_guardian.update_primary_cursor(pos[0], pos[1])
 
     def _on_screens_changed(self, screen=None):
         """Реакция на системное добавление/удаление дисплея."""
@@ -422,7 +422,18 @@ class MainWindow(QMainWindow):
             ))
 
         # Адаптируем размер окна и рабочей зоны
-        self.focus_guardian.subscreen_rect = (target_x, target_y, target_w, target_h)
+        # FocusGuardian работает с физическими координатами Win32 (GetCursorPos / GetWindowRect)
+        if target_screen:
+            t_dpr = target_screen.devicePixelRatio() or 1.0
+            phys_sub_rect = (
+                round(target_x * t_dpr),
+                round(target_y * t_dpr),
+                round(target_w * t_dpr),
+                round(target_h * t_dpr),
+            )
+        else:
+            phys_sub_rect = (target_x, target_y, target_w, target_h)
+        self.focus_guardian.subscreen_rect = phys_sub_rect
         self.setFixedSize(target_w, target_h)
         self.move(target_x, target_y)
 
@@ -475,6 +486,10 @@ class MainWindow(QMainWindow):
             self.page_audio.cleanup()
         elif hasattr(self, "page_audio") and hasattr(self.page_audio, "poll_timer") and self.page_audio.poll_timer.isActive():
             self.page_audio.poll_timer.stop()
+        if hasattr(self, "page_showcase") and hasattr(self.page_showcase, "cleanup"):
+            self.page_showcase.cleanup()
+        if hasattr(self, "sidebar") and hasattr(self.sidebar, "cleanup"):
+            self.sidebar.cleanup()
         if hasattr(self, "process_watcher"):
             self.process_watcher.stop()
         if hasattr(self, "peripherals_service"):

@@ -135,6 +135,10 @@ class DeckView(TouchModuleView):
         self.config_path = config_path
         self._audio_manager = audio_manager
         self._battery_strip = battery_strip
+        if self._battery_strip is None:
+            from core.module_registry import create_extension_widget
+
+            self._battery_strip = create_extension_widget("deck.battery_strip", self)
         self._custom_dispatcher = (dispatcher is not None)
         self.dispatcher = dispatcher or DeckActionDispatcher(
             audio_manager=self._audio_manager,
@@ -163,13 +167,7 @@ class DeckView(TouchModuleView):
 
     @property
     def audio_manager(self) -> Any:
-        """Ленивая инициализация или получение внедренного аудиоменеджера."""
-        if self._audio_manager is None:
-            try:
-                from modules.audio.service import AudioManager
-                self._audio_manager = AudioManager()
-            except Exception as e:
-                logger.debug(f"Не удалось инициализировать AudioManager: {e}")
+        """Получить внедренный аудиоменеджер (или None при работе через EventBus)."""
         return self._audio_manager
 
     @audio_manager.setter
@@ -237,6 +235,7 @@ class DeckView(TouchModuleView):
             bus.dimmer_opacity_changed.connect(self._on_dimmer_opacity_changed)
             bus.sensors_updated.connect(self._on_sensors_updated)
             bus.peripherals_updated.connect(self._on_peripherals_updated)
+            bus.peripherals_alert_sound_requested.connect(self._on_peripherals_alert_sound_requested)
             bus.deck_page_changed.connect(self._on_deck_page_changed)
             bus.deck_config_updated.connect(self._on_deck_config_updated)
             bus.app_config_updated.connect(self._on_app_config_updated)
@@ -267,6 +266,10 @@ class DeckView(TouchModuleView):
             except Exception:
                 pass
             try:
+                bus.peripherals_alert_sound_requested.disconnect(self._on_peripherals_alert_sound_requested)
+            except Exception:
+                pass
+            try:
                 bus.deck_page_changed.disconnect(self._on_deck_page_changed)
             except Exception:
                 pass
@@ -287,7 +290,7 @@ class DeckView(TouchModuleView):
     def _apply_panel_sound_device_from_config(self) -> None:
         """Загружает выбранное аудиоустройство и громкость для звуков панели из AppConfig."""
         try:
-            from modules.settings.config import load_config
+            from core.config_schema import load_config
 
             cfg = load_config()
             if hasattr(self, "sound_engine") and self.sound_engine is not None:
@@ -305,6 +308,11 @@ class DeckView(TouchModuleView):
             self.sound_engine.set_audio_device(audio_data.get("panel_sound_device_id"))
             if "panel_sound_volume" in audio_data:
                 self.sound_engine.set_volume(float(audio_data["panel_sound_volume"]) / 100.0)
+
+    def _on_peripherals_alert_sound_requested(self) -> None:
+        """Воспроизводит звуковое оповещение о низком заряде периферии."""
+        if hasattr(self, "sound_engine") and self.sound_engine is not None:
+            self.sound_engine.play_error()
 
     def _on_audio_config_updated(self, payload: dict) -> None:
         """Обновляет устройство и громкость звуков панели при обновлении AudioConfig."""
@@ -602,7 +610,7 @@ class DeckView(TouchModuleView):
     def _sync_live_tiles(self) -> None:
         """Первичная синхронизация живых тайлов текущей страницы."""
         try:
-            mgr = self.audio_manager
+            mgr = self._audio_manager
             if mgr is not None:
                 # 1. Аудиовыход
                 dev_name = mgr.get_master_device_name()
@@ -612,6 +620,8 @@ class DeckView(TouchModuleView):
                 # 2. Микрофон
                 is_mic_muted = mgr.is_mic_muted()
                 self._on_mic_mute_changed(is_mic_muted)
+            else:
+                bus.audio_command_requested.emit({"command": "sync_status"})
         except Exception as e:
             logger.debug(f"Ошибка первичной синхронизации живых тайлов: {e}")
 

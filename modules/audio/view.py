@@ -16,8 +16,8 @@ from core.i18n import t, tp
 from core.ui_base import TouchModuleView
 from modules.audio.models import AudioSessionInfo
 from modules.audio.service import AudioManager
-from modules.settings.config import AudioConfig, load_config
-from ui.widgets.touch_slider import TouchSlider
+from core.config_schema import AudioConfig, load_config
+from core.widgets.touch_slider import TouchSlider
 
 AUDIO_QSS = """
 QFrame.audio-master-card {
@@ -397,6 +397,7 @@ class AudioMixerView(TouchModuleView):
         root_layout.addWidget(self.lbl_apps)
 
         self.scroll_area = QScrollArea()
+        self.scroll_area.setFocusPolicy(Qt.NoFocus)
         self.scroll_area.setWidgetResizable(True)
         self.scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.scroll_area.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
@@ -577,6 +578,87 @@ class AudioMixerView(TouchModuleView):
         self._refresh_master()
         self._refresh_sessions(force_rebuild=True)
 
+    def _on_audio_command_requested(self, payload: dict) -> None:
+        """Обработчик команд управления аудио от других модулей (через EventBus)."""
+        if not isinstance(payload, dict):
+            return
+        result = payload.get("result")
+        cmd = payload.get("command")
+        target = payload.get("target")
+
+        if cmd == "sync_status":
+            try:
+                dev_name = self.audio_manager.get_master_device_name()
+                dev_id = self.audio_manager.get_default_playback_device_id() or ""
+                bus.playback_device_changed.emit(dev_name, dev_id)
+                bus.mic_mute_changed.emit(self.audio_manager.is_mic_muted())
+                if isinstance(result, dict):
+                    result.update({"handled": True, "ok": True})
+            except Exception as exc:
+                if isinstance(result, dict):
+                    result.update({"handled": True, "ok": False, "error": str(exc)})
+            return
+
+        if not isinstance(result, dict):
+            return
+
+        try:
+            if target == "mic":
+                is_muted = self.audio_manager.toggle_mic_mute()
+                result.update({"handled": True, "ok": True, "is_muted": is_muted})
+            elif target == "master":
+                if cmd == "toggle_mute":
+                    is_muted = self.audio_manager.toggle_master_mute()
+                    result.update({"handled": True, "ok": True, "is_muted": is_muted})
+                elif cmd in ("volume_up", "volume_down"):
+                    step = abs(int(payload.get("step_percent", 5)))
+                    delta = step if cmd == "volume_up" else -step
+                    cur_vol = float(self.audio_manager.get_master_volume())
+                    new_vol = max(0.0, min(1.0, cur_vol + delta / 100.0))
+                    self.audio_manager.set_master_volume(new_vol)
+                    result.update({"handled": True, "ok": True, "percent": int(round(new_vol * 100))})
+            elif target == "device":
+                if cmd == "set_device":
+                    dev_id = payload.get("target_device_id") or ""
+                    ok = bool(dev_id and self.audio_manager.set_default_playback_device(dev_id))
+                    result.update({"handled": True, "ok": ok})
+                else:
+                    devices = payload.get("devices") or ["Наушники", "Динамики"]
+                    dev = self.audio_manager.toggle_playback_device(devices)
+                    result.update(
+                        {
+                            "handled": True,
+                            "ok": dev is not None,
+                            "device_name": dev.name if dev is not None else None,
+                        }
+                    )
+            elif target == "focus_app":
+                pid = payload.get("pid")
+                sessions = self.audio_manager.get_sessions() if pid else []
+                matched = next((s for s in sessions if s.pid == pid), None)
+                if matched is not None:
+                    if cmd == "toggle_mute":
+                        is_m = self.audio_manager.toggle_session_mute(pid)
+                        result.update({"handled": True, "ok": True, "is_muted": is_m})
+                    elif cmd in ("volume_up", "volume_down"):
+                        step = abs(int(payload.get("step_percent", 5)))
+                        delta = (step if cmd == "volume_up" else -step) / 100.0
+                        new_vol = max(0.0, min(1.0, float(matched.volume) + delta))
+                        self.audio_manager.set_session_volume(pid, new_vol)
+                        result.update({"handled": True, "ok": True, "percent": int(round(new_vol * 100))})
+                else:
+                    if cmd == "toggle_mute":
+                        is_m = self.audio_manager.toggle_master_mute()
+                        result.update({"handled": True, "ok": True, "is_muted": is_m})
+                    elif cmd in ("volume_up", "volume_down"):
+                        step = abs(int(payload.get("step_percent", 5)))
+                        delta = (step if cmd == "volume_up" else -step) / 100.0
+                        new_vol = max(0.0, min(1.0, float(self.audio_manager.get_master_volume()) + delta))
+                        self.audio_manager.set_master_volume(new_vol)
+                        result.update({"handled": True, "ok": True, "percent": int(round(new_vol * 100))})
+        except Exception as exc:
+            result.update({"handled": True, "ok": False, "error": str(exc)})
+
     def _subscribe_eventbus(self) -> None:
         """Безопасная подписка на сигналы EventBus."""
         if getattr(self, "_eventbus_connected", False):
@@ -584,6 +666,7 @@ class AudioMixerView(TouchModuleView):
         try:
             bus.playback_device_changed.connect(self._on_playback_device_changed)
             bus.audio_config_updated.connect(self._on_audio_config_updated)
+            bus.audio_command_requested.connect(self._on_audio_command_requested)
             self._eventbus_connected = True
         except Exception:
             pass
@@ -602,6 +685,10 @@ class AudioMixerView(TouchModuleView):
                     pass
                 try:
                     bus.audio_config_updated.disconnect(self._on_audio_config_updated)
+                except Exception:
+                    pass
+                try:
+                    bus.audio_command_requested.disconnect(self._on_audio_command_requested)
                 except Exception:
                     pass
             self._eventbus_connected = False

@@ -14,6 +14,10 @@ from PySide6.QtWidgets import (
 
 from core.event_bus import bus
 from core.i18n import t
+from core.module_registry import (
+    SIDEBAR_MODULES,
+    get_settings_module_id_for_sidebar_index,
+)
 
 __all__ = ["SidebarDock"]
 
@@ -135,11 +139,10 @@ class SidebarDock(QFrame):
 
     def retranslate_ui(self):
         """Динамическое обновление локализованных подсказок кнопок сайдбара."""
-        self.btn_yt.setToolTip(t("sidebar.tabs.media"))
-        self.btn_sensors.setToolTip(t("sidebar.tabs.sensors"))
-        self.btn_deck.setToolTip(t("sidebar.tabs.deck"))
-        self.btn_audio.setToolTip(t("sidebar.tabs.audio"))
-        self.btn_showcase.setToolTip(t("sidebar.tabs.showcase"))
+        for desc in SIDEBAR_MODULES:
+            btn = self._nav_buttons_by_id.get(desc.module_id)
+            if btn is not None:
+                btn.setToolTip(t(desc.sidebar_title_key))
         self.btn_settings.setToolTip(t("sidebar.tabs.settings"))
 
     def _sync_tab(self, index: int):
@@ -152,25 +155,19 @@ class SidebarDock(QFrame):
         layout.setContentsMargins(8, 8, 8, 8)
         layout.setSpacing(6)
 
-        # 1. YouTube / Media
-        self.btn_yt = self._create_nav_button("▶", t("sidebar.tabs.media"), 0)
-        layout.addWidget(self.btn_yt)
+        self._nav_buttons_by_id = {}
+        for desc in SIDEBAR_MODULES:
+            idx = int(desc.sidebar_index)  # type: ignore[arg-type]
+            btn = self._create_nav_button(desc.icon, t(desc.sidebar_title_key), idx)
+            self._nav_buttons_by_id[desc.module_id] = btn
+            layout.addWidget(btn)
 
-        # 2. Sensors / Telemetry
-        self.btn_sensors = self._create_nav_button("⚡", t("sidebar.tabs.sensors"), 1)
-        layout.addWidget(self.btn_sensors)
-
-        # 3. DuckDeck Macro Panel
-        self.btn_deck = self._create_nav_button("🎛", t("sidebar.tabs.deck"), 2)
-        layout.addWidget(self.btn_deck)
-
-        # 4. Audio Mixer
-        self.btn_audio = self._create_nav_button("🔊", t("sidebar.tabs.audio"), 3)
-        layout.addWidget(self.btn_audio)
-
-        # 5. Showcase / Diagnostics
-        self.btn_showcase = self._create_nav_button("📊", t("sidebar.tabs.showcase"), 4)
-        layout.addWidget(self.btn_showcase)
+        # Обратная совместимость атрибутов кнопок для тестов
+        self.btn_yt = self._nav_buttons_by_id["media"]
+        self.btn_sensors = self._nav_buttons_by_id["telemetry"]
+        self.btn_deck = self._nav_buttons_by_id["deck"]
+        self.btn_audio = self._nav_buttons_by_id["audio"]
+        self.btn_showcase = self._nav_buttons_by_id["showcase"]
 
         # Распорка между навигацией (включая динамические вкладки) и настройками
         self._dynamic_insert_index = layout.count()
@@ -240,4 +237,5 @@ class SidebarDock(QFrame):
     def _open_settings_center(self):
         from modules.settings.center.manager import SettingsCenterManager
 
-        SettingsCenterManager.open_settings(tab_index=self._active_tab)
+        target_module_id = get_settings_module_id_for_sidebar_index(self._active_tab)
+        SettingsCenterManager.open_settings(module_id=target_module_id)

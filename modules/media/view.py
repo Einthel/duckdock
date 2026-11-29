@@ -20,7 +20,7 @@ from modules.media.coordinator import MediaCoordinator
 from modules.media.interceptor import DESKTOP_CHROME_UA, FIREFOX_UA
 from modules.media.smtc_bridge import SmtcBridge
 from modules.media.web_profile import WebProfileManager
-from modules.settings.config import MediaConfig, MediaServiceConfig, load_config
+from core.config_schema import MediaConfig, MediaServiceConfig, load_config
 
 try:
     from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -309,13 +309,16 @@ class MediaHubView(TouchModuleView):
 
         # Стек страниц: 0 — Web/Fallback, 1 — Now Playing (SMTC)
         self.content_stack = QStackedWidget(self)
+        self.content_stack.setFocusPolicy(Qt.NoFocus)
         self.web_page_container = QWidget(self)
+        self.web_page_container.setFocusPolicy(Qt.NoFocus)
         web_layout = QVBoxLayout(self.web_page_container)
         web_layout.setContentsMargins(0, 0, 0, 0)
         web_layout.setSpacing(0)
 
         if HAS_WEBENGINE:
             self.web_view = QWebEngineView(self.web_page_container)
+            self.web_view.setFocusPolicy(Qt.NoFocus)
             profile = WebProfileManager.get_instance().get_profile()
             if profile:
                 self.web_page = DuckDockWebPage(profile, self.web_view)
@@ -655,11 +658,11 @@ class MediaHubView(TouchModuleView):
         """Обновление всех текстовых элементов интерфейса при смене языка."""
         if hasattr(self, "lbl_header"):
             self.lbl_header.setText(t("media.header.title"))
-        if hasattr(self, "btn_ytm"):
+        if getattr(self, "btn_ytm", None) is not None:
             self.btn_ytm.setText(t("media.nav.youtube_music"))
-        if hasattr(self, "btn_yt"):
+        if getattr(self, "btn_yt", None) is not None:
             self.btn_yt.setText(t("media.nav.youtube"))
-        if hasattr(self, "btn_twitch"):
+        if getattr(self, "btn_twitch", None) is not None:
             self.btn_twitch.setText(t("media.nav.twitch"))
         if hasattr(self, "btn_login"):
             self.btn_login.setText(t("media.nav.login"))
@@ -717,7 +720,8 @@ class MediaHubView(TouchModuleView):
         if "accounts.google" in host or "accounts.youtube" in host:
             profile.setHttpUserAgent(FIREFOX_UA)
         else:
-            profile.setHttpUserAgent(DESKTOP_CHROME_UA)
+            ua_mode = getattr(self._media_config, "user_agent_mode", "chrome")
+            profile.setHttpUserAgent(FIREFOX_UA if ua_mode == "firefox" else DESKTOP_CHROME_UA)
 
     def _poll_media_state(self):
         """Асинхронный опрос состояния воспроизведения через Chromium JS Bridge."""
@@ -756,6 +760,9 @@ class MediaHubView(TouchModuleView):
             if widget is not None:
                 widget.deleteLater()
         self._service_buttons.clear()
+        self.btn_ytm = None
+        self.btn_yt = None
+        self.btn_twitch = None
 
         for svc in services:
             if not svc.enabled:

@@ -99,11 +99,22 @@ else:
     IPolicyConfig = None
 
 
-def _ensure_com_init() -> None:
-    """Гарантирует инициализацию COM для текущего потока."""
+def _ensure_com_init() -> bool:
+    """Гарантирует инициализацию COM для текущего потока. Возвращает True при успехе."""
     if PYCAW_AVAILABLE:
         try:
-            comtypes.CoInitialize()
+            hr = comtypes.CoInitialize()
+            return not (isinstance(hr, int) and hr < 0)
+        except Exception:
+            pass
+    return False
+
+
+def _uninit_com(com_initialized: bool) -> None:
+    """Сбалансированное освобождение COM для текущего потока."""
+    if com_initialized and PYCAW_AVAILABLE:
+        try:
+            comtypes.CoUninitialize()
         except Exception:
             pass
 
@@ -112,7 +123,7 @@ def get_default_playback_device_id() -> Optional[str]:
     """Возвращает системный ID активного по умолчанию устройства вывода."""
     if not PYCAW_AVAILABLE or AudioUtilities is None:
         return None
-    _ensure_com_init()
+    com_inited = _ensure_com_init()
     try:
         spk = AudioUtilities.GetSpeakers()
         if spk is not None:
@@ -122,6 +133,8 @@ def get_default_playback_device_id() -> Optional[str]:
                 return spk.id
     except Exception as e:
         logger.debug(f"Не удалось получить ID дефолтных динамиков: {e}")
+    finally:
+        _uninit_com(com_inited)
     return None
 
 
@@ -129,7 +142,7 @@ def get_default_capture_device_id() -> Optional[str]:
     """Возвращает системный ID активного по умолчанию устройства ввода (микрофона)."""
     if not PYCAW_AVAILABLE or AudioUtilities is None:
         return None
-    _ensure_com_init()
+    com_inited = _ensure_com_init()
     try:
         if hasattr(AudioUtilities, "GetMicrophone"):
             mic = AudioUtilities.GetMicrophone()
@@ -145,6 +158,8 @@ def get_default_capture_device_id() -> Optional[str]:
                 return mic_dev.GetId()
     except Exception as e:
         logger.debug(f"Не удалось получить ID дефолтного микрофона: {e}")
+    finally:
+        _uninit_com(com_inited)
     return None
 
 
@@ -156,7 +171,7 @@ def _enumerate_devices(prefix: str, default_id: Optional[str]) -> List[AudioDevi
     if not PYCAW_AVAILABLE or AudioUtilities is None:
         return []
 
-    _ensure_com_init()
+    com_inited = _ensure_com_init()
     devices_list: List[AudioDeviceInfo] = []
     try:
         raw_devices = AudioUtilities.GetAllDevices()
@@ -194,6 +209,8 @@ def _enumerate_devices(prefix: str, default_id: Optional[str]) -> List[AudioDevi
 
     except Exception as e:
         logger.error(f"Ошибка получения списка аудиоустройств ({prefix}): {e}")
+    finally:
+        _uninit_com(com_inited)
 
     return devices_list
 

@@ -37,7 +37,7 @@ os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = (
 # 3. Импорты PySide6
 from PySide6.QtWidgets import QApplication
 
-from modules.settings.config import load_config
+from core.config_schema import load_config
 from ui.main_window import MainWindow
 
 

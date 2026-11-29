@@ -26,8 +26,8 @@ from PySide6.QtWidgets import (
 
 from core.event_bus import bus
 from core.i18n import t
-from modules.settings.center.base import BaseSettingsTab, disable_wheel_on_inputs
-from modules.settings.config import (
+from core.settings_base import BaseSettingsTab, disable_wheel_on_inputs
+from core.config_schema import (
     AppConfig,
     TelemetryCardConfig,
     TelemetryConfig,
@@ -256,7 +256,7 @@ class TelemetrySettingsTab(BaseSettingsTab):
         return self._dirty
 
     def apply_changes(self) -> bool:
-        cfg = self._config if self._config_path is None else load_config(self._config_path)
+        cfg = load_config(self._config_path)
         preset = str(self.cmb_preset.currentData() or "noc_2_4")
         temp_unit = str(self.cmb_temp_unit.currentData() or "C")
         source_priority = str(self.cmb_source.currentData() or "lhm")
@@ -268,14 +268,15 @@ class TelemetrySettingsTab(BaseSettingsTab):
             source_priority="aida64" if source_priority == "aida64" else "lhm",
             cards=self._collect_cards() or cfg.telemetry.cards,
         )
-        save_config(cfg, self._config_path)
+        if not save_config(cfg, self._config_path):
+            return False
         self._config = cfg
         bus.telemetry_config_updated.emit(cfg.telemetry.model_dump())
         self._set_dirty(False)
         return True
 
     def discard_changes(self) -> None:
-        cfg = load_config(self._config_path) if self._config_path else self._config
+        cfg = load_config(self._config_path)
         self._config = cfg
         self._load_from_config(cfg.telemetry)
 

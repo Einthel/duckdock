@@ -24,7 +24,8 @@ from PySide6.QtWidgets import (
 
 from core.event_bus import bus
 from core.i18n import t
-from modules.settings.center.base import BaseSettingsTab, PlaceholderSettingsTab
+from core.module_registry import SETTINGS_MODULES, get_settings_index
+from core.settings_base import BaseSettingsTab, PlaceholderSettingsTab
 from modules.settings.center.styles import (
     NAV_WIDTH,
     WINDOW_DEFAULT_SIZE,
@@ -33,13 +34,8 @@ from modules.settings.center.styles import (
 
 logger = logging.getLogger("duckdock.settings.center.window")
 
-TAB_DEFINITIONS: Tuple[Tuple[str, str, str], ...] = (
-    ("media", "▶", "settings.center.tabs.media"),
-    ("telemetry", "⚡", "settings.center.tabs.telemetry"),
-    ("deck", "🎛", "settings.center.tabs.deck"),
-    ("audio", "🔊", "settings.center.tabs.audio"),
-    ("general", "⚙", "settings.center.tabs.general"),
-    ("peripherals", "🔋", "settings.center.tabs.peripherals"),
+TAB_DEFINITIONS: Tuple[Tuple[str, str, str], ...] = tuple(
+    (desc.module_id, desc.icon, desc.settings_title_key) for desc in SETTINGS_MODULES
 )
 
 
@@ -140,10 +136,11 @@ class SettingsCenterWindow(QMainWindow):
 
         root_layout.addWidget(footer)
 
-    def register_tab(self, index: int, tab: BaseSettingsTab) -> None:
-        """Заменить вкладку по индексу 0..4 на реальную реализацию."""
+    def register_tab(self, index_or_id: int | str, tab: BaseSettingsTab) -> None:
+        """Заменить вкладку по индексу или строковому module_id на реальную реализацию."""
+        index = get_settings_index(index_or_id)
         if not (0 <= index < len(self._tabs)):
-            raise IndexError(f"Tab index out of range: {index}")
+            raise IndexError(f"Tab index out of range: {index_or_id}")
 
         old_tab = self._tabs[index]
         if old_tab is tab:
@@ -169,10 +166,18 @@ class SettingsCenterWindow(QMainWindow):
         tab.retranslate_ui()
         self._refresh_dirty_indicator()
 
-    def set_active_tab(self, index: int) -> None:
-        """Переключить активную вкладку по индексу (0..4)."""
+    def get_tab(self, index_or_id: int | str) -> Optional[BaseSettingsTab]:
+        """Получить виджет вкладки по индексу или module_id."""
+        index = get_settings_index(index_or_id)
+        if 0 <= index < len(self._tabs):
+            return self._tabs[index]
+        return None
+
+    def set_active_tab(self, index_or_id: int | str) -> None:
+        """Переключить активную вкладку по индексу или строковому module_id."""
         if not self._tabs:
             return
+        index = get_settings_index(index_or_id)
         clamped = max(0, min(index, len(self._tabs) - 1))
         self._active_tab_index = clamped
         self.stack.setCurrentIndex(clamped)

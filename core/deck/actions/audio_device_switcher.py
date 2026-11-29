@@ -1,5 +1,5 @@
 """
-Re-export Shim для обратной совместимости.
+[DEPRECATED] Re-export Shim для обратной совместимости.
 Модуль перенесен в modules.audio.platform.device_switcher.
 """
 import sys

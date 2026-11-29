@@ -195,11 +195,35 @@ class LaunchExecutor:
         )
 
 
+def _get_foreground_pid() -> Optional[int]:
+    """Возвращает PID процесса активного окна Windows (или None при ошибке)."""
+    try:
+        import win32gui
+        import win32process
+
+        hwnd = win32gui.GetForegroundWindow()
+        if not hwnd:
+            return None
+        _, pid = win32process.GetWindowThreadProcessId(hwnd)
+        return int(pid) if pid else None
+    except Exception:
+        return None
+
+
+def _dispatch_audio_command(payload: dict) -> dict:
+    """Отправить команду управления аудио через EventBus без прямой зависимости от modules.audio."""
+    result_box: dict = {"handled": False, "ok": False}
+    payload["result"] = result_box
+    bus.audio_command_requested.emit(payload)
+    return result_box
+
+
 class AudioExecutor:
     """Исполнитель аудиоподсистемы (микшер, микрофон, устройства вывода)."""
 
-    @staticmethod
+    @classmethod
     def execute(
+        cls,
         params: AudioActionParams,
         audio_manager: Optional[Any] = None,
         action_config: Optional[DeckActionConfig] = None,
@@ -212,8 +236,10 @@ class AudioExecutor:
             if audio_manager is not None:
                 is_muted = audio_manager.toggle_mic_mute()
             else:
-                from modules.audio.service import AudioManager
-                is_muted = AudioManager().toggle_mic_mute()
+                res = _dispatch_audio_command({"target": "mic", "command": command})
+                if not res.get("handled") or not res.get("ok"):
+                    return False, t("deck.notify.generic_error", error=res.get("error", "Audio service unavailable"))
+                is_muted = bool(res.get("is_muted", False))
             msg = t("deck.notify.mic_muted") if is_muted else t("deck.notify.mic_unmuted")
             return True, msg
 
@@ -223,29 +249,36 @@ class AudioExecutor:
                 if audio_manager is not None:
                     is_muted = audio_manager.toggle_master_mute()
                 else:
-                    from modules.audio.service import AudioManager
-                    is_muted = AudioManager().toggle_master_mute()
+                    res = _dispatch_audio_command({"target": "master", "command": "toggle_mute"})
+                    if not res.get("handled") or not res.get("ok"):
+                        return False, t("deck.notify.generic_error", error=res.get("error", "Audio service unavailable"))
+                    is_muted = bool(res.get("is_muted", False))
                 msg = t("deck.notify.audio_muted") if is_muted else t("deck.notify.audio_unmuted")
                 return True, msg
             elif command in ("volume_up", "volume_down"):
-                delta = abs(params.step_percent) if command == "volume_up" else -abs(params.step_percent)
-                if audio_manager is not None and hasattr(audio_manager, "step_master_volume"):
-                    vol = audio_manager.step_master_volume(delta)
+                if audio_manager is not None:
+                    delta = abs(params.step_percent) if command == "volume_up" else -abs(params.step_percent)
+                    cur_vol = float(audio_manager.get_master_volume())
+                    new_vol = max(0.0, min(1.0, cur_vol + delta / 100.0))
+                    audio_manager.set_master_volume(new_vol)
+                    pct = int(round(new_vol * 100))
                 else:
-                    from modules.audio.platform.endpoint_volume import EndpointVolume
-                    ev = EndpointVolume()
-                    vol = ev.step_volume(delta / 100.0)
-                pct = int(vol * 100) if isinstance(vol, float) else 50
+                    res = _dispatch_audio_command(
+                        {"target": "master", "command": command, "step_percent": params.step_percent}
+                    )
+                    if not res.get("handled") or not res.get("ok"):
+                        return False, t("deck.notify.generic_error", error=res.get("error", "Audio service unavailable"))
+                    pct = int(res.get("percent", 0))
                 return True, t("deck.notify.volume_updated", percent=pct)
             return False, t("deck.notify.generic_error", error=f"Unknown master command: {command}")
 
         # 3. Устройства вывода (device)
         if target == "device" or command in ("toggle_device", "set_device"):
             is_set_mode = command == "set_device" or params.mode == "set"
+            if is_set_mode and not params.target_device_id:
+                return False, t("deck.notify.device_set_error")
             if audio_manager is not None:
                 if is_set_mode:
-                    if not params.target_device_id:
-                        return False, t("deck.notify.device_set_error")
                     success = audio_manager.set_default_playback_device(params.target_device_id)
                     msg = t("deck.notify.device_set") if success else t("deck.notify.device_set_error")
                     return success, msg
@@ -254,48 +287,74 @@ class AudioExecutor:
                 msg = t("deck.notify.audio_switched", name=dev.name) if dev else t("deck.notify.audio_switch_error")
                 return success, msg
             else:
-                from modules.audio.platform.device_switcher import (
-                    switch_default_device,
-                    toggle_audio_device,
+                res = _dispatch_audio_command(
+                    {
+                        "target": "device",
+                        "command": "set_device" if is_set_mode else "toggle_device",
+                        "target_device_id": params.target_device_id,
+                        "devices": params.devices or ["Наушники", "Динамики"],
+                    }
                 )
                 if is_set_mode:
-                    if not params.target_device_id:
-                        return False, t("deck.notify.device_set_error")
-                    success = switch_default_device(params.target_device_id)
+                    success = bool(res.get("handled") and res.get("ok"))
                     msg = t("deck.notify.device_set") if success else t("deck.notify.device_set_error")
                     return success, msg
-                dev = toggle_audio_device(params.devices or ["Наушники", "Динамики"])
-                success = dev is not None
-                msg = t("deck.notify.audio_switched", name=dev.name) if dev else t("deck.notify.audio_switch_error")
+                dev_name = res.get("device_name")
+                success = bool(res.get("handled") and res.get("ok") and dev_name)
+                msg = t("deck.notify.audio_switched", name=dev_name) if success else t("deck.notify.audio_switch_error")
                 return success, msg
 
         # 4. Фокусное приложение (focus_app)
         if target == "focus_app":
             try:
-                from modules.audio.platform.session_volume import get_foreground_session_volume
-                sess = get_foreground_session_volume()
-                if sess:
+                pid = _get_foreground_pid()
+                if audio_manager is None:
+                    res = _dispatch_audio_command(
+                        {
+                            "target": "focus_app",
+                            "command": command,
+                            "step_percent": params.step_percent,
+                            "pid": pid,
+                        }
+                    )
+                    if not res.get("handled") or not res.get("ok"):
+                        return False, t("deck.notify.generic_error", error=res.get("error", "Audio service unavailable"))
                     if command == "toggle_mute":
-                        is_m = sess.toggle_mute()
+                        is_m = bool(res.get("is_muted", False))
+                        return True, t("deck.notify.audio_muted") if is_m else t("deck.notify.audio_unmuted")
+                    if command in ("volume_up", "volume_down"):
+                        return True, t("deck.notify.volume_updated", percent=int(res.get("percent", 0)))
+                    return False, t("deck.notify.generic_error", error=f"Unknown focus_app command: {command}")
+
+                mgr = audio_manager
+                sessions = mgr.get_sessions() if pid else []
+                matched = next((s for s in sessions if s.pid == pid), None)
+                if matched is not None:
+                    if command == "toggle_mute":
+                        is_m = mgr.toggle_session_mute(pid)
                         msg = t("deck.notify.audio_muted") if is_m else t("deck.notify.audio_unmuted")
                         return True, msg
                     elif command in ("volume_up", "volume_down"):
                         delta = (abs(params.step_percent) if command == "volume_up" else -abs(params.step_percent)) / 100.0
-                        vol = sess.step_volume(delta)
-                        return True, t("deck.notify.volume_updated", percent=int(vol * 100))
+                        new_vol = max(0.0, min(1.0, float(matched.volume) + delta))
+                        mgr.set_session_volume(pid, new_vol)
+                        return True, t("deck.notify.volume_updated", percent=int(round(new_vol * 100)))
                     return False, t("deck.notify.generic_error", error=f"Unknown focus_app command: {command}")
                 else:
-                    # Fallback на мастер-звук
-                    if audio_manager is not None:
-                        is_m = audio_manager.toggle_master_mute()
-                    else:
-                        from modules.audio.service import AudioManager
-                        is_m = AudioManager().toggle_master_mute()
-                    msg = t("deck.notify.audio_muted") if is_m else t("deck.notify.audio_unmuted")
-                    return True, msg
+                    # Fallback на мастер-звук, если у активного окна нет аудиосессии
+                    if command == "toggle_mute":
+                        is_m = mgr.toggle_master_mute()
+                        msg = t("deck.notify.audio_muted") if is_m else t("deck.notify.audio_unmuted")
+                        return True, msg
+                    elif command in ("volume_up", "volume_down"):
+                        delta = (abs(params.step_percent) if command == "volume_up" else -abs(params.step_percent)) / 100.0
+                        new_vol = max(0.0, min(1.0, float(mgr.get_master_volume()) + delta))
+                        mgr.set_master_volume(new_vol)
+                        return True, t("deck.notify.volume_updated", percent=int(round(new_vol * 100)))
+                    return False, t("deck.notify.generic_error", error=f"Unknown focus_app command: {command}")
             except Exception as sess_err:
-                logger.debug(f"Focus app volume error: {sess_err}")
-                return True, t("deck.notify.volume_updated", percent=50)
+                logger.warning(f"Focus app volume error: {sess_err}")
+                return False, t("deck.notify.generic_error", error=str(sess_err))
 
         return False, t("deck.notify.generic_error", error=f"Unknown audio command: {command}")
 
@@ -413,8 +472,10 @@ class SystemExecutor:
             if audio_manager is not None:
                 is_muted = audio_manager.toggle_mic_mute()
             else:
-                from modules.audio.service import AudioManager
-                is_muted = AudioManager().toggle_mic_mute()
+                res = _dispatch_audio_command({"target": "mic", "command": "toggle_mute"})
+                if not res.get("handled") or not res.get("ok"):
+                    return False, t("deck.notify.generic_error", error=res.get("error", "Audio service unavailable"))
+                is_muted = bool(res.get("is_muted", False))
             msg = t("deck.notify.mic_muted") if is_muted else t("deck.notify.mic_unmuted")
             return True, msg
 
@@ -422,19 +483,22 @@ class SystemExecutor:
             if audio_manager is not None:
                 is_muted = audio_manager.toggle_master_mute()
             else:
-                from modules.audio.service import AudioManager
-                is_muted = AudioManager().toggle_master_mute()
+                res = _dispatch_audio_command({"target": "master", "command": "toggle_mute"})
+                if not res.get("handled") or not res.get("ok"):
+                    return False, t("deck.notify.generic_error", error=res.get("error", "Audio service unavailable"))
+                is_muted = bool(res.get("is_muted", False))
             msg = t("deck.notify.audio_muted") if is_muted else t("deck.notify.audio_unmuted")
             return True, msg
 
         if cmd == "toggle_playback_device":
             if audio_manager is not None:
                 dev = audio_manager.toggle_playback_device()
+                dev_name = dev.name if dev is not None else None
             else:
-                from modules.audio.platform.device_switcher import toggle_audio_device
-                dev = toggle_audio_device()
-            success = dev is not None
-            msg = t("deck.notify.audio_switched", name=dev.name) if dev else t("deck.notify.audio_switch_error")
+                res = _dispatch_audio_command({"target": "device", "command": "toggle_device"})
+                dev_name = res.get("device_name") if res.get("handled") and res.get("ok") else None
+            success = dev_name is not None
+            msg = t("deck.notify.audio_switched", name=dev_name) if success else t("deck.notify.audio_switch_error")
             return success, msg
 
         return False, t("deck.notify.unknown_cmd", cmd=cmd)

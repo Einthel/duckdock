@@ -8,8 +8,6 @@ import os
 from typing import Any, Dict, List, Literal, Optional, Union
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
-from modules.audio.models import AudioDeviceInfo
-
 logger = logging.getLogger("duckdock.deck.models")
 
 # -------------------------------------------------------------
@@ -737,7 +735,6 @@ __all__ = [
     "TextMacroParams",
     "SystemParams",
     "NavigationParams",
-    "AudioDeviceInfo",
     "DeckActionConfig",
     "DeckButtonConfig",
     "SoundSettings",

@@ -45,7 +45,7 @@ from PySide6.QtGui import (
 from core.event_bus import bus
 from core.i18n import t, I18nManager
 from core.ui_base import TouchModuleView
-from ui.widgets.marquee_label import MarqueeLabel
+from core.widgets.marquee_label import MarqueeLabel
 from modules.deck.widgets.swipe_detector import DeckSwipeDetector
 
 logger = logging.getLogger("duckdock.deck.interactive_panel")
@@ -726,19 +726,17 @@ class DeckRightSection(QFrame):
         """
         page_id = self._get_current_page_id()
         try:
-            from modules.deck.editor.settings_tab import DeckSettingsTab
-            from modules.settings.center.manager import SettingsCenterManager
+            from core.module_registry import get_settings_tab_factories, register_settings_tab_factory
 
-            SettingsCenterManager.register_tab_factory(2, lambda: DeckSettingsTab())
-            win = SettingsCenterManager.open_settings(tab_index=2)
-            if page_id is not None and hasattr(win, "_tabs") and len(win._tabs) > 2:
-                deck_tab = win._tabs[2]
-                if hasattr(deck_tab, "editor_widget") and hasattr(deck_tab.editor_widget, "set_page"):
-                    deck_tab.editor_widget.set_page(page_id)
-            self.show_notification(t("deck.interactive.opening_editor"))
+            if "deck" not in get_settings_tab_factories():
+                from modules.deck.editor.settings_tab import DeckSettingsTab
+
+                register_settings_tab_factory("deck", lambda: DeckSettingsTab())
         except Exception as exc:
-            logger.error("Failed to open Deck Editor via SettingsCenterManager: %s", exc)
-            self.show_notification(t("deck.interactive.settings_in_dev"))
+            logger.debug("Failed to register deck settings tab factory: %s", exc)
+        context = {"page_id": page_id} if page_id is not None else {}
+        bus.open_settings_requested.emit("deck", context)
+        self.show_notification(t("deck.interactive.opening_editor"))
 
     def _subscribe_eventbus(self) -> None:
         if not self._eventbus_connected:

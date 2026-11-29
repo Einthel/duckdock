@@ -20,7 +20,6 @@ from modules.settings.center.base import BaseSettingsTab
 from modules.settings.center.manager import SettingsCenterManager
 from modules.settings.center.window import SettingsCenterWindow
 from modules.settings.config import AppConfig
-from modules.settings.view import SettingsView
 from ui.sidebar import SidebarDock
 
 
@@ -125,14 +124,6 @@ def test_sidebar_and_settings_view_entry_points(qapp):
     finally:
         sidebar.cleanup()
         sidebar.close()
-
-    view = SettingsView(config=AppConfig())
-    try:
-        assert view.btn_open_center.focusPolicy() == Qt.NoFocus
-        assert view.btn_open_center.text() == "Открыть полный центр настроек"
-    finally:
-        view.cleanup()
-        view.close()
 
 
 @pytest.mark.gui

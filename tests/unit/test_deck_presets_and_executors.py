@@ -151,16 +151,25 @@ def test_audio_executor():
     mock_audio_mgr.toggle_master_mute.assert_called_once()
 
     # Master volume_up / volume_down
-    mock_audio_mgr.step_master_volume.return_value = 0.65
+    mock_audio_mgr.get_master_volume.return_value = 0.60
     p_up = AudioActionParams(target="master", command="volume_up", step_percent=5)
     ok, msg = AudioExecutor.execute(p_up, audio_manager=mock_audio_mgr)
     assert ok is True
-    mock_audio_mgr.step_master_volume.assert_called_with(5)
+    mock_audio_mgr.set_master_volume.assert_called_with(pytest.approx(0.65))
 
     p_down = AudioActionParams(target="master", command="volume_down", step_percent=5)
     ok, msg = AudioExecutor.execute(p_down, audio_manager=mock_audio_mgr)
     assert ok is True
-    mock_audio_mgr.step_master_volume.assert_called_with(-5)
+    mock_audio_mgr.set_master_volume.assert_called_with(pytest.approx(0.55))
+
+    # Focus app error returns honest False (no fake 50% success)
+    mock_audio_mgr.get_sessions.side_effect = RuntimeError("COM failure")
+    p_focus = AudioActionParams(target="focus_app", command="volume_up", step_percent=5)
+    with patch("modules.deck.executors._get_foreground_pid", return_value=1234):
+        ok, msg = AudioExecutor.execute(p_focus, audio_manager=mock_audio_mgr)
+    assert ok is False
+    assert "COM failure" in msg
+    mock_audio_mgr.get_sessions.side_effect = None
 
     # Device set_device
     mock_audio_mgr.set_default_playback_device.return_value = True

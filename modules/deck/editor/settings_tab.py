@@ -8,7 +8,7 @@ from typing import Optional
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from modules.deck.editor.widget import DeckEditorWidget
-from modules.settings.center.base import BaseSettingsTab
+from core.settings_base import BaseSettingsTab
 
 
 class DeckSettingsTab(BaseSettingsTab):

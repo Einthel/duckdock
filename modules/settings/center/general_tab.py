@@ -32,8 +32,8 @@ from PySide6.QtWidgets import (
 from core.autostart import set_windows_autostart
 from core.event_bus import bus
 from core.i18n import I18nManager, t
-from modules.settings.center.base import BaseSettingsTab, disable_wheel_on_inputs
-from modules.settings.config import (
+from core.settings_base import BaseSettingsTab, disable_wheel_on_inputs
+from core.config_schema import (
     AppConfig,
     DimmerConfig,
     DisplayConfig,
@@ -388,8 +388,9 @@ class GeneralSettingsTab(BaseSettingsTab):
     def is_dirty(self) -> bool:
         return self._dirty
 
-    def build_config(self) -> AppConfig:
+    def build_config(self, base_config: Optional[AppConfig] = None) -> AppConfig:
         """Собрать AppConfig из текущих значений виджетов."""
+        base = base_config if base_config is not None else self._config
         tracked: List[TrackedAppConfig] = []
         for row in range(self.tbl_tracked.rowCount()):
             name_item = self.tbl_tracked.item(row, 0)
@@ -433,7 +434,7 @@ class GeneralSettingsTab(BaseSettingsTab):
                     self.spn_fb_h.value(),
                 ),
             ),
-            layout=self._config.layout,
+            layout=base.layout,
             stealth=StealthConfig(
                 enable_stealth_focus=self.chk_stealth_focus.isChecked(),
                 anti_cursor_warp=self.chk_anti_warp.isChecked(),
@@ -447,21 +448,23 @@ class GeneralSettingsTab(BaseSettingsTab):
                 step=round(self.spn_dimmer_step.value(), 2),
             ),
             tracked_apps=tracked,
-            media=self._config.media,
-            telemetry=self._config.telemetry,
-            audio=self._config.audio.model_copy(
+            media=base.media,
+            telemetry=base.telemetry,
+            audio=base.audio.model_copy(
                 update={
                     "panel_sound_device_id": self.cmb_panel_sound_device.currentData(),
                     "panel_sound_volume": self.sld_panel_sound_volume.value(),
                 }
             ),
+            peripherals=base.peripherals,
         )
 
     def apply_changes(self) -> bool:
         """Сохранить AppConfig на диск и опубликовать bus.app_config_updated."""
         prev_lang = self._config.language
         prev_autostart = self._config.autostart
-        new_cfg = self.build_config()
+        latest_cfg = load_config(self._config_path)
+        new_cfg = self.build_config(base_config=latest_cfg)
         if not save_config(new_cfg, self._config_path):
             return False
 

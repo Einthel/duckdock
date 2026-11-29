@@ -32,8 +32,8 @@ from core.event_bus import bus
 from core.i18n import t
 from modules.media.interceptor import DESKTOP_CHROME_UA, FIREFOX_UA
 from modules.media.web_profile import WebProfileManager
-from modules.settings.center.base import BaseSettingsTab, disable_wheel_on_inputs
-from modules.settings.config import (
+from core.settings_base import BaseSettingsTab, disable_wheel_on_inputs
+from core.config_schema import (
     AppConfig,
     MediaConfig,
     MediaServiceConfig,
@@ -503,7 +503,7 @@ class MediaSettingsTab(BaseSettingsTab):
         return self._dirty
 
     def apply_changes(self) -> bool:
-        cfg = self._config if self._config_path is None else load_config(self._config_path)
+        cfg = load_config(self._config_path)
         default_url = self.edt_default_url.text().strip() or "https://music.youtube.com"
         ua_mode = str(self.cmb_user_agent.currentData() or "chrome")
         zoom_factor = round(self.sld_zoom.value() / 100.0, 2)
@@ -517,7 +517,8 @@ class MediaSettingsTab(BaseSettingsTab):
             user_agent_mode="firefox" if ua_mode == "firefox" else "chrome",
             services=services or cfg.media.services,
         )
-        save_config(cfg, self._config_path)
+        if not save_config(cfg, self._config_path):
+            return False
         self._config = cfg
 
         profile_mgr = WebProfileManager.get_instance()
@@ -529,7 +530,7 @@ class MediaSettingsTab(BaseSettingsTab):
         return True
 
     def discard_changes(self) -> None:
-        cfg = load_config(self._config_path) if self._config_path else self._config
+        cfg = load_config(self._config_path)
         self._config = cfg
         self._load_from_config(cfg.media)
 

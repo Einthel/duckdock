@@ -33,6 +33,10 @@ class EventBus(QObject):
     session_volume_changed = Signal(int, float, bool)  # pid, level (0.0-1.0), is_muted
     playback_device_changed = Signal(str, str)  # device_name, device_id
     mic_mute_changed = Signal(bool)  # is_muted
+    audio_command_requested = Signal(object)  # DTO команды управления аудио (из Deck и др.)
+
+    # Единый центр настроек (навигация)
+    open_settings_requested = Signal(str, dict)  # module_id, context (e.g. {"page_id": ...})
 
     # Медиаплеер и Universal Media / SMTC Hub
     media_state_changed = Signal(dict)       # {"title": str, "artist": str, "is_playing": bool, ...}
@@ -59,6 +63,7 @@ class EventBus(QObject):
     # Монитор беспроводной периферии (modules/peripherals)
     peripherals_updated = Signal(list)           # list[dict] сериализованных PeripheralBatteryInfo
     peripherals_refresh_requested = Signal()     # запрос внеочередного опроса батарей
+    peripherals_snapshot_requested = Signal()    # запрос мгновенной выдачи кэша известных устройств
     peripherals_alert_sound_requested = Signal() # запрос звукового оповещения о низком заряде
 
     # События тача и фокуса
