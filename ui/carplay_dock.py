@@ -1,0 +1,308 @@
+"""
+Левый док оболочки CarPlay Shell (80x600 px) с интерактивным статус-баром,
+MRU-стеком последних приложений (3-4 слота) и кнопкой Home / Dashboard.
+"""
+from __future__ import annotations
+
+import warnings
+from datetime import datetime
+from typing import Dict, List, Optional
+
+from PySide6.QtCore import QSize, Qt, QTimer, Signal
+from PySide6.QtWidgets import (
+    QFrame,
+    QLabel,
+    QPushButton,
+    QSizePolicy,
+    QSpacerItem,
+    QVBoxLayout,
+)
+
+from core.event_bus import bus
+from core.i18n import t
+from core.module_registry import MODULES_BY_ID
+from core.theme import TOUCH_MIN_SIZE, build_dock_qss
+
+__all__ = ["CarPlayDock"]
+
+MAX_MRU_SLOTS = 4
+DEFAULT_MRU_APPS: tuple[str, ...] = ("media", "deck", "audio", "telemetry")
+
+
+class CarPlayDock(QFrame):
+    """Левый навигационный док CarPlay (80x600 px, Qt.NoFocus)."""
+
+    status_clicked = Signal()
+
+    def __init__(
+        self,
+        theme_name: str = "obsidian",
+        parent=None,
+    ):
+        super().__init__(parent)
+        self.setObjectName("carplay_dock")
+        self.setFixedWidth(80)
+        self.setFocusPolicy(Qt.NoFocus)
+        self.setAttribute(Qt.WA_AcceptTouchEvents, True)
+
+        self._theme_name: str = theme_name
+        self._mru_apps: List[str] = list(DEFAULT_MRU_APPS[:MAX_MRU_SLOTS])
+        self._custom_titles: Dict[str, str] = {}
+        self._active_app_id: Optional[str] = None
+        self._workspace_mode: str = "home"  # "home" | "dashboard" | "app"
+
+        self._is_muted: bool = False
+        self._has_low_battery: bool = False
+        self._input_locked: bool = False
+
+        self._slot_buttons: List[QPushButton] = []
+        self._slot_app_ids: List[Optional[str]] = []
+        self._is_cleaned_up: bool = False
+
+        self._init_ui()
+        self.apply_theme(self._theme_name)
+        self.retranslate_ui()
+        self._update_clock()
+        self._update_indicators()
+        self._refresh_mru_slots()
+        self._update_home_button()
+
+        self._clock_timer = QTimer(self)
+        self._clock_timer.setInterval(15000)
+        self._clock_timer.timeout.connect(self._update_clock)
+        self._clock_timer.start()
+
+        bus.master_volume_changed.connect(self._on_master_volume_changed)
+        bus.peripherals_updated.connect(self._on_peripherals_updated)
+        bus.input_lock_toggled.connect(self._on_input_lock_toggled)
+        bus.language_changed.connect(self._on_language_changed)
+        bus.theme_changed.connect(self._on_theme_changed)
+        self.destroyed.connect(self._on_destroyed)
+
+    def _init_ui(self) -> None:
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(8, 10, 8, 10)
+        layout.setSpacing(8)
+
+        # Зона 1 — Интерактивный Status Bar (верх, ~72 px)
+        self.btn_status = QPushButton(self)
+        self.btn_status.setObjectName("dock_status_btn")
+        self.btn_status.setFixedSize(QSize(64, 68))
+        self.btn_status.setFocusPolicy(Qt.NoFocus)
+        self.btn_status.clicked.connect(self.status_clicked.emit)
+
+        status_layout = QVBoxLayout(self.btn_status)
+        status_layout.setContentsMargins(2, 6, 2, 6)
+        status_layout.setSpacing(2)
+
+        self.lbl_clock = QLabel("00:00", self.btn_status)
+        self.lbl_clock.setObjectName("dock_clock")
+        self.lbl_clock.setAlignment(Qt.AlignCenter)
+        self.lbl_clock.setFocusPolicy(Qt.NoFocus)
+        self.lbl_clock.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+
+        self.lbl_indicators = QLabel("🔊", self.btn_status)
+        self.lbl_indicators.setObjectName("dock_indicators")
+        self.lbl_indicators.setAlignment(Qt.AlignCenter)
+        self.lbl_indicators.setFocusPolicy(Qt.NoFocus)
+        self.lbl_indicators.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+
+        status_layout.addWidget(self.lbl_clock)
+        status_layout.addWidget(self.lbl_indicators)
+        layout.addWidget(self.btn_status, alignment=Qt.AlignHCenter)
+
+        layout.addSpacerItem(QSpacerItem(20, 8, QSizePolicy.Minimum, QSizePolicy.Expanding))
+
+        # Зона 2 — MRU / Active Apps Stack (до 4 слотов 56x56 px)
+        for idx in range(MAX_MRU_SLOTS):
+            btn = QPushButton("", self)
+            btn.setObjectName(f"dock_mru_slot_{idx}")
+            btn.setProperty("dockSlot", "true")
+            btn.setProperty("active", "false")
+            btn.setFixedSize(QSize(56, 56))
+            btn.setMinimumSize(QSize(TOUCH_MIN_SIZE, TOUCH_MIN_SIZE))
+            btn.setFocusPolicy(Qt.NoFocus)
+            btn.clicked.connect(lambda _checked=False, slot_idx=idx: self._on_slot_clicked(slot_idx))
+            self._slot_buttons.append(btn)
+            self._slot_app_ids.append(None)
+            layout.addWidget(btn, alignment=Qt.AlignHCenter)
+
+        layout.addSpacerItem(QSpacerItem(20, 8, QSizePolicy.Minimum, QSizePolicy.Expanding))
+
+        # Зона 3 — Кнопка Home / Dashboard (низ, 56x56 px)
+        self.btn_home = QPushButton("⊞", self)
+        self.btn_home.setObjectName("dock_home_btn")
+        self.btn_home.setFixedSize(QSize(56, 56))
+        self.btn_home.setMinimumSize(QSize(TOUCH_MIN_SIZE, TOUCH_MIN_SIZE))
+        self.btn_home.setFocusPolicy(Qt.NoFocus)
+        self.btn_home.clicked.connect(self._on_home_clicked)
+        layout.addWidget(self.btn_home, alignment=Qt.AlignHCenter)
+
+    def _on_destroyed(self, *args) -> None:
+        self.cleanup()
+
+    def cleanup(self) -> None:
+        """Безопасная отписка от шины EventBus и остановка таймера."""
+        if self._is_cleaned_up:
+            return
+        self._is_cleaned_up = True
+
+        if hasattr(self, "_clock_timer") and self._clock_timer.isActive():
+            self._clock_timer.stop()
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", category=RuntimeWarning)
+            for sig, slot in (
+                (bus.master_volume_changed, self._on_master_volume_changed),
+                (bus.peripherals_updated, self._on_peripherals_updated),
+                (bus.input_lock_toggled, self._on_input_lock_toggled),
+                (bus.language_changed, self._on_language_changed),
+                (bus.theme_changed, self._on_theme_changed),
+            ):
+                try:
+                    sig.disconnect(slot)
+                except Exception:
+                    pass
+
+    def _on_language_changed(self, _lang_code: str) -> None:
+        self.retranslate_ui()
+
+    def _on_theme_changed(self, theme_name: str) -> None:
+        self.apply_theme(theme_name)
+
+    def apply_theme(self, theme_name: str) -> None:
+        """Применить QSS выбранной темы ('obsidian' | 'carplay')."""
+        self._theme_name = theme_name
+        self.setStyleSheet(build_dock_qss(theme_name))
+        self._refresh_mru_slots()
+
+    def retranslate_ui(self) -> None:
+        """Обновить локализованные подсказки элементов дока."""
+        self.btn_status.setToolTip(t("carplay.dock.status_tooltip"))
+        self._update_home_button()
+        self._refresh_mru_slots()
+
+    def _update_clock(self) -> None:
+        self.lbl_clock.setText(datetime.now().strftime("%H:%M"))
+
+    def _update_indicators(self) -> None:
+        parts = ["🔇" if self._is_muted else "🔊"]
+        if self._has_low_battery:
+            parts.append("🪫")
+        if self._input_locked:
+            parts.append("🔒")
+        self.lbl_indicators.setText(" ".join(parts))
+
+    def _on_master_volume_changed(self, _level: float, is_muted: bool) -> None:
+        self._is_muted = bool(is_muted)
+        self._update_indicators()
+
+    def _on_peripherals_updated(self, devices: list) -> None:
+        low = False
+        for item in devices or []:
+            if not isinstance(item, dict):
+                continue
+            if item.get("is_low_battery"):
+                low = True
+                break
+            pct = item.get("battery_percent")
+            if isinstance(pct, (int, float)) and 0 <= pct <= 15:
+                low = True
+                break
+        if self._has_low_battery != low:
+            self._has_low_battery = low
+            self._update_indicators()
+
+    def _on_input_lock_toggled(self, locked: bool) -> None:
+        self._input_locked = bool(locked)
+        self._update_indicators()
+
+    def _resolve_app_visual(self, app_id: str) -> tuple[str, str]:
+        """Вернуть (icon_text, display_title) для module_id или 'app:<process>'."""
+        desc = MODULES_BY_ID.get(app_id)
+        if desc is not None:
+            return desc.icon, t(desc.sidebar_title_key)
+
+        custom = self._custom_titles.get(app_id)
+        if app_id.startswith("app:"):
+            proc = app_id[4:].strip()
+            title = custom or proc or app_id
+            base = proc.removesuffix(".exe").strip()
+            icon = base[:2].upper() if base else "🖥"
+            return icon, title
+
+        title = custom or app_id
+        icon = title[:2].upper() if title else "•"
+        return icon, title
+
+    def push_mru(self, app_id: str, title: Optional[str] = None) -> None:
+        """Добавить приложение в начало MRU-стека (или поднять существующее)."""
+        if not app_id:
+            return
+        if title:
+            self._custom_titles[app_id] = title
+
+        if app_id in self._mru_apps:
+            self._mru_apps.remove(app_id)
+        self._mru_apps.insert(0, app_id)
+        if len(self._mru_apps) > MAX_MRU_SLOTS:
+            self._mru_apps = self._mru_apps[:MAX_MRU_SLOTS]
+
+        self._refresh_mru_slots()
+
+    def set_mru_apps(self, app_ids: List[str]) -> None:
+        """Полностью обновить список MRU-слотов (до MAX_MRU_SLOTS)."""
+        self._mru_apps = [aid for aid in app_ids if aid][:MAX_MRU_SLOTS]
+        self._refresh_mru_slots()
+
+    def set_active_app(self, app_id: Optional[str]) -> None:
+        """Подсветить активное приложение в MRU-стеке."""
+        self._active_app_id = app_id
+        self._refresh_mru_slots()
+
+    def set_workspace_mode(self, mode: str) -> None:
+        """Установить режим рабочей области: 'home' | 'dashboard' | 'app'."""
+        if mode in ("home", "dashboard", "app"):
+            self._workspace_mode = mode
+            self._update_home_button()
+
+    def _refresh_mru_slots(self) -> None:
+        for idx, btn in enumerate(self._slot_buttons):
+            if idx < len(self._mru_apps):
+                app_id = self._mru_apps[idx]
+                icon, title = self._resolve_app_visual(app_id)
+                is_active = app_id == self._active_app_id
+                self._slot_app_ids[idx] = app_id
+                btn.setText(icon)
+                btn.setToolTip(t("carplay.dock.app_tooltip", name=title))
+                btn.setVisible(True)
+                btn.setProperty("active", "true" if is_active else "false")
+            else:
+                self._slot_app_ids[idx] = None
+                btn.setText("")
+                btn.setToolTip("")
+                btn.setVisible(False)
+                btn.setProperty("active", "false")
+
+            btn.style().unpolish(btn)
+            btn.style().polish(btn)
+
+    def _on_slot_clicked(self, slot_idx: int) -> None:
+        if 0 <= slot_idx < len(self._slot_app_ids):
+            app_id = self._slot_app_ids[slot_idx]
+            if app_id:
+                bus.open_app_requested.emit(app_id)
+
+    def _update_home_button(self) -> None:
+        if self._workspace_mode == "home":
+            self.btn_home.setText("◫")
+            self.btn_home.setToolTip(t("carplay.dock.dashboard_tooltip"))
+        else:
+            self.btn_home.setText("⊞")
+            self.btn_home.setToolTip(t("carplay.dock.home_tooltip"))
+
+    def _on_home_clicked(self) -> None:
+        if self._workspace_mode == "app":
+            bus.home_requested.emit()
+        else:
+            bus.dashboard_toggle_requested.emit()

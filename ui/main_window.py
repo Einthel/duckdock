@@ -2,6 +2,7 @@
 Главное окно оболочки DuckDock (800x600 / 1024x600, Frameless, WS_EX_NOACTIVATE).
 Размещается на вспомогательном сенсорном экране.
 """
+import subprocess
 from ctypes import wintypes
 from typing import Optional
 
@@ -32,6 +33,7 @@ from modules.peripherals.service import PeripheralsService
 from modules.peripherals.settings_tab import PeripheralsSettingsTab
 from modules.settings.center.manager import SettingsCenterManager
 from core.config_schema import AppConfig
+from core.module_registry import MODULES_BY_ID, SIDEBAR_MODULES
 from core.theme import (
     BORDER_HOVER,
     RADIUS_LG,
@@ -40,7 +42,11 @@ from core.theme import (
 )
 from modules.telemetry.settings_tab import TelemetrySettingsTab
 from modules.telemetry.view import SensorsView
+from ui.carplay_dock import CarPlayDock
+from ui.control_popover import ControlPopover
+from ui.dashboard_view import DashboardView
 from ui.dimmer_overlay import DimmerOverlay
+from ui.home_view import HomeView
 from ui.showcase_view import ShowcaseView
 from ui.sidebar import SidebarDock
 
@@ -163,13 +169,32 @@ class MainWindow(QMainWindow):
         self.root_layout.setContentsMargins(0, 0, 0, 0)
         self.root_layout.setSpacing(0)
 
-        # 1. Сайдбар (80x600)
+        # 1. Левый док (80x600): Classic SidebarDock <-> CarPlayDock
+        self.left_dock_stack = QStackedWidget(self)
+        self.left_dock_stack.setObjectName("left_dock_stack")
+        self.left_dock_stack.setFixedWidth(80)
+        self.left_dock_stack.setFocusPolicy(Qt.NoFocus)
+
         self.sidebar = SidebarDock(self)
         self.sidebar.setAttribute(Qt.WA_AcceptTouchEvents, True)
-        self.root_layout.addWidget(self.sidebar)
+        self.left_dock_stack.addWidget(self.sidebar)
 
-        # 2. Рабочая область
-        self.workspace = QStackedWidget(self)
+        self.carplay_dock = CarPlayDock(theme_name=self.config.ui_theme, parent=self)
+        self.carplay_dock.status_clicked.connect(self._on_carplay_status_clicked)
+        self.left_dock_stack.addWidget(self.carplay_dock)
+
+        self.root_layout.addWidget(self.left_dock_stack)
+
+        # 2. Рабочая область (workspace_host: [workspace (модули 0..N), page_home])
+        self.workspace_host = QStackedWidget(self)
+        self.workspace_host.setFocusPolicy(Qt.NoFocus)
+        self.workspace_host.setObjectName("workspace_host")
+        self.workspace_host.setFixedSize(
+            self.config.layout.workspace_width,
+            self.config.display.height,
+        )
+
+        self.workspace = QStackedWidget(self.workspace_host)
         self.workspace.setFocusPolicy(Qt.NoFocus)
         self.workspace.setObjectName("workspace_stackedW")
         self.workspace.setFixedSize(
@@ -198,15 +223,34 @@ class MainWindow(QMainWindow):
         self.page_showcase = ShowcaseView(self.config, self)
         self.workspace.addWidget(self.page_showcase)
 
-        self.root_layout.addWidget(self.workspace)
+        self.workspace_host.addWidget(self.workspace)
 
-        # 3. Сквозной слой затемнения поверх всего окна
+        # Рабочий стол CarPlay (HomeView 4x2) и Dashboard (Split View)
+        self.page_home = HomeView(config=self.config, theme_name=self.config.ui_theme, parent=self.workspace_host)
+        self.workspace_host.addWidget(self.page_home)
+
+        self.page_dashboard = DashboardView(
+            config=self.config,
+            theme_name=self.config.ui_theme,
+            parent=self.workspace_host,
+        )
+        self.workspace_host.addWidget(self.page_dashboard)
+
+        self.root_layout.addWidget(self.workspace_host)
+
+        # 3. Шторка быстрых действий CarPlay (над workspace, под dimmer)
+        self.control_popover = ControlPopover(theme_name=self.config.ui_theme, parent=self)
+
+        # 4. Сквозной слой затемнения поверх всего окна
         self.dimmer = DimmerOverlay(self)
         self.dimmer.setGeometry(0, 0, self.config.display.width, self.config.display.height)
         self.dimmer.raise_()
 
-        # 4. Первичная инициализация локализации для сайдбара и динамических вкладок
+        # 5. Первичная инициализация локализации, режима оболочки и динамических вкладок
         self.sidebar.retranslate_ui()
+        self.carplay_dock.retranslate_ui()
+        self.control_popover.retranslate_ui()
+        self._apply_shell_mode(self.config.ui_shell_mode)
         self._sync_dynamic_app_tabs()
 
     def _sync_dynamic_app_tabs(self) -> None:
@@ -243,6 +287,11 @@ class MainWindow(QMainWindow):
         bus.input_lock_toggled.connect(self._on_input_lock_toggled)
         bus.language_changed.connect(self._on_language_changed)
         bus.app_config_updated.connect(self._on_app_config_updated)
+        bus.shell_mode_changed.connect(self._on_shell_mode_changed)
+        bus.theme_changed.connect(self._on_theme_changed)
+        bus.open_app_requested.connect(self._on_open_app_requested)
+        bus.home_requested.connect(self._on_home_requested)
+        bus.dashboard_toggle_requested.connect(self._on_dashboard_toggle_requested)
 
     def switch_tab_by_offset(self, offset: int):
         """Переключение активной вкладки со смещением (+1: следующая, -1: предыдущая)."""
@@ -254,9 +303,29 @@ class MainWindow(QMainWindow):
         bus.tab_changed.emit(new_tab)
 
     def _on_tab_changed(self, index: int):
+        if hasattr(self, "workspace_host"):
+            self.workspace_host.setCurrentWidget(self.workspace)
         self.workspace.setCurrentIndex(index)
+        if hasattr(self, "control_popover") and not self.control_popover.isHidden():
+            self.control_popover.raise_()
         if hasattr(self, "dimmer"):
             self.dimmer.raise_()
+
+        if hasattr(self, "carplay_dock"):
+            active_id: Optional[str] = None
+            for desc in SIDEBAR_MODULES:
+                if desc.sidebar_index == index:
+                    active_id = desc.module_id
+                    break
+            if active_id is None:
+                for app in self.config.tracked_apps:
+                    if app.auto_tile and app.tab_index == index:
+                        active_id = f"app:{app.process_name}"
+                        break
+            if active_id is not None:
+                self.carplay_dock.push_mru(active_id)
+                self.carplay_dock.set_active_app(active_id)
+                self.carplay_dock.set_workspace_mode("app")
 
         # Управление видимостью окон сторонних приложений (Спринт 2)
         for app in self.config.tracked_apps:
@@ -301,10 +370,14 @@ class MainWindow(QMainWindow):
         """Реакция ProcessWatcher на появление нового окна в системе."""
         if not hasattr(self, "workspace"):
             return
+        is_on_workspace = (
+            not hasattr(self, "workspace_host")
+            or self.workspace_host.currentWidget() is self.workspace
+        )
         current_tab = self.workspace.currentIndex()
         for app in self.config.tracked_apps:
             if app.process_name.lower() == process_name.lower():
-                if app.tab_index == current_tab and app.auto_tile:
+                if is_on_workspace and app.tab_index == current_tab and app.auto_tile:
                     self._tile_and_show_app(process_name)
                 else:
                     # Окно найдено, но вкладка не активна — держим скрытым
@@ -350,8 +423,122 @@ class MainWindow(QMainWindow):
             ]
             self.process_watcher.scan()
         self._sync_dynamic_app_tabs()
+        if hasattr(self, "page_home"):
+            self.page_home.set_config(new_cfg)
+        self._on_shell_mode_changed(new_cfg.ui_shell_mode)
+        self._on_theme_changed(new_cfg.ui_theme)
 
         self.reposition_to_subscreen()
+
+    def _on_carplay_status_clicked(self):
+        if hasattr(self, "control_popover"):
+            self.control_popover.toggle_popover()
+            if not self.control_popover.isHidden() and hasattr(self, "dimmer"):
+                self.dimmer.raise_()
+
+    def _apply_shell_mode(self, mode: str):
+        is_carplay = mode == "carplay"
+        if hasattr(self, "left_dock_stack"):
+            self.left_dock_stack.setCurrentIndex(1 if is_carplay else 0)
+        if hasattr(self, "workspace_host"):
+            if not is_carplay:
+                self.workspace_host.setCurrentWidget(self.workspace)
+            elif hasattr(self, "carplay_dock") and self.carplay_dock._workspace_mode in ("home", "dashboard"):
+                self._hide_all_tracked_apps()
+                if self.carplay_dock._workspace_mode == "dashboard" and hasattr(self, "page_dashboard"):
+                    self.workspace_host.setCurrentWidget(self.page_dashboard)
+                else:
+                    self.workspace_host.setCurrentWidget(self.page_home)
+        if not is_carplay and hasattr(self, "control_popover"):
+            self.control_popover.hide_popover()
+
+    def _on_shell_mode_changed(self, mode: str):
+        if mode in ("classic", "carplay"):
+            self.config.ui_shell_mode = mode
+        self._apply_shell_mode(mode)
+
+    def _on_theme_changed(self, theme_name: str):
+        if theme_name in ("obsidian", "carplay"):
+            self.config.ui_theme = theme_name
+        if hasattr(self, "carplay_dock"):
+            self.carplay_dock.apply_theme(theme_name)
+        if hasattr(self, "control_popover"):
+            self.control_popover.apply_theme(theme_name)
+        if hasattr(self, "page_home"):
+            self.page_home.apply_theme(theme_name)
+        if hasattr(self, "page_dashboard"):
+            self.page_dashboard.apply_theme(theme_name)
+
+    def _hide_all_tracked_apps(self) -> None:
+        """Скрыть все активные окна внешних приложений при возврате на Home/Dashboard."""
+        for app in self.config.tracked_apps:
+            if app.auto_tile or app.show_on_home:
+                self._hide_app(app.process_name)
+
+    def _on_open_app_requested(self, app_id: str):
+        if not app_id:
+            return
+        desc = MODULES_BY_ID.get(app_id)
+        if desc is not None and desc.sidebar_index is not None:
+            if hasattr(self, "workspace_host"):
+                self.workspace_host.setCurrentWidget(self.workspace)
+            if hasattr(self, "carplay_dock"):
+                self.carplay_dock.push_mru(app_id)
+                self.carplay_dock.set_active_app(app_id)
+                self.carplay_dock.set_workspace_mode("app")
+            bus.tab_changed.emit(int(desc.sidebar_index))
+            return
+
+        if app_id.startswith("app:"):
+            proc_name = app_id[4:].strip().lower()
+            for app in self.config.tracked_apps:
+                if app.process_name.lower() == proc_name:
+                    if hasattr(self, "workspace_host"):
+                        self.workspace_host.setCurrentWidget(self.workspace)
+                    if hasattr(self, "carplay_dock"):
+                        self.carplay_dock.push_mru(app_id, title=app.name)
+                        self.carplay_dock.set_active_app(app_id)
+                        self.carplay_dock.set_workspace_mode("app")
+                    if 0 <= app.tab_index < self.workspace.count():
+                        bus.tab_changed.emit(app.tab_index)
+                    hwnd = (
+                        self.window_manager.get_cached_hwnd(app.process_name)
+                        or self.window_manager.find_window_by_process_name(app.process_name)
+                    )
+                    if hwnd and self.window_manager.is_window_valid(hwnd):
+                        self._tile_and_show_app(app.process_name)
+                    elif app.exe_path:
+                        try:
+                            subprocess.Popen([app.exe_path])
+                        except OSError as exc:
+                            print(f"[!] Не удалось запустить {app.exe_path}: {exc}")
+                        if hasattr(self, "process_watcher"):
+                            QTimer.singleShot(800, self.process_watcher.scan)
+                    break
+
+    def _on_home_requested(self):
+        self._hide_all_tracked_apps()
+        if hasattr(self, "workspace_host") and hasattr(self, "page_home"):
+            self.workspace_host.setCurrentWidget(self.page_home)
+        if hasattr(self, "carplay_dock"):
+            self.carplay_dock.set_active_app(None)
+            self.carplay_dock.set_workspace_mode("home")
+
+    def _on_dashboard_toggle_requested(self):
+        self._hide_all_tracked_apps()
+        show_dashboard = (
+            hasattr(self, "carplay_dock")
+            and self.carplay_dock._workspace_mode != "dashboard"
+        )
+        if hasattr(self, "workspace_host"):
+            if show_dashboard and hasattr(self, "page_dashboard"):
+                self.workspace_host.setCurrentWidget(self.page_dashboard)
+            elif hasattr(self, "page_home"):
+                self.workspace_host.setCurrentWidget(self.page_home)
+        if hasattr(self, "carplay_dock"):
+            next_mode = "dashboard" if show_dashboard else "home"
+            self.carplay_dock.set_active_app(None)
+            self.carplay_dock.set_workspace_mode(next_mode)
 
     def _on_barrier_tick(self):
         """Периодическое обновление барьера мыши и трекера координат."""
@@ -446,6 +633,8 @@ class MainWindow(QMainWindow):
         # Рабочая зона занимает всю ширину за вычетом сайдбара
         sidebar_w = self.config.layout.sidebar_width
         workspace_w = max(100, target_w - sidebar_w)
+        if hasattr(self, "workspace_host"):
+            self.workspace_host.setFixedSize(workspace_w, target_h)
         self.workspace.setFixedSize(workspace_w, target_h)
 
         if hasattr(self, "dimmer"):
@@ -454,10 +643,15 @@ class MainWindow(QMainWindow):
 
         # Перепозиционируем активное внешнее приложение под новую геометрию
         if hasattr(self, "workspace"):
-            current_tab = self.workspace.currentIndex()
-            for app in self.config.tracked_apps:
-                if app.tab_index == current_tab and app.auto_tile:
-                    self._tile_and_show_app(app.process_name)
+            is_on_workspace = (
+                not hasattr(self, "workspace_host")
+                or self.workspace_host.currentWidget() is self.workspace
+            )
+            if is_on_workspace:
+                current_tab = self.workspace.currentIndex()
+                for app in self.config.tracked_apps:
+                    if app.tab_index == current_tab and app.auto_tile:
+                        self._tile_and_show_app(app.process_name)
 
     def _apply_stealth_winapi(self):
         """Применить WS_EX_NOACTIVATE через WinAPI."""
@@ -494,8 +688,16 @@ class MainWindow(QMainWindow):
             self.page_audio.poll_timer.stop()
         if hasattr(self, "page_showcase") and hasattr(self.page_showcase, "cleanup"):
             self.page_showcase.cleanup()
+        if hasattr(self, "page_home") and hasattr(self.page_home, "cleanup"):
+            self.page_home.cleanup()
+        if hasattr(self, "page_dashboard") and hasattr(self.page_dashboard, "cleanup"):
+            self.page_dashboard.cleanup()
         if hasattr(self, "sidebar") and hasattr(self.sidebar, "cleanup"):
             self.sidebar.cleanup()
+        if hasattr(self, "carplay_dock") and hasattr(self.carplay_dock, "cleanup"):
+            self.carplay_dock.cleanup()
+        if hasattr(self, "control_popover") and hasattr(self.control_popover, "cleanup"):
+            self.control_popover.cleanup()
         if hasattr(self, "process_watcher"):
             self.process_watcher.stop()
         if hasattr(self, "peripherals_service"):
@@ -531,6 +733,26 @@ class MainWindow(QMainWindow):
                 pass
             try:
                 bus.app_config_updated.disconnect(self._on_app_config_updated)
+            except Exception:
+                pass
+            try:
+                bus.shell_mode_changed.disconnect(self._on_shell_mode_changed)
+            except Exception:
+                pass
+            try:
+                bus.theme_changed.disconnect(self._on_theme_changed)
+            except Exception:
+                pass
+            try:
+                bus.open_app_requested.disconnect(self._on_open_app_requested)
+            except Exception:
+                pass
+            try:
+                bus.home_requested.disconnect(self._on_home_requested)
+            except Exception:
+                pass
+            try:
+                bus.dashboard_toggle_requested.disconnect(self._on_dashboard_toggle_requested)
             except Exception:
                 pass
 

@@ -864,6 +864,8 @@
         "col_process": "Process (.exe)",
         "col_tab": "Tab",
         "col_auto_tile": "Auto-Tile",
+        "col_exe_path": "Executable Path",
+        "col_show_on_home": "Show on Home",
         "add_app": "+ Add",
         "remove_app": "Remove",
         "panel_sound_title": "Panel & UI Sound",
@@ -872,7 +874,13 @@
         "panel_sound_volume": "Sound Volume:",
         "general_section": "General",
         "autostart": "Launch on Windows startup",
-        "display_focus_section": "Display, Geometry & Focus"
+        "display_focus_section": "Display, Geometry & Focus",
+        "shell_mode": "Shell Mode:",
+        "shell_mode_classic": "Classic Sidebar",
+        "shell_mode_carplay": "CarPlay Shell",
+        "ui_theme": "UI Theme:",
+        "ui_theme_obsidian": "Dark Obsidian v2",
+        "ui_theme_carplay": "CarPlay / iOS Style"
       },
       "audio": {
         "output_section": "Output Devices (eRender)",
@@ -1034,6 +1042,51 @@
       "col_category": "Category",
       "col_hide": "Hide",
       "no_devices": "No devices detected yet. Click Refresh."
+    }
+  },
+  "carplay": {
+    "dock": {
+      "status_tooltip": "Control Center (Dimmer, Input Lock, Settings)",
+      "home_tooltip": "Home Screen",
+      "dashboard_tooltip": "Dashboard",
+      "app_tooltip": "Open {name}"
+    },
+    "popover": {
+      "title": "Quick Controls",
+      "dimmer": "Screen Dimmer",
+      "dimmer_active": "Dimmer: On",
+      "input_lock": "Input Lock",
+      "input_lock_active": "Input Unlocked",
+      "settings": "Settings"
+    },
+    "home": {
+      "empty": "No apps to display",
+      "badge_mute": "MUTE"
+    },
+    "dashboard": {
+      "now_playing_title": "Now Playing",
+      "no_media": "No Active Media",
+      "no_media_hint": "Play a track or video on your PC",
+      "playing": "Playing",
+      "paused": "Paused",
+      "open_media": "Open Player",
+      "prev_tooltip": "Previous Track",
+      "play_pause_tooltip": "Play / Pause",
+      "next_tooltip": "Next Track",
+      "audio_output": "Output: {device}",
+      "audio_default": "Default",
+      "audio_mute": "Muted",
+      "audio_switch_tooltip": "Switch audio output device",
+      "quick_deck_title": "DuckDeck",
+      "quick_deck_open": "Open Deck",
+      "quick_deck_empty": "Slot",
+      "telemetry_title": "System & Peripherals",
+      "telemetry_open": "Sensors",
+      "cpu_label": "CPU",
+      "gpu_label": "GPU",
+      "temp_na": "--°C",
+      "no_peripherals": "No wireless peripherals found",
+      "charging": "Charging"
     }
   }
 }

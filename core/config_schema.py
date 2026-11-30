@@ -46,6 +46,9 @@ class TrackedAppConfig(BaseModel):
     process_name: str
     tab_index: int
     auto_tile: bool = True
+    exe_path: Optional[str] = Field(default=None, description="Путь к .exe для запуска с рабочего стола")
+    icon_path: Optional[str] = Field(default=None, description="Путь к пользовательской иконке")
+    show_on_home: bool = Field(default=True, description="Показывать ли иконку на рабочем столе CarPlay")
 
 
 class MediaServiceConfig(BaseModel):
@@ -154,6 +157,14 @@ class AppConfig(BaseModel):
     autostart: bool = Field(
         default=False,
         description="Автозапуск DuckDock при старте Windows",
+    )
+    ui_shell_mode: Literal["classic", "carplay"] = Field(
+        default="classic",
+        description="Режим оболочки ('classic' | 'carplay')",
+    )
+    ui_theme: Literal["obsidian", "carplay"] = Field(
+        default="obsidian",
+        description="Тема оформления ('obsidian' | 'carplay')",
     )
     display: DisplayConfig = Field(default_factory=DisplayConfig)
     layout: LayoutConfig = Field(default_factory=LayoutConfig)

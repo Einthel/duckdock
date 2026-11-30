@@ -126,3 +126,33 @@ def test_event_bus_settings_signals_exist():
 def test_load_nonexistent_config():
     cfg = load_config(Path("/nonexistent/path/config.json"))
     assert cfg.display.width == 1024
+
+
+@pytest.mark.unit
+def test_carplay_shell_config_and_tracked_app_defaults():
+    from core.config_schema import TrackedAppConfig
+    from core.module_registry import HOME_MODULES, MODULES_BY_ID
+
+    cfg = AppConfig()
+    assert cfg.ui_shell_mode == "classic"
+    assert cfg.ui_theme == "obsidian"
+
+    legacy_app = TrackedAppConfig(name="Spotify", process_name="Spotify.exe", tab_index=5)
+    assert legacy_app.exe_path is None
+    assert legacy_app.icon_path is None
+    assert legacy_app.show_on_home is True
+
+    assert MODULES_BY_ID["general"].show_on_home is False
+    assert MODULES_BY_ID["peripherals"].show_on_home is False
+    assert MODULES_BY_ID["media"].show_on_home is True
+    assert len(MODULES_BY_ID["media"].icon_bg_gradient) == 2
+    assert all(m.show_on_home for m in HOME_MODULES)
+
+    for sig_name in (
+        "shell_mode_changed",
+        "theme_changed",
+        "open_app_requested",
+        "home_requested",
+        "dashboard_toggle_requested",
+    ):
+        assert hasattr(bus, sig_name)

@@ -1,5 +1,6 @@
 # Global Fix Roadmap: Устранение техдолга, багов и приведение DuckDock к модульной архитектуре
 
+> **Статус:** ✅ Выполнено полностью (`v0.6.5`–`v0.6.6`, все 5 фаз завершены; `pytest tests/` = **635 passed**, `ruff check .` = **0 ошибок**)  
 > **Основание:** [audit_report.md](file:///C:/Users/nexus/.gemini/antigravity/brain/8d43dbb2-fe45-4bc5-a83e-ec61d3d2ba41/audit_report.md)  
 > **Закон проекта:** [GEMINI.md](file:///d:/Projects_X/duckdock/GEMINI.md) (включая Раздел 7 — Правила модулей, UI и сквозного функционала)  
 > **Базовый статус на старте:** `pytest tests/` = **629 passed**, `tests/core/test_i18n_linter.py` = **6 passed**, `ruff check .` = **61 ошибка**.
@@ -8,13 +9,13 @@
 
 ## Матрица ответственности (RACI)
 
-| Фаза | Исполнитель (Responsible) | Аудит (Pre-Flight) | Цель фазы |
-| :--- | :--- | :--- | :--- |
-| **Фаза 1** | `@bug-hunter` | `@code-review` | Runtime-баги, фокус `Qt.NoFocus`, HiDPI `FocusGuardian`, `ruff = 0` |
-| **Фаза 2** | `@fullstack-builder` | `@code-review` | Надёжность `config.json`, сквозные контракты `Peripherals`, prod-тесты |
-| **Фаза 3** | `@fullstack-builder` | `@code-review` | Dependency Rule, Sibling Isolation, единый реестр модулей, чистка шимов |
-| **Фаза 4** | `@frontend-ui-designer` | `@code-review` | Единый `core/theme.py` (Dark Obsidian v2), тач-эргономика `>=44px`, диалоги |
-| **Фаза 5** | `@fullstack-builder` / `@git-release-master` | `@code-review` | Декомпозиция God-файлов, i18n-чистота, синхронизация документации и DoD |
+| Фаза | Исполнитель (Responsible) | Аудит (Pre-Flight) | Цель фазы | Статус |
+| :--- | :--- | :--- | :--- | :--- |
+| **Фаза 1** | `@bug-hunter` | `@code-review` | Runtime-баги, фокус `Qt.NoFocus`, HiDPI `FocusGuardian`, `ruff = 0` | ✅ Выполнено |
+| **Фаза 2** | `@fullstack-builder` | `@code-review` | Надёжность `config.json`, сквозные контракты `Peripherals`, prod-тесты | ✅ Выполнено |
+| **Фаза 3** | `@fullstack-builder` | `@code-review` | Dependency Rule, Sibling Isolation, единый реестр модулей, чистка шимов | ✅ Выполнено (`v0.6.5`) |
+| **Фаза 4** | `@frontend-ui-designer` | `@code-review` | Единый `core/theme.py` (Dark Obsidian v2), тач-эргономика `>=44px`, диалоги | ✅ Выполнено (`v0.6.6`) |
+| **Фаза 5** | `@fullstack-builder` / `@git-release-master` | `@code-review` | Декомпозиция God-файлов, i18n-чистота, синхронизация документации и DoD | ✅ Выполнено (`v0.6.6`) |
 
 ---
 

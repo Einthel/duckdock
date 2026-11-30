@@ -76,3 +76,25 @@ def test_no_hover_in_7inch_touch_views():
     for rel in ("ui/showcase_view.py", "modules/media/view.py"):
         text = (root / rel).read_text(encoding="utf-8")
         assert ":hover" not in text, f"Found sticky :hover in {rel}"
+
+
+def test_dual_theme_palettes_and_qss():
+    assert theme.RADIUS_SQUIRCLE == 22
+    assert theme.RADIUS_SQUIRCLE_SM == 13
+
+    obs = theme.get_theme("obsidian")
+    cp = theme.get_theme("carplay")
+    fallback = theme.get_theme("unknown_theme")
+
+    assert isinstance(obs, theme.ThemePalette)
+    assert obs.name == "obsidian"
+    assert obs.is_glass is False
+    assert cp.name == "carplay"
+    assert cp.is_glass is True
+    assert fallback == obs
+
+    for builder in (theme.build_dock_qss, theme.build_popover_qss, theme.build_dashboard_card_qss):
+        for t_name in ("obsidian", "carplay"):
+            qss = builder(t_name)
+            assert ":hover" not in qss
+            assert "44px" in qss or "56px" in qss or "22px" in qss

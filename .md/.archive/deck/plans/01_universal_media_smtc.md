@@ -1,7 +1,7 @@
 # План реализации: Universal Media & SMTC Hub (`modules.media`)
 
-> **Этап 1 — Шаг 1**
-> **Статус:** Скорректирован после аудита кодовой базы (база: `v0.6.2`)
+> **Этап 1 — Шаг 1**  
+> **Статус:** ✅ Завершено и верифицировано (`v0.6.3`, архив)  
 > **Затрагиваемые модули:** `modules/media/`, `core/event_bus.py`, `requirements.txt`, `pyproject.toml`, `locales/ru.json`, `locales/en.json`
 > **Смежные потребители `EventBus`:** `modules/deck/widgets/interactive_panel.py` (`DeckLeftSection`), `modules/media/widgets/mini_media_bar.py` (легаси/опциональный виджет; из `SidebarDock` удалён)
 

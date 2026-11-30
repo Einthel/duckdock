@@ -866,6 +866,8 @@
         "col_process": "Процесс (.exe)",
         "col_tab": "Вкладка",
         "col_auto_tile": "Авто-тайлинг",
+        "col_exe_path": "Путь к .exe",
+        "col_show_on_home": "На экране",
         "add_app": "+ Добавить",
         "remove_app": "Удалить",
         "panel_sound_title": "Звук панели и интерфейса",
@@ -874,7 +876,13 @@
         "panel_sound_volume": "Громкость звуков:",
         "general_section": "Общие",
         "autostart": "Автозагрузка при старте Windows",
-        "display_focus_section": "Экран, геометрия, фокус"
+        "display_focus_section": "Экран, геометрия, фокус",
+        "shell_mode": "Режим оболочки:",
+        "shell_mode_classic": "Классическая панель (Sidebar)",
+        "shell_mode_carplay": "CarPlay Shell",
+        "ui_theme": "Тема оформления:",
+        "ui_theme_obsidian": "Dark Obsidian v2",
+        "ui_theme_carplay": "CarPlay / iOS Style"
       },
       "audio": {
         "output_section": "Устройства вывода (eRender)",
@@ -1036,6 +1044,51 @@
       "col_category": "Категория",
       "col_hide": "Скрыть",
       "no_devices": "Устройства пока не обнаружены. Нажмите «Обновить»."
+    }
+  },
+  "carplay": {
+    "dock": {
+      "status_tooltip": "Центр управления (Диммер, Блокировка, Настройки)",
+      "home_tooltip": "Рабочий стол",
+      "dashboard_tooltip": "Дашборд",
+      "app_tooltip": "Открыть {name}"
+    },
+    "popover": {
+      "title": "Быстрые действия",
+      "dimmer": "Диммер экрана",
+      "dimmer_active": "Диммер: Вкл",
+      "input_lock": "Блокировка касаний",
+      "input_lock_active": "Ввод разблокирован",
+      "settings": "Настройки"
+    },
+    "home": {
+      "empty": "Нет приложений для отображения",
+      "badge_mute": "MUTE"
+    },
+    "dashboard": {
+      "now_playing_title": "Сейчас играет",
+      "no_media": "Нет активного медиа",
+      "no_media_hint": "Запустите трек или видео на ПК",
+      "playing": "Воспроизведение",
+      "paused": "На паузе",
+      "open_media": "Открыть плеер",
+      "prev_tooltip": "Предыдущий трек",
+      "play_pause_tooltip": "Воспроизвести / Пауза",
+      "next_tooltip": "Следующий трек",
+      "audio_output": "Вывод: {device}",
+      "audio_default": "По умолчанию",
+      "audio_mute": "Без звука",
+      "audio_switch_tooltip": "Переключить устройство вывода звука",
+      "quick_deck_title": "DuckDeck",
+      "quick_deck_open": "Открыть панель",
+      "quick_deck_empty": "Слот",
+      "telemetry_title": "Система и периферия",
+      "telemetry_open": "Сенсоры",
+      "cpu_label": "CPU",
+      "gpu_label": "GPU",
+      "temp_na": "--°C",
+      "no_peripherals": "Беспроводные устройства не найдены",
+      "charging": "Зарядка"
     }
   }
 }

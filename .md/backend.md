@@ -1,6 +1,6 @@
 # DuckDock / TouchWM: Архитектурная спецификация модулей
 
-> **Статус:** v0.6.6 (Завершены Фазы 1–5 Global Fix: единая дизайн-система `core/theme.py` Dark Obsidian v2, тач-эргономика `>=44px`, реестр модулей `core/module_registry.py`, декомпозиция `SensorsView` / `DeckInteractivePanel` / `ButtonPropertyForm`, 100% паритет RU/EN i18n, `ruff check .` = 0, **635 тестов PASS**)  
+> **Статус:** v0.7.0 (Реализован **CarPlay Shell & Dual-Theme**: `CarPlayDock`, `ControlPopover`, `HomeView` 4×2, `DashboardView` Split View, `ThemePalette` Obsidian/CarPlay, горячее переключение `Classic ↔ CarPlay` в `MainWindow`, 100% паритет RU/EN i18n, `ruff check .` = 0, **652 тестов PASS**)  
 > **Целевая среда:** Windows 10/11 x64, 27" Primary (dGPU) + 7" 1024×600 JRP7813S Touchscreen (iGPU AMD Radeon Graphics).
 
 ---
@@ -137,9 +137,15 @@ flowchart TD
     end
 
     subgraph PresentationShell ["Слой шелла (ui/ - Presentation Shell)"]
-        Win --> SB["ui.sidebar.SidebarDock (80x600)"]
+        Win --> DockStack["left_dock_stack (80x600)"]
+        DockStack --> SB["ui.sidebar.SidebarDock (Classic)"]
+        DockStack --> CDock["ui.carplay_dock.CarPlayDock (MRU + Status)"]
         SB --> MBar
-        Win --> Stack["QStackedWidget (944x600)"]
+        Win --> WHost["workspace_host (944x600)"]
+        WHost --> Stack["workspace QStackedWidget (Modules)"]
+        WHost --> HomeV["ui.home_view.HomeView (4x2 Squircle Grid)"]
+        WHost --> DashV["ui.dashboard_view.DashboardView (Split View)"]
+        Win --> Popover["ui.control_popover.ControlPopover"]
         Win --> Dimmer["ui.dimmer_overlay.DimmerOverlay"]
         Win --> Show["ui.showcase_view.ShowcaseView"]
 
@@ -334,16 +340,16 @@ flowchart TD
 
 ## 4. Слой фундамента ядра (`core/`)
 
-- `theme.py`: Единая дизайн-система **Dark Obsidian v2** (токены `SURFACE_0_CANVAS..3_HOVER`, `BORDER_*`, `TEXT_*`, статусные/акцентные цвета, типографика, радиусы, `TOUCH_MIN_SIZE = 44`, `apply_touch_scroll(scroll_area)`).
-- `module_registry.py`: Декларативный реестр модулей (`MODULE_REGISTRY`, `ModuleDescriptor`, `SIDEBAR_MODULES`, `SETTINGS_MODULES`, `SETTINGS_TAB_ORDER`) по строковым `module_id` (`media`, `telemetry`, `deck`, `audio`, `showcase`, `general`, `peripherals`) и реестр слотов расширений (`register_extension_widget` / `create_extension_widget`).
-- `config_schema.py` & `settings_base.py`: Базовые схемы `AppConfig` и контракт вкладок `BaseSettingsTab`.
+- `theme.py`: Единая дизайн-система и Dual-Theme (`THEME_OBSIDIAN`, `THEME_CARPLAY`, `ThemePalette`, `get_theme()`), токены `SURFACE_0_CANVAS..3_HOVER`, `BORDER_*`, `TEXT_*`, `RADIUS_SQUIRCLE = 22`, `RADIUS_SQUIRCLE_SM = 13`, `TOUCH_MIN_SIZE = 44`, `apply_touch_scroll(scroll_area)` и QSS-генераторы `build_dock_qss`, `build_popover_qss`, `build_dashboard_card_qss`, `build_home_qss`.
+- `module_registry.py`: Декларативный реестр модулей (`MODULE_REGISTRY`, `ModuleDescriptor`, `SIDEBAR_MODULES`, `HOME_MODULES`, `SETTINGS_MODULES`, `SETTINGS_TAB_ORDER`) по строковым `module_id` (`media`, `telemetry`, `deck`, `audio`, `showcase`, `general`, `peripherals`) и реестр слотов расширений (`register_extension_widget` / `create_extension_widget`).
+- `config_schema.py` & `settings_base.py`: Базовые схемы `AppConfig` (`ui_shell_mode`, `ui_theme`, `TrackedAppConfig` с `exe_path`/`icon_path`/`show_on_home`) и контракт вкладок `BaseSettingsTab`.
 - `widgets/` (`core/widgets/`): Переиспользуемые тач-примитивы `SparklineWidget`, `TouchSlider`, `MarqueeLabel` (в `ui/widgets/` сохранены re-export шимы).
 - `dpi.py`: Инициализация Per-Monitor DPI Awareness V2 (`SetProcessDpiAwarenessContext(-4)`).
 - `i18n/`: Полнофункциональный движок интернационализации и локализации (I18n):
   - `manager.py` (`I18nManager`): Потокобезопасный синглтон с предзагрузкой словарей `locales/*.json` в плоскую хэш-таблицу dot-notation ($O(1)$ поиск), симметричным fallback-каскадом (RU <-> EN -> raw_key) и защищенным форматтером `SafeFormatter`.
   - `plural.py`: Вычисление грамматических форм множественных чисел для RU (`one`, `few`, `many`) и EN (`one`, `other`).
   - Экспорт функций быстрого доступа `t(key, **kwargs)` и `tp(key, count, **kwargs)`.
-- `event_bus.py`: Централизованная шина сигналов Qt `bus` (навигация, громкость, телеметрия, медиа: `media_state_changed`, `media_action_requested`, `media_sessions_updated`, `media_source_selected`, `media_auth_updated`, периферия: `peripherals_updated`, `peripherals_refresh_requested`, `peripherals_alert_sound_requested`, `peripherals_config_updated`, язык: `language_changed`, DuckDeck: `deck_notification`, `deck_page_changed`, `deck_config_updated`).
+- `event_bus.py`: Централизованная шина сигналов Qt `bus` (навигация и CarPlay Shell: `tab_changed`, `shell_mode_changed`, `theme_changed`, `open_app_requested`, `home_requested`, `dashboard_toggle_requested`; громкость и аудио: `audio_command_requested`, `playback_device_changed`, `master_volume_changed`; телеметрия: `sensors_updated`; медиа: `media_state_changed`, `media_action_requested`, `media_sessions_updated`, `media_source_selected`, `media_auth_updated`; периферия: `peripherals_updated`, `peripherals_refresh_requested`, `peripherals_alert_sound_requested`, `peripherals_config_updated`; язык: `language_changed`; DuckDeck: `deck_notification`, `deck_page_changed`, `deck_config_updated`; настройки: `open_settings_requested`).
 - `focus_guardian.py`: Защита от перехвата фокуса и восстановление курсора мыши (`WS_EX_NOACTIVATE`, `SetWinEventHook`).
 - `mouse_barrier.py`: Аппаратный барьер курсора мыши (`ClipCursor`) с автоопределением физических границ основного монитора (`MonitorFromPoint` / `GetMonitorInfoW`, защита от искажения DPI-масштабом Qt) и переприменением границ (`set_primary_rect`) для предотвращения случайного вылета на второй экран.
 - `touch_filter.py`: Перехват сенсорных касаний и движок двухпальцевого вертикального свайпа (Swipe Engine).

@@ -209,3 +209,69 @@ def test_general_settings_tab_ignores_wheel_on_inputs(qapp, tmp_path):
     finally:
         tab.cleanup()
         tab.close()
+
+
+@pytest.mark.gui
+def test_general_settings_tab_carplay_shell_theme_and_anti_lost_update(qapp, tmp_path):
+    from core.config_schema import MediaConfig, save_config
+
+    cfg_path = tmp_path / "config.json"
+    initial_cfg = AppConfig(
+        ui_shell_mode="classic",
+        ui_theme="obsidian",
+        tracked_apps=[
+            TrackedAppConfig(
+                name="Spotify",
+                process_name="Spotify.exe",
+                tab_index=5,
+                auto_tile=True,
+                exe_path=r"C:\Apps\Spotify.exe",
+                icon_path=r"C:\Apps\spotify.ico",
+                show_on_home=True,
+            )
+        ],
+    )
+    save_config(initial_cfg, cfg_path)
+
+    tab = GeneralSettingsTab(config=initial_cfg, config_path=cfg_path)
+    shell_events = []
+    theme_events = []
+    def _on_shell(val):
+        shell_events.append(val)
+    def _on_theme(val):
+        theme_events.append(val)
+    bus.shell_mode_changed.connect(_on_shell)
+    bus.theme_changed.connect(_on_theme)
+    try:
+        # Имитация параллельного изменения другой секции на диске (Anti Lost-Update)
+        external_cfg = load_config(cfg_path)
+        external_cfg = external_cfg.model_copy(
+            update={"media": MediaConfig(zoom_factor=1.5)}
+        )
+        save_config(external_cfg, cfg_path)
+
+        tab.cmb_shell_mode.setCurrentIndex(tab.cmb_shell_mode.findData("carplay"))
+        tab.cmb_ui_theme.setCurrentIndex(tab.cmb_ui_theme.findData("carplay"))
+        assert tab.tbl_tracked.columnCount() == 6
+        assert tab.tbl_tracked.item(0, 4).text() == r"C:\Apps\Spotify.exe"
+        assert tab.is_dirty() is True
+
+        assert tab.apply_changes() is True
+        assert shell_events == ["carplay"]
+        assert theme_events == ["carplay"]
+
+        saved = load_config(cfg_path)
+        assert saved.ui_shell_mode == "carplay"
+        assert saved.ui_theme == "carplay"
+        assert saved.media.zoom_factor == 1.5
+        assert saved.tracked_apps[0].exe_path == r"C:\Apps\Spotify.exe"
+        assert saved.tracked_apps[0].icon_path == r"C:\Apps\spotify.ico"
+        assert saved.tracked_apps[0].show_on_home is True
+    finally:
+        try:
+            bus.shell_mode_changed.disconnect(_on_shell)
+            bus.theme_changed.disconnect(_on_theme)
+        except Exception:
+            pass
+        tab.cleanup()
+        tab.close()

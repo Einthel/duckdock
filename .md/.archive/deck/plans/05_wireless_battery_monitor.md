@@ -1,7 +1,7 @@
 # План реализации: Модуль мониторинга заряда беспроводной периферии (`modules/peripherals/`)
 
 > **Этап 1 — Шаг 5 (v2.0 Architecture)**  
-> **Статус:** Согласован (по итогам дизайн-интервью)  
+> **Статус:** ✅ Завершено и верифицировано (`v0.6.4`–`v0.6.5`, архив)  
 > **Архитектурный паттерн:** Выделенный Feature-модуль `modules/peripherals/` (по аналогии с `modules/media/`), публикация состояния в `core/event_bus.py`, переиспользуемые виджеты (`TouchModuleView`, `Qt.NoFocus`, `retranslate_ui()`) для `DeckButton`, `DeckInteractivePanel`, `ShowcaseView` и `SensorsView`.
 
 ---
@@ -73,7 +73,7 @@ modules/peripherals/
 
 ## 3. Actionable Roadmap
 
-### Этап 1. Фундамент модуля: модели, конфиг и шина событий
+### ✅ Этап 1. Фундамент модуля: модели, конфиг и шина событий — Выполнено (`v0.6.4`)
 
 #### Шаг 1.1: Модели данных и конфигурация
 1. Создать `modules/peripherals/models.py` с Pydantic v2 моделями `PeripheralBatteryInfo`, `PeripheralsSnapshot`, `PeripheralsConfig`.
@@ -110,7 +110,7 @@ modules/peripherals/
 
 ---
 
-### Этап 2. Библиотека переиспользуемых виджетов и интеграция в экраны
+### ✅ Этап 2. Библиотека переиспользуемых виджетов и интеграция в экраны — Выполнено (`v0.6.4`)
 
 #### Шаг 2.1: Локализация и базовый стиль индикации
 1. Добавить ключи `peripherals.*` в `locales/ru.json` и `locales/en.json` (категории устройств, статусы зарядки/сна, источники `PnP`/`GATT`/`XInput`, текст алерта, подсказки).
@@ -145,7 +145,7 @@ modules/peripherals/
 
 ---
 
-### Этап 3. Интеграция в DuckDeck (кнопки, нижняя панель и редактор)
+### ✅ Этап 3. Интеграция в DuckDeck (кнопки, нижняя панель и редактор) — Выполнено (`v0.6.4`)
 
 #### Шаг 3.1: Живые тайлы в кнопках `DeckButton` (`status_source`)
 1. Расширить обработку `status_source` в `modules/deck/models.py` и `modules/deck/widgets/deck_button.py` поддержкой формата:
@@ -177,7 +177,7 @@ modules/peripherals/
 
 ---
 
-### Этап 4. Вкладка настроек `SettingsCenter` и финальная верификация
+### ✅ Этап 4. Вкладка настроек `SettingsCenter` и финальная верификация — Выполнено (`v0.6.4`–`v0.6.5`)
 
 #### Шаг 4.1: Вкладка настроек в `SettingsCenter` (`settings_tab.py`)
 1. Создать `PeripheralsSettingsTab(BaseSettingsTab)` в `modules/peripherals/settings_tab.py` с `Qt.NoFocus` и `retranslate_ui()`:

@@ -15,6 +15,13 @@ class EventBus(QObject):
     # Навигация и переключение вкладок
     tab_changed = Signal(int)  # index страницы (0: Media, 1: Sensors, 2: External/happ, 3: Audio, 4: Showcase)
 
+    # Оболочка CarPlay и Dual-Theme
+    shell_mode_changed = Signal(str)       # "classic" | "carplay"
+    theme_changed = Signal(str)            # "obsidian" | "carplay"
+    open_app_requested = Signal(str)       # module_id или "app:<process_name>"
+    home_requested = Signal()              # возврат на рабочий стол HomeView
+    dashboard_toggle_requested = Signal()  # переключение Home Grid <-> Dashboard
+
     # Управление яркостью (Dimmer)
     dimmer_opacity_changed = Signal(float)  # 0.0 - 0.95
     dimmer_toggle_requested = Signal()

@@ -94,6 +94,20 @@ class GeneralSettingsTab(BaseSettingsTab):
         self.cmb_language.currentIndexChanged.connect(self._mark_dirty)
         general_left.addRow(self.lbl_language, self.cmb_language)
 
+        self.lbl_shell_mode = QLabel(self.grp_language)
+        self.cmb_shell_mode = QComboBox(self.grp_language)
+        self.cmb_shell_mode.addItem("Classic Sidebar", "classic")
+        self.cmb_shell_mode.addItem("CarPlay Shell", "carplay")
+        self.cmb_shell_mode.currentIndexChanged.connect(self._mark_dirty)
+        general_left.addRow(self.lbl_shell_mode, self.cmb_shell_mode)
+
+        self.lbl_ui_theme = QLabel(self.grp_language)
+        self.cmb_ui_theme = QComboBox(self.grp_language)
+        self.cmb_ui_theme.addItem("Dark Obsidian v2", "obsidian")
+        self.cmb_ui_theme.addItem("CarPlay / iOS Style", "carplay")
+        self.cmb_ui_theme.currentIndexChanged.connect(self._mark_dirty)
+        general_left.addRow(self.lbl_ui_theme, self.cmb_ui_theme)
+
         general_right = QVBoxLayout()
         general_right.setSpacing(8)
         self.chk_autostart = QCheckBox(self.grp_language)
@@ -244,7 +258,7 @@ class GeneralSettingsTab(BaseSettingsTab):
         self.grp_tracked = QGroupBox(container)
         tracked_vbox = QVBoxLayout(self.grp_tracked)
 
-        self.tbl_tracked = QTableWidget(0, 4, self.grp_tracked)
+        self.tbl_tracked = QTableWidget(0, 6, self.grp_tracked)
         self.tbl_tracked.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.tbl_tracked.setMinimumHeight(140)
         self.tbl_tracked.itemChanged.connect(self._on_tracked_item_changed)
@@ -294,6 +308,12 @@ class GeneralSettingsTab(BaseSettingsTab):
             lang_idx = self.cmb_language.findData(cfg.language)
             if lang_idx >= 0:
                 self.cmb_language.setCurrentIndex(lang_idx)
+            shell_idx = self.cmb_shell_mode.findData(cfg.ui_shell_mode)
+            if shell_idx >= 0:
+                self.cmb_shell_mode.setCurrentIndex(shell_idx)
+            theme_idx = self.cmb_ui_theme.findData(cfg.ui_theme)
+            if theme_idx >= 0:
+                self.cmb_ui_theme.setCurrentIndex(theme_idx)
             self.chk_autostart.setChecked(bool(cfg.autostart))
 
             sound_dev_id = cfg.audio.panel_sound_device_id
@@ -335,22 +355,46 @@ class GeneralSettingsTab(BaseSettingsTab):
 
             self.tbl_tracked.setRowCount(0)
             for app in cfg.tracked_apps:
-                self._insert_tracked_row(app.name, app.process_name, app.tab_index, app.auto_tile)
+                self._insert_tracked_row(
+                    app.name,
+                    app.process_name,
+                    app.tab_index,
+                    app.auto_tile,
+                    app.exe_path,
+                    app.show_on_home,
+                    app.icon_path,
+                )
 
             self._set_dirty(False)
         finally:
             self._is_loading = False
 
-    def _insert_tracked_row(self, name: str, proc: str, tab_idx: int, auto_tile: bool) -> None:
+    def _insert_tracked_row(
+        self,
+        name: str,
+        proc: str,
+        tab_idx: int,
+        auto_tile: bool,
+        exe_path: Optional[str] = None,
+        show_on_home: bool = True,
+        icon_path: Optional[str] = None,
+    ) -> None:
         row = self.tbl_tracked.rowCount()
         self.tbl_tracked.insertRow(row)
-        self.tbl_tracked.setItem(row, 0, QTableWidgetItem(name))
+        name_item = QTableWidgetItem(name)
+        name_item.setData(Qt.UserRole, icon_path)
+        self.tbl_tracked.setItem(row, 0, name_item)
         self.tbl_tracked.setItem(row, 1, QTableWidgetItem(proc))
         self.tbl_tracked.setItem(row, 2, QTableWidgetItem(str(tab_idx)))
         tile_item = QTableWidgetItem()
         tile_item.setFlags(Qt.ItemIsUserCheckable | Qt.ItemIsEnabled | Qt.ItemIsSelectable)
         tile_item.setCheckState(Qt.Checked if auto_tile else Qt.Unchecked)
         self.tbl_tracked.setItem(row, 3, tile_item)
+        self.tbl_tracked.setItem(row, 4, QTableWidgetItem(exe_path or ""))
+        home_item = QTableWidgetItem()
+        home_item.setFlags(Qt.ItemIsUserCheckable | Qt.ItemIsEnabled | Qt.ItemIsSelectable)
+        home_item.setCheckState(Qt.Checked if show_on_home else Qt.Unchecked)
+        self.tbl_tracked.setItem(row, 5, home_item)
 
     def _add_tracked_app_row(self) -> None:
         self._is_loading = True
@@ -397,6 +441,8 @@ class GeneralSettingsTab(BaseSettingsTab):
             proc_item = self.tbl_tracked.item(row, 1)
             tab_item = self.tbl_tracked.item(row, 2)
             tile_item = self.tbl_tracked.item(row, 3)
+            exe_item = self.tbl_tracked.item(row, 4)
+            home_item = self.tbl_tracked.item(row, 5)
 
             name = name_item.text().strip() if name_item else ""
             proc = proc_item.text().strip() if proc_item else ""
@@ -407,12 +453,19 @@ class GeneralSettingsTab(BaseSettingsTab):
             except ValueError:
                 tab_idx = 0
             auto_tile = tile_item.checkState() == Qt.Checked if tile_item else True
+            exe_raw = exe_item.text().strip() if exe_item else ""
+            exe_path = exe_raw or None
+            show_on_home = home_item.checkState() == Qt.Checked if home_item else True
+            icon_path = name_item.data(Qt.UserRole) if name_item else None
             tracked.append(
                 TrackedAppConfig(
                     name=name or proc,
                     process_name=proc,
                     tab_index=tab_idx,
                     auto_tile=auto_tile,
+                    exe_path=exe_path,
+                    icon_path=icon_path,
+                    show_on_home=show_on_home,
                 )
             )
 
@@ -422,6 +475,8 @@ class GeneralSettingsTab(BaseSettingsTab):
         return AppConfig(
             language=self.cmb_language.currentData() or "ru",
             autostart=self.chk_autostart.isChecked(),
+            ui_shell_mode=self.cmb_shell_mode.currentData() or "classic",
+            ui_theme=self.cmb_ui_theme.currentData() or "obsidian",
             display=DisplayConfig(
                 screen_index=screen_index,
                 width=self.spn_width.value(),
@@ -463,6 +518,8 @@ class GeneralSettingsTab(BaseSettingsTab):
         """Сохранить AppConfig на диск и опубликовать bus.app_config_updated."""
         prev_lang = self._config.language
         prev_autostart = self._config.autostart
+        prev_shell_mode = self._config.ui_shell_mode
+        prev_theme = self._config.ui_theme
         latest_cfg = load_config(self._config_path)
         new_cfg = self.build_config(base_config=latest_cfg)
         if not save_config(new_cfg, self._config_path):
@@ -479,6 +536,10 @@ class GeneralSettingsTab(BaseSettingsTab):
 
         bus.app_config_updated.emit(new_cfg.model_dump())
         bus.audio_config_updated.emit(new_cfg.audio.model_dump())
+        if new_cfg.ui_shell_mode != prev_shell_mode:
+            bus.shell_mode_changed.emit(new_cfg.ui_shell_mode)
+        if new_cfg.ui_theme != prev_theme:
+            bus.theme_changed.emit(new_cfg.ui_theme)
         return True
 
     def discard_changes(self) -> None:
@@ -487,6 +548,12 @@ class GeneralSettingsTab(BaseSettingsTab):
     def retranslate_ui(self) -> None:
         self.grp_language.setTitle(t("settings.center.general.general_section"))
         self.lbl_language.setText(t("settings.language.description"))
+        self.lbl_shell_mode.setText(t("settings.center.general.shell_mode"))
+        self.cmb_shell_mode.setItemText(0, t("settings.center.general.shell_mode_classic"))
+        self.cmb_shell_mode.setItemText(1, t("settings.center.general.shell_mode_carplay"))
+        self.lbl_ui_theme.setText(t("settings.center.general.ui_theme"))
+        self.cmb_ui_theme.setItemText(0, t("settings.center.general.ui_theme_obsidian"))
+        self.cmb_ui_theme.setItemText(1, t("settings.center.general.ui_theme_carplay"))
         self.chk_autostart.setText(t("settings.center.general.autostart"))
 
         self.grp_panel_sound.setTitle(t("settings.center.general.panel_sound_title"))
@@ -518,6 +585,8 @@ class GeneralSettingsTab(BaseSettingsTab):
             t("settings.center.general.col_process"),
             t("settings.center.general.col_tab"),
             t("settings.center.general.col_auto_tile"),
+            t("settings.center.general.col_exe_path"),
+            t("settings.center.general.col_show_on_home"),
         ])
         self.btn_add_app.setText(t("settings.center.general.add_app"))
         self.btn_remove_app.setText(t("settings.center.general.remove_app"))

@@ -5,7 +5,8 @@
 """
 from __future__ import annotations
 
-from typing import Optional
+from dataclasses import dataclass
+from typing import Dict, Optional
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QScrollArea, QScroller
@@ -63,6 +64,8 @@ RADIUS_SM = 6
 RADIUS_MD = 8
 RADIUS_LG = 12
 RADIUS_XL = 14
+RADIUS_SQUIRCLE = 22
+RADIUS_SQUIRCLE_SM = 13
 
 TOUCH_MIN_SIZE = 44
 
@@ -302,6 +305,284 @@ TOUCH_PANEL_BASE_QSS = (
     + TOUCH_ACTION_BTN_QSS
 )
 
+
+# ==============================================================================
+# 7. Dual-Theme архитектура (Dark Obsidian v2 + CarPlay / iOS Style)
+# ==============================================================================
+@dataclass(frozen=True)
+class ThemePalette:
+    """Палитра оформления оболочки DuckDock (Obsidian / CarPlay)."""
+
+    name: str
+    surface_0: str
+    surface_1: str
+    surface_2: str
+    surface_3: str
+    surface_pressed: str
+    dock_bg: str
+    dock_border: str
+    popover_bg: str
+    popover_border: str
+    wallpaper_gradient: str
+    label_pill_bg: str
+    border_1: str
+    border_2: str
+    border_hover: str
+    border_focus_neon: str
+    border_focus_base: str
+    text_primary: str
+    text_secondary: str
+    text_muted: str
+    accent_blue: str
+    accent_cyan: str
+    accent_purple: str
+    status_success: str
+    status_warning: str
+    status_danger: str
+    status_info: str
+    is_glass: bool = False
+
+
+THEME_OBSIDIAN = ThemePalette(
+    name="obsidian",
+    surface_0=SURFACE_0_CANVAS,
+    surface_1=SURFACE_1_PANEL,
+    surface_2=SURFACE_2_CARD,
+    surface_3=SURFACE_3_HOVER,
+    surface_pressed=SURFACE_PRESSED,
+    dock_bg=SURFACE_1_PANEL,
+    dock_border=BORDER_SURFACE_1,
+    popover_bg=SURFACE_1_PANEL,
+    popover_border=BORDER_HOVER,
+    wallpaper_gradient=f"qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {SURFACE_0_CANVAS}, stop:1 #0d1320)",
+    label_pill_bg="transparent",
+    border_1=BORDER_SURFACE_1,
+    border_2=BORDER_SURFACE_2,
+    border_hover=BORDER_HOVER,
+    border_focus_neon=BORDER_FOCUS_NEON,
+    border_focus_base=BORDER_FOCUS_BASE,
+    text_primary=TEXT_PRIMARY_HIGH,
+    text_secondary=TEXT_SECONDARY_MED,
+    text_muted=TEXT_MUTED_SUBTLE,
+    accent_blue=ACCENT_BLUE,
+    accent_cyan=ACCENT_CYAN,
+    accent_purple=ACCENT_PURPLE,
+    status_success=STATUS_SUCCESS,
+    status_warning=STATUS_WARNING,
+    status_danger=STATUS_DANGER,
+    status_info=STATUS_INFO,
+    is_glass=False,
+)
+
+THEME_CARPLAY = ThemePalette(
+    name="carplay",
+    surface_0="#0a0e1a",
+    surface_1="rgba(15, 20, 31, 0.78)",
+    surface_2="rgba(26, 34, 54, 0.82)",
+    surface_3="rgba(42, 56, 88, 0.90)",
+    surface_pressed="#1e3a8a",
+    dock_bg="rgba(15, 20, 31, 0.78)",
+    dock_border="rgba(255, 255, 255, 0.12)",
+    popover_bg="rgba(20, 26, 42, 0.92)",
+    popover_border="rgba(255, 255, 255, 0.16)",
+    wallpaper_gradient=(
+        "qlineargradient(x1:0, y1:0, x2:1, y2:1, "
+        "stop:0 #0b132b, stop:0.45 #1c2541, stop:1 #1b1b3a)"
+    ),
+    label_pill_bg="rgba(11, 13, 19, 0.55)",
+    border_1="rgba(255, 255, 255, 0.10)",
+    border_2="rgba(255, 255, 255, 0.16)",
+    border_hover="rgba(255, 255, 255, 0.28)",
+    border_focus_neon="#60a5fa",
+    border_focus_base="#3b82f6",
+    text_primary="#ffffff",
+    text_secondary="#cbd5e1",
+    text_muted="#94a3b8",
+    accent_blue="#3b82f6",
+    accent_cyan="#38bdf8",
+    accent_purple="#a855f7",
+    status_success="#22c55e",
+    status_warning="#f59e0b",
+    status_danger="#ef4444",
+    status_info="#38bdf8",
+    is_glass=True,
+)
+
+THEMES: Dict[str, ThemePalette] = {
+    "obsidian": THEME_OBSIDIAN,
+    "carplay": THEME_CARPLAY,
+}
+
+
+def get_theme(theme_name: str = "obsidian") -> ThemePalette:
+    """Вернуть палитру по имени ('obsidian' | 'carplay') с фоллбеком на obsidian."""
+    return THEMES.get(theme_name, THEME_OBSIDIAN)
+
+
+def _resolve_palette(theme: ThemePalette | str) -> ThemePalette:
+    return get_theme(theme) if isinstance(theme, str) else theme
+
+
+def build_dock_qss(theme: ThemePalette | str = "obsidian") -> str:
+    """Сгенерировать QSS для левого CarPlayDock (80x600 px) без sticky :hover."""
+    pal = _resolve_palette(theme)
+    return f"""
+QFrame#carplay_dock {{
+    background-color: {pal.dock_bg};
+    border-right: 1px solid {pal.dock_border};
+}}
+QPushButton#dock_status_btn {{
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: {RADIUS_SQUIRCLE_SM}px;
+    min-width: {TOUCH_MIN_SIZE}px;
+    min-height: {TOUCH_MIN_SIZE}px;
+}}
+QPushButton#dock_status_btn:pressed {{
+    background-color: {pal.surface_3};
+    border-color: {pal.border_hover};
+}}
+QLabel#dock_clock {{
+    color: {pal.text_primary};
+    font-size: 15px;
+    font-weight: 600;
+    background: transparent;
+}}
+QLabel#dock_indicators {{
+    color: {pal.text_secondary};
+    font-size: 11px;
+    background: transparent;
+}}
+QPushButton[dockSlot="true"] {{
+    background-color: {pal.surface_2};
+    color: {pal.text_primary};
+    border: 1px solid {pal.border_2};
+    border-radius: {RADIUS_SQUIRCLE_SM}px;
+    min-width: 56px;
+    min-height: 56px;
+    font-size: 20px;
+}}
+QPushButton[dockSlot="true"]:pressed {{
+    background-color: {pal.surface_pressed};
+    border-color: {pal.border_focus_neon};
+}}
+QPushButton[dockSlot="true"][active="true"] {{
+    border: 2px solid {pal.border_focus_neon};
+    background-color: {pal.surface_3};
+}}
+QPushButton#dock_home_btn {{
+    background-color: {pal.surface_2};
+    color: {pal.text_primary};
+    border: 1px solid {pal.border_2};
+    border-radius: {RADIUS_SQUIRCLE_SM}px;
+    min-width: 56px;
+    min-height: 56px;
+    font-size: 22px;
+}}
+QPushButton#dock_home_btn:pressed {{
+    background-color: {pal.surface_pressed};
+    border-color: {pal.border_focus_neon};
+}}
+"""
+
+
+def build_popover_qss(theme: ThemePalette | str = "obsidian") -> str:
+    """Сгенерировать QSS для всплывающей шторки ControlPopover без sticky :hover."""
+    pal = _resolve_palette(theme)
+    return f"""
+QFrame#control_popover {{
+    background-color: {pal.popover_bg};
+    border: 1px solid {pal.popover_border};
+    border-radius: {RADIUS_XL}px;
+}}
+QPushButton[popoverAction="true"] {{
+    background-color: {pal.surface_2};
+    color: {pal.text_primary};
+    border: 1px solid {pal.border_2};
+    border-radius: {RADIUS_LG}px;
+    min-height: 48px;
+    min-width: {TOUCH_MIN_SIZE}px;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+}}
+QPushButton[popoverAction="true"]:pressed {{
+    background-color: {pal.surface_pressed};
+    border-color: {pal.border_focus_neon};
+}}
+QPushButton[popoverAction="true"][active="true"] {{
+    background-color: {pal.accent_blue};
+    color: #ffffff;
+    border-color: {pal.border_focus_neon};
+}}
+"""
+
+
+def build_dashboard_card_qss(theme: ThemePalette | str = "obsidian") -> str:
+    """Сгенерировать QSS для карточек DashboardView (Split View) без sticky :hover."""
+    pal = _resolve_palette(theme)
+    return f"""
+QFrame#dashboard_root {{
+    background: {pal.wallpaper_gradient};
+}}
+QFrame[dashboardCard="true"] {{
+    background-color: {pal.surface_2};
+    border: 1px solid {pal.border_2};
+    border-radius: {RADIUS_SQUIRCLE}px;
+}}
+QFrame[dashboardCard="true"]:pressed {{
+    border-color: {pal.border_focus_neon};
+}}
+QLabel[dashboardTitle="true"] {{
+    color: {pal.text_primary};
+    font-size: 15px;
+    font-weight: 700;
+    background: transparent;
+}}
+QLabel[dashboardSubtitle="true"] {{
+    color: {pal.text_secondary};
+    font-size: 12px;
+    font-weight: 500;
+    background: transparent;
+}}
+"""
+
+
+def build_home_qss(theme: ThemePalette | str = "obsidian") -> str:
+    """Сгенерировать QSS для рабочего стола HomeView (4x2 сквирклы) без sticky :hover."""
+    pal = _resolve_palette(theme)
+    return f"""
+QWidget#carplay_home_view {{
+    background: {pal.wallpaper_gradient};
+}}
+QWidget#home_pager_page {{
+    background: transparent;
+}}
+QLabel#home_tile_label {{
+    color: {pal.text_primary};
+    background-color: {pal.label_pill_bg};
+    border-radius: 9px;
+    padding: 2px 8px;
+    font-size: 13px;
+    font-weight: 600;
+}}
+QLabel#home_empty_label {{
+    color: {pal.text_secondary};
+    font-size: 15px;
+    font-weight: 600;
+    background: transparent;
+}}
+QFrame[pageDot="true"] {{
+    background-color: {pal.border_hover};
+    border-radius: 4px;
+}}
+QFrame[pageDot="true"][active="true"] {{
+    background-color: {pal.text_primary};
+    border-radius: 4px;
+}}
+"""
+
 __all__ = [
     "SURFACE_0_CANVAS",
     "SURFACE_1_PANEL",
@@ -338,6 +619,8 @@ __all__ = [
     "RADIUS_MD",
     "RADIUS_LG",
     "RADIUS_XL",
+    "RADIUS_SQUIRCLE",
+    "RADIUS_SQUIRCLE_SM",
     "TOUCH_MIN_SIZE",
     "TOUCH_SCROLLBAR_QSS",
     "apply_touch_scroll",
@@ -348,4 +631,13 @@ __all__ = [
     "TOUCH_ACTION_BTN_QSS",
     "DARK_DIALOG_QSS",
     "TOUCH_PANEL_BASE_QSS",
+    "ThemePalette",
+    "THEME_OBSIDIAN",
+    "THEME_CARPLAY",
+    "THEMES",
+    "get_theme",
+    "build_dock_qss",
+    "build_popover_qss",
+    "build_dashboard_card_qss",
+    "build_home_qss",
 ]

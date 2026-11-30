@@ -97,3 +97,51 @@ def test_main_window_mouse_barrier_uses_physical_dpi_pixels(qapp):
         win = MainWindow(config)
         assert win.mouse_barrier.primary_rect == (0, 0, 2560, 1440)
         win.close()
+
+
+@pytest.mark.unit
+def test_main_window_reposition_does_not_reveal_app_on_home(qapp):
+    """В режиме CarPlay при открытом HomeView/DashboardView reposition_to_subscreen не должен поднимать внешнее окно."""
+    config = AppConfig(
+        ui_shell_mode="carplay",
+        tracked_apps=[
+            TrackedAppConfig(name="happ", process_name="happ.exe", tab_index=0, auto_tile=True)
+        ],
+    )
+    with patch("core.window_manager.WindowManager.find_window_by_process_name", return_value=None):
+        win = MainWindow(config)
+
+    win.workspace.setCurrentIndex(0)
+    win._on_home_requested()
+    assert win.workspace_host.currentWidget() is win.page_home
+
+    with patch.object(win, "_tile_and_show_app") as mock_show:
+        win.reposition_to_subscreen()
+        mock_show.assert_not_called()
+
+    win.close()
+
+
+@pytest.mark.unit
+def test_main_window_hide_all_tracked_apps_includes_home_only_apps(qapp):
+    """_hide_all_tracked_apps скрывает также приложения с show_on_home=True и auto_tile=False."""
+    config = AppConfig(
+        ui_shell_mode="carplay",
+        tracked_apps=[
+            TrackedAppConfig(
+                name="Spotify",
+                process_name="spotify.exe",
+                tab_index=5,
+                auto_tile=False,
+                show_on_home=True,
+            )
+        ],
+    )
+    with patch("core.window_manager.WindowManager.find_window_by_process_name", return_value=None):
+        win = MainWindow(config)
+
+    with patch.object(win, "_hide_app") as mock_hide:
+        win._hide_all_tracked_apps()
+        mock_hide.assert_called_with("spotify.exe")
+
+    win.close()

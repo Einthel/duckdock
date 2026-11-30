@@ -5,6 +5,32 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-11-30
+
+### Added
+
+- **CarPlay Shell & Dual-Theme (`.md/car_play.md`)**:
+  - **Конфигурация и Dual-Theme (`core/config_schema.py`, `core/theme.py`, `core/module_registry.py`, `core/event_bus.py`)**:
+    - В `AppConfig` добавлены `ui_shell_mode` (`"classic"` | `"carplay"`) и `ui_theme` (`"obsidian"` | `"carplay"`), в `TrackedAppConfig` — `exe_path`, `icon_path`, `show_on_home`.
+    - В `core/theme.py` реализованы палитры `ThemePalette` (`THEME_OBSIDIAN` / `THEME_CARPLAY`), токены сквирклов (`RADIUS_SQUIRCLE = 22`, `RADIUS_SQUIRCLE_SM = 13`) и QSS-генераторы `build_dock_qss`, `build_popover_qss`, `build_dashboard_card_qss`, `build_home_qss` без sticky `:hover`.
+    - Расширены `ModuleDescriptor` (`icon_bg_gradient`, `accent_color`, `show_on_home`, `HOME_MODULES`) и `EventBus` (`shell_mode_changed`, `theme_changed`, `open_app_requested`, `home_requested`, `dashboard_toggle_requested`).
+  - **Левый док и шторка быстрых действий (`ui/carplay_dock.py`, `ui/control_popover.py`)**:
+    - `CarPlayDock` (`80×600 px`, `Qt.NoFocus`): интерактивный Status Bar (часы `HH:MM`, индикаторы mute / низкий заряд / input lock), MRU-стек на 4 слота и кнопка Home / Dashboard (`⊞` ↔ `◫`).
+    - `ControlPopover` (`Qt.NoFocus`): компактная шторка быстрых действий (Диммер экрана, Input Lock, Настройки) с автозакрытием по тапу вне области.
+  - **Рабочий стол 4×2 и нативный запуск `tracked_apps` (`ui/home_view.py`, `ui/main_window.py`)**:
+    - `HomeView(TouchModuleView)` с сеткой 4×2, сквирклами `AppSquircleTile` (`96×96 px`, `border-radius: 22 px`), Live Badges (температура, громкость/mute, медиа, заряд периферии) и горизонтальным свайп-пейджером с Page Dots.
+    - Горячее переключение `Classic` ↔ `CarPlay` в `MainWindow`, запуск `exe_path` через `subprocess.Popen` с подхватом `ProcessWatcher` и гарантированным скрытием внешних окон при возврате на Home/Dashboard.
+  - **CarPlay Dashboard Split View (`ui/dashboard_view.py`)**:
+    - `DashboardView(TouchModuleView)` (55% / 45%): `NowPlayingCard` (обложка, SMTC-состояние, транспорт `⏮ ⏯ ⏭`, переключатель аудиовыхода), `QuickDeckCard` (сетка 2×2 быстрых макросов через `DeckActionDispatcher`), `TelemetryPeripheralsCard` (температуры CPU/GPU и заряд беспроводной периферии).
+  - **Настройки и локализация (`modules/settings/center/general_tab.py`, `locales/ru.json`, `locales/en.json`)**:
+    - В `GeneralSettingsTab` добавлены селекторы режима оболочки и темы, а также колонки `exe_path` и `show_on_home` в таблице `tracked_apps` с поддержкой Anti Lost-Update.
+    - Добавлены RU/EN переводы `carplay.*` и `settings.center.general.*` со 100% паритетом ключей.
+  - **Тестирование**: добавлены `tests/ui/test_carplay_dock.py`, `tests/ui/test_home_view.py`, `tests/ui/test_dashboard_view.py`, расширены `tests/core/test_config.py`, `tests/core/test_theme.py`, `tests/ui/test_general_settings_tab.py` и `tests/ui/test_main_window.py` (всего **652 passed**).
+
+### Fixed
+
+- **`MainWindow.reposition_to_subscreen()` и `_hide_all_tracked_apps()` (`ui/main_window.py`)**: добавлена проверка `workspace_host.currentWidget() is self.workspace` при перепозиционировании экрана и скрытие `show_on_home`-приложений с `auto_tile=False` при возврате на Home/Dashboard.
+
 ## [0.6.6] - 2026-11-29
 
 ### Added

@@ -22,6 +22,9 @@ class ModuleDescriptor:
     settings_title_key: str
     sidebar_index: Optional[int] = None
     settings_tab_id: Optional[str] = None
+    icon_bg_gradient: Tuple[str, str] = ("#1e293b", "#0f172a")
+    accent_color: str = "#38bdf8"
+    show_on_home: bool = True
 
 
 MODULE_REGISTRY: Tuple[ModuleDescriptor, ...] = (
@@ -32,6 +35,9 @@ MODULE_REGISTRY: Tuple[ModuleDescriptor, ...] = (
         settings_title_key="settings.center.tabs.media",
         sidebar_index=0,
         settings_tab_id="media",
+        icon_bg_gradient=("#ef4444", "#dc2626"),
+        accent_color="#ef4444",
+        show_on_home=True,
     ),
     ModuleDescriptor(
         module_id="telemetry",
@@ -40,6 +46,9 @@ MODULE_REGISTRY: Tuple[ModuleDescriptor, ...] = (
         settings_title_key="settings.center.tabs.telemetry",
         sidebar_index=1,
         settings_tab_id="telemetry",
+        icon_bg_gradient=("#f59e0b", "#d97706"),
+        accent_color="#f59e0b",
+        show_on_home=True,
     ),
     ModuleDescriptor(
         module_id="deck",
@@ -48,6 +57,9 @@ MODULE_REGISTRY: Tuple[ModuleDescriptor, ...] = (
         settings_title_key="settings.center.tabs.deck",
         sidebar_index=2,
         settings_tab_id="deck",
+        icon_bg_gradient=("#8b5cf6", "#6366f1"),
+        accent_color="#8b5cf6",
+        show_on_home=True,
     ),
     ModuleDescriptor(
         module_id="audio",
@@ -56,6 +68,9 @@ MODULE_REGISTRY: Tuple[ModuleDescriptor, ...] = (
         settings_title_key="settings.center.tabs.audio",
         sidebar_index=3,
         settings_tab_id="audio",
+        icon_bg_gradient=("#10b981", "#059669"),
+        accent_color="#10b981",
+        show_on_home=True,
     ),
     ModuleDescriptor(
         module_id="showcase",
@@ -64,6 +79,9 @@ MODULE_REGISTRY: Tuple[ModuleDescriptor, ...] = (
         settings_title_key="settings.center.tabs.general",
         sidebar_index=4,
         settings_tab_id="general",
+        icon_bg_gradient=("#3b82f6", "#2563eb"),
+        accent_color="#3b82f6",
+        show_on_home=True,
     ),
     ModuleDescriptor(
         module_id="general",
@@ -72,6 +90,9 @@ MODULE_REGISTRY: Tuple[ModuleDescriptor, ...] = (
         settings_title_key="settings.center.tabs.general",
         sidebar_index=None,
         settings_tab_id="general",
+        icon_bg_gradient=("#64748b", "#475569"),
+        accent_color="#94a3b8",
+        show_on_home=False,
     ),
     ModuleDescriptor(
         module_id="peripherals",
@@ -80,6 +101,9 @@ MODULE_REGISTRY: Tuple[ModuleDescriptor, ...] = (
         settings_title_key="settings.center.tabs.peripherals",
         sidebar_index=None,
         settings_tab_id="peripherals",
+        icon_bg_gradient=("#06b6d4", "#0891b2"),
+        accent_color="#06b6d4",
+        show_on_home=False,
     ),
 )
 
@@ -90,6 +114,10 @@ SIDEBAR_MODULES: Tuple[ModuleDescriptor, ...] = tuple(
         (m for m in MODULE_REGISTRY if m.sidebar_index is not None),
         key=lambda m: int(m.sidebar_index),  # type: ignore[arg-type]
     )
+)
+
+HOME_MODULES: Tuple[ModuleDescriptor, ...] = tuple(
+    m for m in MODULE_REGISTRY if m.show_on_home
 )
 
 SETTINGS_TAB_ORDER: Tuple[str, ...] = (
@@ -181,6 +209,7 @@ __all__ = [
     "MODULE_REGISTRY",
     "MODULES_BY_ID",
     "SIDEBAR_MODULES",
+    "HOME_MODULES",
     "SETTINGS_TAB_ORDER",
     "SETTINGS_MODULES",
     "get_module_id_for_sidebar_index",
