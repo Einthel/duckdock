@@ -146,6 +146,7 @@ class DeckView(TouchModuleView):
         sound_engine: Optional[DeckSoundEngine] = None,
         parent: Optional[QWidget] = None,
         battery_strip: Optional[QWidget] = None,
+        workspace_width: int = 920,
     ):
         super().__init__(parent)
         self.config_path = config_path
@@ -167,7 +168,8 @@ class DeckView(TouchModuleView):
         # Инварианты геометрии и фокуса
         self.setObjectName("DeckView")
         self.setFocusPolicy(Qt.NoFocus)
-        self.setFixedSize(944, 600)
+        self._workspace_width = max(100, int(workspace_width))
+        self.setFixedSize(self._workspace_width, 600)
         self.setStyleSheet(DECK_QSS)
 
         self.root_config: Optional[DeckRootConfig] = None
@@ -195,6 +197,13 @@ class DeckView(TouchModuleView):
         """Текущее статусное сообщение."""
         return self._status_message
 
+    def set_workspace_width(self, workspace_width: int) -> None:
+        """Обновить ширину DeckView и дочерней сетки DeckGrid."""
+        self._workspace_width = max(100, int(workspace_width))
+        self.setFixedSize(self._workspace_width, 600)
+        if hasattr(self, "grid"):
+            self.grid.set_workspace_width(self._workspace_width)
+
     def set_status(self, message: str) -> None:
         """Установка статуса (в v0.4.0 транслируется в тикер интерактивной панели)."""
         self._status_message = message
@@ -218,8 +227,8 @@ class DeckView(TouchModuleView):
         layout.setContentsMargins(0, 0, 0, 12)
         layout.setSpacing(0)
 
-        # 1. Сетка макро-кнопок 2x5 (габариты 944x372 px)
-        self.grid = DeckGrid(self)
+        # 1. Сетка макро-кнопок 2x5 (габариты workspace_width x 372 px)
+        self.grid = DeckGrid(self, workspace_width=self._workspace_width)
         layout.addWidget(self.grid)
 
         # 2. Интерактивная сенсорная панель DeckInteractivePanel (920x216 px)

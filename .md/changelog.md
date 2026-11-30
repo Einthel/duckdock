@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.1] - 2026-12-01
+
+### Added
+
+- **Вкладка настроек `DockPlaySettingsTab` (7-я вкладка `SettingsCenterWindow`)**:
+  - В `core/config_schema.py` добавлен `DockPlayConfig` (`dock_size_preset`, `default_start_view`, `pinned_dock_apps`, `auto_hide_inactive_windows`, `strip_window_decorations`) и поля `pin_to_dock`, `launch_on_click` в `TrackedAppConfig`.
+  - В `core/module_registry.py`, `modules/settings/center/manager.py` и `ui/main_window.py` зарегистрирован модуль `"dockplay"` в `SETTINGS_TAB_ORDER`.
+  - В `modules/settings/center/dockplay_tab.py` реализована вкладка `DockPlaySettingsTab` с секциями оболочки/дока, окон/тайлинга и таблицей `TrackedAppConfig` (выбор `.exe` и иконок через `QFileDialog`, перестановка строк `↑/↓`, Anti Lost-Update).
+  - В `ui/main_window.py` подключено применение `DockPlayConfig` (`_resolve_dock_width`, `_apply_dockplay_config`, `default_start_view`, `auto_hide_inactive_windows`, `strip_window_decorations`, `launch_on_click`).
+  - Добавлены RU/EN ключи `settings.center.tabs.dockplay` и `settings.center.dockplay.*` в `locales/ru.json` и `locales/en.json` со 100% паритетом.
+  - Написаны тесты `tests/ui/test_dockplay_settings_tab.py`, обновлены `tests/ui/test_general_settings_tab.py`, `tests/ui/test_carplay_dock.py`, `tests/modules/deck/test_deck_view.py`, `tests/core/test_config.py`, `tests/ui/test_main_window.py` и `tests/modules/test_peripherals_settings_tab.py` (**659 passed**).
+
+### Changed
+
+- **Увеличенный левый док `CarPlayDock` (`104 px`) и адаптивная сетка `DeckView` (`920 px`)**:
+  - В `core/config_schema.py` дефолты `LayoutConfig` обновлены на `sidebar_width = 104` и `workspace_width = 920`.
+  - В `core/theme.py` (`build_dock_qss`) увеличены шрифты и тач-зоны: `#dock_clock` (`21px`, bold), `#dock_indicators` (`16px`), `[dockSlot="true"]` и `#dock_home_btn` (`min-width: 76px; min-height: 72px; font-size: 24px`).
+  - В `ui/carplay_dock.py` добавлена параметризация ширины (`dock_width = 104`, `set_dock_width()`): `btn_status` `88×86 px`, слоты MRU и `btn_home` `76×72 px`.
+  - В `ui/main_window.py` и `ui/control_popover.py` убран хардкод `80px`/`88px` (позиционирование шторки `dock_width + 8`, синхронное обновление ширины `left_dock_stack`, `sidebar`, `carplay_dock`, `workspace_host`, `workspace`, `page_deck`).
+  - В `modules/deck/` (`view.py`, `deck_grid.py`, `deck_button.py`, `header_bar.py`) жёсткие `944 px` и `174 px` заменены на адаптивный расчёт от `workspace_width` (`920 px` → тайлы `170×168 px`, отступы/промежутки `10 px`).
+  - Управление `ui_shell_mode`, `ui_theme` и `tbl_tracked` перенесено из `GeneralSettingsTab` в `DockPlaySettingsTab` с сохранением Anti Lost-Update.
+
+### Fixed
+
+- **Кликабельность кнопок в `ControlPopover` (`ui/control_popover.py`)**: в `eventFilter` игнорируются события не-`QWidget` (`QWindow`), а автозакрытие проверяет иерархию и глобальные координаты мыши/тача относительно шторки и `dock_status_btn`.
+- **Стабильный порядок иконок в `CarPlayDock.push_mru()` (`ui/carplay_dock.py`)**: уже добавленные приложения не перемещаются при переключении, а новые вытесняют самый старый неактивный и незакреплённый слот на его текущем индексе (добавлен `_mru_order` и `set_pinned_apps()`).
+
 ## [0.7.0] - 2026-11-30
 
 ### Added

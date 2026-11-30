@@ -20,8 +20,8 @@ class DisplayConfig(BaseModel):
 
 
 class LayoutConfig(BaseModel):
-    sidebar_width: int = Field(default=80, description="Ширина сайдбара")
-    workspace_width: int = Field(default=944, description="Ширина рабочей области")
+    sidebar_width: int = Field(default=104, description="Ширина сайдбара")
+    workspace_width: int = Field(default=920, description="Ширина рабочей области")
     button_size: int = Field(default=64, description="Размер кнопок сайдбара")
     button_margin: int = Field(default=8, description="Отступы кнопок")
     corner_radius: int = Field(default=12, description="Радиус скругления элементов")
@@ -49,6 +49,31 @@ class TrackedAppConfig(BaseModel):
     exe_path: Optional[str] = Field(default=None, description="Путь к .exe для запуска с рабочего стола")
     icon_path: Optional[str] = Field(default=None, description="Путь к пользовательской иконке")
     show_on_home: bool = Field(default=True, description="Показывать ли иконку на рабочем столе CarPlay")
+    pin_to_dock: bool = Field(default=False, description="Закрепить приложение в левом доке CarPlay")
+    launch_on_click: bool = Field(default=True, description="Запускать .exe при клике, если окно не найдено")
+
+
+class DockPlayConfig(BaseModel):
+    dock_size_preset: Literal["compact", "large"] = Field(
+        default="large",
+        description="Размер левого дока ('compact' 80px | 'large' 104px)",
+    )
+    default_start_view: Literal["home", "dashboard"] = Field(
+        default="home",
+        description="Стартовый экран CarPlay ('home' | 'dashboard')",
+    )
+    pinned_dock_apps: List[str] = Field(
+        default_factory=list,
+        description="Список закреплённых app_id/module_id в левом доке",
+    )
+    auto_hide_inactive_windows: bool = Field(
+        default=True,
+        description="Автоматически скрывать неактивные окна внешних приложений",
+    )
+    strip_window_decorations: bool = Field(
+        default=True,
+        description="Удалять системные рамки у внешних окон при тайлинге",
+    )
 
 
 class MediaServiceConfig(BaseModel):
@@ -175,6 +200,7 @@ class AppConfig(BaseModel):
     telemetry: TelemetryConfig = Field(default_factory=TelemetryConfig)
     audio: AudioConfig = Field(default_factory=AudioConfig)
     peripherals: PeripheralsConfig = Field(default_factory=PeripheralsConfig)
+    dockplay: DockPlayConfig = Field(default_factory=DockPlayConfig)
 
 
 def _resolve_config_path(config_path: Path | str | None = None) -> Path:
@@ -243,6 +269,7 @@ __all__ = [
     "TelemetryConfig",
     "AudioConfig",
     "PeripheralsConfig",
+    "DockPlayConfig",
     "AppConfig",
     "load_config",
     "save_config",

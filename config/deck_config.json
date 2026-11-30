@@ -28,7 +28,7 @@
           "font_size": 11,
           "font_color": "#d4d4d8",
           "text_alignment": "bottom",
-          "hide_title": false,
+          "hide_title": true,
           "color_accent": "#10b981",
           "background_color": "#161b26",
           "action": {
@@ -162,7 +162,7 @@
           "id": "btn_slot_5",
           "slot_index": 5,
           "name": "Telegram",
-          "title": "Telegram",
+          "title": "",
           "category": "program",
           "icon": "resources/deck/icons/deck/telegramm.png",
           "icon_path": null,
@@ -170,7 +170,7 @@
           "font_size": 11,
           "font_color": "#d4d4d8",
           "text_alignment": "bottom",
-          "hide_title": false,
+          "hide_title": true,
           "color_accent": "#10b981",
           "background_color": "#161b26",
           "action": {
@@ -230,7 +230,7 @@
           "font_size": 11,
           "font_color": "#d4d4d8",
           "text_alignment": "bottom",
-          "hide_title": false,
+          "hide_title": true,
           "color_accent": "#ef4444",
           "background_color": "#161b26",
           "action": {
@@ -321,8 +321,8 @@
           "font_size": 11,
           "font_color": "#d4d4d8",
           "text_alignment": "bottom",
-          "hide_title": false,
-          "color_accent": "#38bdf8",
+          "hide_title": true,
+          "color_accent": "#f59e0b",
           "background_color": "#161b26",
           "action": {
             "action_type": "hotkey",

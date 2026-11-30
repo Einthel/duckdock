@@ -22,12 +22,12 @@ class HeaderBar(QFrame):
     page_selected = Signal(str)    # page_id
     reload_requested = Signal()
 
-    def __init__(self, parent: Optional[QWidget] = None):
+    def __init__(self, parent: Optional[QWidget] = None, workspace_width: int = 920):
         super().__init__(parent)
         self.setObjectName("DeckHeaderBar")
         self.setFocusPolicy(Qt.NoFocus)
         self.setFixedHeight(48)
-        self.setFixedWidth(944)
+        self.setFixedWidth(max(100, int(workspace_width)))
 
         self._pill_buttons: Dict[str, QPushButton] = {}
         self._active_page_id: str = ""

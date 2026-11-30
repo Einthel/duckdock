@@ -29,7 +29,7 @@ def test_main_window_reposition_to_subscreen(qapp):
     # Должен установить ширину окна равной ширине экрана
     assert win.width() in (800, 1024, 1920, 2560)
     # Рабочая зона должна быть: ширина окна - ширина сайдбара (80)
-    assert win.workspace.width() == win.width() - 80
+    assert win.workspace.width() == win.width() - win.config.layout.sidebar_width
     win.close()
 
 @pytest.mark.unit

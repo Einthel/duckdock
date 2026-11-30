@@ -21,8 +21,8 @@ def test_default_config_values():
     config = AppConfig()
     assert config.display.width == 1024
     assert config.display.height == 600
-    assert config.layout.sidebar_width == 80
-    assert config.layout.workspace_width == 944
+    assert config.layout.sidebar_width == 104
+    assert config.layout.workspace_width == 920
     assert config.stealth.enable_stealth_focus is True
     assert config.dimmer.night_mode_opacity == 0.50
 

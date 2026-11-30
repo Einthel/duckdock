@@ -424,7 +424,7 @@ def _resolve_palette(theme: ThemePalette | str) -> ThemePalette:
 
 
 def build_dock_qss(theme: ThemePalette | str = "obsidian") -> str:
-    """Сгенерировать QSS для левого CarPlayDock (80x600 px) без sticky :hover."""
+    """Сгенерировать QSS для левого CarPlayDock (104x600 px) без sticky :hover."""
     pal = _resolve_palette(theme)
     return f"""
 QFrame#carplay_dock {{
@@ -444,13 +444,13 @@ QPushButton#dock_status_btn:pressed {{
 }}
 QLabel#dock_clock {{
     color: {pal.text_primary};
-    font-size: 15px;
-    font-weight: 600;
+    font-size: 21px;
+    font-weight: 700;
     background: transparent;
 }}
 QLabel#dock_indicators {{
     color: {pal.text_secondary};
-    font-size: 11px;
+    font-size: 16px;
     background: transparent;
 }}
 QPushButton[dockSlot="true"] {{
@@ -458,9 +458,9 @@ QPushButton[dockSlot="true"] {{
     color: {pal.text_primary};
     border: 1px solid {pal.border_2};
     border-radius: {RADIUS_SQUIRCLE_SM}px;
-    min-width: 56px;
-    min-height: 56px;
-    font-size: 20px;
+    min-width: 76px;
+    min-height: 72px;
+    font-size: 24px;
 }}
 QPushButton[dockSlot="true"]:pressed {{
     background-color: {pal.surface_pressed};
@@ -475,9 +475,9 @@ QPushButton#dock_home_btn {{
     color: {pal.text_primary};
     border: 1px solid {pal.border_2};
     border-radius: {RADIUS_SQUIRCLE_SM}px;
-    min-width: 56px;
-    min-height: 56px;
-    font-size: 22px;
+    min-width: 76px;
+    min-height: 72px;
+    font-size: 24px;
 }}
 QPushButton#dock_home_btn:pressed {{
     background-color: {pal.surface_pressed};

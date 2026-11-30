@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 )
 
 from modules.deck.models import DeckActionConfig, DeckButtonConfig, DeckPageConfig
-from modules.deck.widgets.deck_button import DeckButtonWidget
+from modules.deck.widgets.deck_button import DeckButtonWidget, compute_deck_grid_metrics
 from modules.deck.widgets.swipe_detector import DeckSwipeDetector
 
 logger = logging.getLogger("duckdock.deck.grid")
@@ -31,11 +31,12 @@ class DeckGrid(QWidget):
     swipe_left = Signal()
     swipe_right = Signal()
 
-    def __init__(self, parent: Optional[QWidget] = None):
+    def __init__(self, parent: Optional[QWidget] = None, workspace_width: int = 920):
         super().__init__(parent)
         self.setObjectName("DeckGrid")
         self.setFocusPolicy(Qt.NoFocus)
-        self.setFixedSize(944, 372)
+        self._workspace_width = max(100, int(workspace_width))
+        self.setFixedSize(self._workspace_width, 372)
         self.setAttribute(Qt.WA_AcceptTouchEvents, True)
 
         self._buttons: Dict[str, DeckButtonWidget] = {}
@@ -47,9 +48,10 @@ class DeckGrid(QWidget):
         self.swipe_detector.swipe_right.connect(self.swipe_right)
         self.installEventFilter(self.swipe_detector)
 
+        _, _, margin, spacing = compute_deck_grid_metrics(self._workspace_width, 2, 5)
         self.grid_layout = QGridLayout(self)
-        self.grid_layout.setContentsMargins(12, 12, 12, 12)
-        self.grid_layout.setSpacing(12)
+        self.grid_layout.setContentsMargins(margin, margin, margin, margin)
+        self.grid_layout.setSpacing(spacing)
 
         # Анимация плавного проявления сетки при смене страниц (Fade-In 160 мс)
         self._opacity_effect = QGraphicsOpacityEffect(self)
@@ -57,6 +59,21 @@ class DeckGrid(QWidget):
         self._fade_anim = QPropertyAnimation(self._opacity_effect, b"opacity")
         self._fade_anim.setDuration(160)
         self._fade_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+
+    def set_workspace_width(self, workspace_width: int) -> None:
+        """Адаптировать ширину сетки, отступы и тайлы под новую ширину workspace."""
+        self._workspace_width = max(100, int(workspace_width))
+        self.setFixedSize(self._workspace_width, 372)
+        _, _, margin, spacing = compute_deck_grid_metrics(self._workspace_width, 2, 5)
+        self.grid_layout.setContentsMargins(margin, margin, margin, margin)
+        self.grid_layout.setSpacing(spacing)
+        for btn in self._buttons.values():
+            tile_w, tile_h, _, _ = compute_deck_grid_metrics(
+                self._workspace_width, btn.rows, btn.cols
+            )
+            btn.tile_width = tile_w
+            btn.tile_height = tile_h
+            btn.setFixedSize(tile_w, tile_h)
 
     def load_page(self, page_config: DeckPageConfig) -> None:
         """
@@ -113,6 +130,7 @@ class DeckGrid(QWidget):
                 rows=rows,
                 cols=cols,
                 parent=self,
+                workspace_width=self._workspace_width,
             )
             btn_widget.installEventFilter(self.swipe_detector)
             btn_widget.triggered.connect(self.button_triggered.emit)

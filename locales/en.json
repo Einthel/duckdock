@@ -837,7 +837,8 @@
         "deck": "Button Editor (DuckDeck)",
         "audio": "Audio Devices & Microphone",
         "general": "General Settings",
-        "peripherals": "Wireless Peripherals"
+        "peripherals": "Wireless Peripherals",
+        "dockplay": "DockPlay (Shell & Apps)"
       },
       "actions": {
         "apply": "Apply",
@@ -954,6 +955,28 @@
         "col_accent": "Accent (HEX)",
         "move_up": "↑ Move Up",
         "move_down": "↓ Move Down"
+      },
+      "dockplay": {
+        "shell_section": "Shell & Left Dock",
+        "dock_size": "Left Dock Size:",
+        "dock_size_large": "Large (104 px)",
+        "dock_size_compact": "Compact (80 px)",
+        "start_view": "CarPlay Start View:",
+        "start_view_home": "Home Grid",
+        "start_view_dashboard": "Dashboard Split",
+        "pinned_apps": "Pinned Dock Slots:",
+        "pinned_apps_placeholder": "e.g.: media, deck, app:spotify.exe",
+        "windows_section": "Windows & Tiling",
+        "auto_hide_inactive": "Auto-hide inactive external app windows",
+        "strip_decorations": "Strip system window decorations on tile",
+        "col_pin_to_dock": "Pin Dock",
+        "col_launch_on_click": "Launch",
+        "browse_exe": "Browse .exe…",
+        "browse_icon": "Browse Icon…",
+        "select_exe_title": "Select Executable (.exe)",
+        "select_icon_title": "Select Application Icon",
+        "move_up": "Move Up",
+        "move_down": "Move Down"
       }
     }
   },

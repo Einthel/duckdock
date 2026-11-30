@@ -76,19 +76,19 @@ def test_deck_view_no_focus_invariant(qapp, sample_two_page_deck_config_path):
 def test_deck_view_geometry_and_tile_dimensions(qapp, sample_two_page_deck_config_path):
     """
     Проверка строгой геометрии:
-      - DeckView: 944x600 px.
-      - DeckGrid: 944x372 px (отступы 12 px, промежутки 12 px).
+      - DeckView: 920x600 px.
+      - DeckGrid: 920x372 px (отступы 10 px, промежутки 10 px).
       - DeckInteractivePanel: 920x216 px (плейсхолдер нижней панели).
       - Формула строгой высоты: 12 + 168 + 12 + 168 + 12 + 216 + 12 = 600 px.
-      - Сетка 2x5: ровно 10 тайлов 174x168 px, скругление 14 px.
+      - Сетка 2x5: ровно 10 тайлов 170x168 px, скругление 14 px.
     """
     view = DeckView(config_path=sample_two_page_deck_config_path)
     try:
-        assert view.width() == 944
+        assert view.width() == 920
         assert view.height() == 600
 
-        # DeckGrid 944x372 px (HeaderBar полностью демонтирован)
-        assert view.grid.width() == 944
+        # DeckGrid 920x372 px (HeaderBar полностью демонтирован)
+        assert view.grid.width() == 920
         assert view.grid.height() == 372
 
         # Плейсхолдер интерактивной панели 920x216 px
@@ -102,15 +102,15 @@ def test_deck_view_geometry_and_tile_dimensions(qapp, sample_two_page_deck_confi
         assert grid_h + panel_h + bottom_margin == 600
 
         margins = view.grid.grid_layout.contentsMargins()
-        assert (margins.left(), margins.top(), margins.right(), margins.bottom()) == (12, 12, 12, 12)
-        assert view.grid.grid_layout.spacing() == 12
+        assert (margins.left(), margins.top(), margins.right(), margins.bottom()) == (10, 10, 10, 10)
+        assert view.grid.grid_layout.spacing() == 10
 
-        # 2x5 страница по умолчанию (ровно 10 тайлов 174x168 px, скругление 14 px)
+        # 2x5 страница по умолчанию (ровно 10 тайлов 170x168 px, скругление 14 px)
         view.set_active_page("default")
         buttons_2x5 = view.grid.get_buttons()
         assert len(buttons_2x5) == 10
         for btn_id, btn in buttons_2x5.items():
-            assert btn.width() == 174
+            assert btn.width() == 170
             assert btn.height() == 168
             assert btn.corner_radius == 14
     finally:
@@ -133,7 +133,7 @@ def test_deck_button_tactile_states_and_shake(qapp, sample_button_config):
     try:
         assert btn.state == "idle"
         assert btn.content_offset == (0, 0)
-        assert btn.size().width() == 174
+        assert btn.size().width() == 170
         assert btn.size().height() == 168
 
         # Нажатие: вдавливание на 2 px
@@ -141,7 +141,7 @@ def test_deck_button_tactile_states_and_shake(qapp, sample_button_config):
         assert btn.state == "pressed"
         assert btn.content_offset == (0, 2)
         # Внешний размер не должен измениться
-        assert btn.size().width() == 174
+        assert btn.size().width() == 170
         assert btn.size().height() == 168
 
         # Исполнение
@@ -155,7 +155,7 @@ def test_deck_button_tactile_states_and_shake(qapp, sample_button_config):
         # Выполняем шаг шейка
         btn._on_shake_tick()
         assert btn.content_offset[0] != 0  # Горизонтальное смещение
-        assert btn.size().width() == 174    # Внешняя геометрия нерушима
+        assert btn.size().width() == 170    # Внешняя геометрия нерушима
 
         # Успех: сброс смещения и таймер
         btn.set_state("success")

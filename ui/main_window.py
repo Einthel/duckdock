@@ -31,6 +31,7 @@ from modules.media.view import YouTubeView
 from modules.peripherals.models import PeripheralsConfig as PeripheralsModuleConfig
 from modules.peripherals.service import PeripheralsService
 from modules.peripherals.settings_tab import PeripheralsSettingsTab
+from modules.settings.center.dockplay_tab import DockPlaySettingsTab
 from modules.settings.center.manager import SettingsCenterManager
 from core.config_schema import AppConfig
 from core.module_registry import MODULES_BY_ID, SIDEBAR_MODULES
@@ -91,6 +92,7 @@ class MainWindow(QMainWindow):
         SettingsCenterManager.register_tab_factory("deck", lambda: DeckSettingsTab())
         SettingsCenterManager.register_tab_factory("audio", lambda: AudioSettingsTab())
         SettingsCenterManager.register_tab_factory("peripherals", lambda: PeripheralsSettingsTab())
+        SettingsCenterManager.register_tab_factory("dockplay", lambda: DockPlaySettingsTab())
 
         # Позиционирование на второй монитор
         self.reposition_to_subscreen()
@@ -169,17 +171,23 @@ class MainWindow(QMainWindow):
         self.root_layout.setContentsMargins(0, 0, 0, 0)
         self.root_layout.setSpacing(0)
 
-        # 1. Левый док (80x600): Classic SidebarDock <-> CarPlayDock
+        # 1. Левый док (dock_width x 600): Classic SidebarDock <-> CarPlayDock
+        dock_width = self._resolve_dock_width(self.config)
         self.left_dock_stack = QStackedWidget(self)
         self.left_dock_stack.setObjectName("left_dock_stack")
-        self.left_dock_stack.setFixedWidth(80)
+        self.left_dock_stack.setFixedWidth(dock_width)
         self.left_dock_stack.setFocusPolicy(Qt.NoFocus)
 
         self.sidebar = SidebarDock(self)
+        self.sidebar.setFixedWidth(dock_width)
         self.sidebar.setAttribute(Qt.WA_AcceptTouchEvents, True)
         self.left_dock_stack.addWidget(self.sidebar)
 
-        self.carplay_dock = CarPlayDock(theme_name=self.config.ui_theme, parent=self)
+        self.carplay_dock = CarPlayDock(
+            theme_name=self.config.ui_theme,
+            dock_width=dock_width,
+            parent=self,
+        )
         self.carplay_dock.status_clicked.connect(self._on_carplay_status_clicked)
         self.left_dock_stack.addWidget(self.carplay_dock)
 
@@ -212,7 +220,7 @@ class MainWindow(QMainWindow):
         self.workspace.addWidget(self.page_sensors)
 
         # 2: DuckDeck (Macro Panel & Controls)
-        self.page_deck = DeckView(parent=self)
+        self.page_deck = DeckView(parent=self, workspace_width=self.config.layout.workspace_width)
         self.workspace.addWidget(self.page_deck)
 
         # 3: Audio Mixer (Windows Core Audio PyCaw)
@@ -239,7 +247,11 @@ class MainWindow(QMainWindow):
         self.root_layout.addWidget(self.workspace_host)
 
         # 3. Шторка быстрых действий CarPlay (над workspace, под dimmer)
-        self.control_popover = ControlPopover(theme_name=self.config.ui_theme, parent=self)
+        self.control_popover = ControlPopover(
+            theme_name=self.config.ui_theme,
+            dock_width=dock_width,
+            parent=self,
+        )
 
         # 4. Сквозной слой затемнения поверх всего окна
         self.dimmer = DimmerOverlay(self)
@@ -250,6 +262,8 @@ class MainWindow(QMainWindow):
         self.sidebar.retranslate_ui()
         self.carplay_dock.retranslate_ui()
         self.control_popover.retranslate_ui()
+        self._apply_dockplay_config(self.config)
+        self.carplay_dock.set_workspace_mode(self.config.dockplay.default_start_view)
         self._apply_shell_mode(self.config.ui_shell_mode)
         self._sync_dynamic_app_tabs()
 
@@ -334,7 +348,7 @@ class MainWindow(QMainWindow):
 
             if app.tab_index == index:
                 self._tile_and_show_app(app.process_name)
-            else:
+            elif self.config.dockplay.auto_hide_inactive_windows:
                 self._hide_app(app.process_name)
 
     def _tile_and_show_app(self, process_name: str):
@@ -344,9 +358,10 @@ class MainWindow(QMainWindow):
             if self.window_manager.is_minimized(hwnd):
                 self.window_manager.restore_window(hwnd)
 
-            self.window_manager.strip_window_decorations(hwnd)
+            if self.config.dockplay.strip_window_decorations:
+                self.window_manager.strip_window_decorations(hwnd)
             dpr = self.devicePixelRatioF() if hasattr(self, "devicePixelRatioF") else 1.0
-            sidebar_w = round(self.config.layout.sidebar_width * dpr)
+            sidebar_w = round(self._resolve_dock_width(self.config) * dpr)
             phys_rect = self.window_manager.get_window_rect(int(self.winId()))
             if phys_rect is not None:
                 rx, ry, rw, rh = phys_rect
@@ -425,10 +440,35 @@ class MainWindow(QMainWindow):
         self._sync_dynamic_app_tabs()
         if hasattr(self, "page_home"):
             self.page_home.set_config(new_cfg)
+        self._apply_dockplay_config(new_cfg)
         self._on_shell_mode_changed(new_cfg.ui_shell_mode)
         self._on_theme_changed(new_cfg.ui_theme)
 
         self.reposition_to_subscreen()
+
+    @staticmethod
+    def _resolve_dock_width(cfg: AppConfig) -> int:
+        if cfg.dockplay.dock_size_preset == "compact":
+            return 80
+        return max(80, int(cfg.layout.sidebar_width))
+
+    def _apply_dockplay_config(self, cfg: AppConfig) -> None:
+        if not hasattr(self, "carplay_dock"):
+            return
+        pinned: list[str] = []
+        for aid in cfg.dockplay.pinned_dock_apps:
+            if aid and aid not in pinned:
+                pinned.append(aid)
+        for app in cfg.tracked_apps:
+            if app.pin_to_dock:
+                aid = f"app:{app.process_name}"
+                if aid not in pinned:
+                    pinned.append(aid)
+        self.carplay_dock.set_pinned_apps(pinned)
+        for aid in pinned:
+            if aid not in self.carplay_dock._mru_apps:
+                self.carplay_dock.push_mru(aid)
+        self.carplay_dock.set_dock_width(self._resolve_dock_width(cfg))
 
     def _on_carplay_status_clicked(self):
         if hasattr(self, "control_popover"):
@@ -471,6 +511,8 @@ class MainWindow(QMainWindow):
 
     def _hide_all_tracked_apps(self) -> None:
         """Скрыть все активные окна внешних приложений при возврате на Home/Dashboard."""
+        if not self.config.dockplay.auto_hide_inactive_windows:
+            return
         for app in self.config.tracked_apps:
             if app.auto_tile or app.show_on_home:
                 self._hide_app(app.process_name)
@@ -507,7 +549,7 @@ class MainWindow(QMainWindow):
                     )
                     if hwnd and self.window_manager.is_window_valid(hwnd):
                         self._tile_and_show_app(app.process_name)
-                    elif app.exe_path:
+                    elif app.exe_path and app.launch_on_click:
                         try:
                             subprocess.Popen([app.exe_path])
                         except OSError as exc:
@@ -631,11 +673,21 @@ class MainWindow(QMainWindow):
         self.move(target_x, target_y)
 
         # Рабочая зона занимает всю ширину за вычетом сайдбара
-        sidebar_w = self.config.layout.sidebar_width
+        sidebar_w = self._resolve_dock_width(self.config)
         workspace_w = max(100, target_w - sidebar_w)
+        if hasattr(self, "left_dock_stack"):
+            self.left_dock_stack.setFixedWidth(sidebar_w)
+        if hasattr(self, "sidebar"):
+            self.sidebar.setFixedWidth(sidebar_w)
+        if hasattr(self, "carplay_dock"):
+            self.carplay_dock.set_dock_width(sidebar_w)
+        if hasattr(self, "control_popover"):
+            self.control_popover.set_dock_width(sidebar_w)
         if hasattr(self, "workspace_host"):
             self.workspace_host.setFixedSize(workspace_w, target_h)
         self.workspace.setFixedSize(workspace_w, target_h)
+        if hasattr(self, "page_deck") and hasattr(self.page_deck, "set_workspace_width"):
+            self.page_deck.set_workspace_width(workspace_w)
 
         if hasattr(self, "dimmer"):
             self.dimmer.setGeometry(0, 0, target_w, target_h)

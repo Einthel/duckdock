@@ -1,6 +1,8 @@
 {
   "language": "ru",
   "autostart": false,
+  "ui_shell_mode": "carplay",
+  "ui_theme": "carplay",
   "display": {
     "screen_index": 1,
     "width": 1024,
@@ -14,8 +16,8 @@
     ]
   },
   "layout": {
-    "sidebar_width": 80,
-    "workspace_width": 944,
+    "sidebar_width": 104,
+    "workspace_width": 920,
     "button_size": 64,
     "button_margin": 8,
     "corner_radius": 12
@@ -34,7 +36,7 @@
   },
   "tracked_apps": [],
   "media": {
-    "default_url": "https://music.youtube.com",
+    "default_url": "https://youtube.com",
     "adblock_enabled": true,
     "zoom_factor": 1.0,
     "user_agent_mode": "chrome",
@@ -116,12 +118,17 @@
     ]
   },
   "audio": {
-    "hidden_device_ids": [],
-    "quick_toggle_device_ids": [],
-    "preferred_mic_id": null,
+    "hidden_device_ids": [
+      "{0.0.0.00000000}.{ad4ac1f1-7ec6-47de-8ad2-5f07bafe2042}"
+    ],
+    "quick_toggle_device_ids": [
+      "{0.0.0.00000000}.{6075f3b6-604b-4154-869d-336bf5d2b7ce}",
+      "{0.0.0.00000000}.{8a6dd649-87cc-4525-ae45-b0b97a785c0f}"
+    ],
+    "preferred_mic_id": "{0.0.1.00000000}.{7f501de0-375f-418c-bf93-428223244747}",
     "hidden_process_names": [],
-    "panel_sound_device_id": null,
-    "panel_sound_volume": 80
+    "panel_sound_device_id": "{0.0.0.00000000}.{ad4ac1f1-7ec6-47de-8ad2-5f07bafe2042}",
+    "panel_sound_volume": 17
   },
   "peripherals": {
     "enabled": true,
@@ -131,5 +138,12 @@
     "aliases": {},
     "categories": {},
     "hidden_devices": []
+  },
+  "dockplay": {
+    "dock_size_preset": "large",
+    "default_start_view": "home",
+    "pinned_dock_apps": [],
+    "auto_hide_inactive_windows": true,
+    "strip_window_decorations": true
   }
 }

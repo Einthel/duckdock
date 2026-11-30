@@ -95,11 +95,13 @@ class SettingsCenterManager:
                 cls._center_window = None
 
             if cls._center_window is None:
+                from modules.settings.center.dockplay_tab import DockPlaySettingsTab
                 from modules.settings.center.general_tab import GeneralSettingsTab
                 from modules.settings.center.window import SettingsCenterWindow
 
                 window = SettingsCenterWindow(parent=None)
                 window.register_tab("general", GeneralSettingsTab())
+                window.register_tab("dockplay", DockPlaySettingsTab())
                 for key, factory in get_settings_tab_factories().items():
                     try:
                         window.register_tab(key, factory())

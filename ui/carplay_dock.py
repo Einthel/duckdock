@@ -37,16 +37,20 @@ class CarPlayDock(QFrame):
     def __init__(
         self,
         theme_name: str = "obsidian",
+        dock_width: int = 104,
         parent=None,
     ):
         super().__init__(parent)
         self.setObjectName("carplay_dock")
-        self.setFixedWidth(80)
+        self._dock_width: int = max(80, int(dock_width))
+        self.setFixedWidth(self._dock_width)
         self.setFocusPolicy(Qt.NoFocus)
         self.setAttribute(Qt.WA_AcceptTouchEvents, True)
 
         self._theme_name: str = theme_name
         self._mru_apps: List[str] = list(DEFAULT_MRU_APPS[:MAX_MRU_SLOTS])
+        self._mru_order: List[str] = list(self._mru_apps)
+        self._pinned_apps: List[str] = []
         self._custom_titles: Dict[str, str] = {}
         self._active_app_id: Optional[str] = None
         self._workspace_mode: str = "home"  # "home" | "dashboard" | "app"
@@ -84,10 +88,14 @@ class CarPlayDock(QFrame):
         layout.setContentsMargins(8, 10, 8, 10)
         layout.setSpacing(8)
 
-        # Зона 1 — Интерактивный Status Bar (верх, ~72 px)
+        # Зона 1 — Интерактивный Status Bar (верх, 88x86 px при ширине 104 px)
+        is_large = self._dock_width >= 104
+        status_size = QSize(88, 86) if is_large else QSize(64, 68)
+        slot_size = QSize(76, 72) if is_large else QSize(56, 56)
+
         self.btn_status = QPushButton(self)
         self.btn_status.setObjectName("dock_status_btn")
-        self.btn_status.setFixedSize(QSize(64, 68))
+        self.btn_status.setFixedSize(status_size)
         self.btn_status.setFocusPolicy(Qt.NoFocus)
         self.btn_status.clicked.connect(self.status_clicked.emit)
 
@@ -113,13 +121,13 @@ class CarPlayDock(QFrame):
 
         layout.addSpacerItem(QSpacerItem(20, 8, QSizePolicy.Minimum, QSizePolicy.Expanding))
 
-        # Зона 2 — MRU / Active Apps Stack (до 4 слотов 56x56 px)
+        # Зона 2 — MRU / Active Apps Stack (до 4 слотов 76x72 px)
         for idx in range(MAX_MRU_SLOTS):
             btn = QPushButton("", self)
             btn.setObjectName(f"dock_mru_slot_{idx}")
             btn.setProperty("dockSlot", "true")
             btn.setProperty("active", "false")
-            btn.setFixedSize(QSize(56, 56))
+            btn.setFixedSize(slot_size)
             btn.setMinimumSize(QSize(TOUCH_MIN_SIZE, TOUCH_MIN_SIZE))
             btn.setFocusPolicy(Qt.NoFocus)
             btn.clicked.connect(lambda _checked=False, slot_idx=idx: self._on_slot_clicked(slot_idx))
@@ -129,14 +137,26 @@ class CarPlayDock(QFrame):
 
         layout.addSpacerItem(QSpacerItem(20, 8, QSizePolicy.Minimum, QSizePolicy.Expanding))
 
-        # Зона 3 — Кнопка Home / Dashboard (низ, 56x56 px)
+        # Зона 3 — Кнопка Home / Dashboard (низ, 76x72 px)
         self.btn_home = QPushButton("⊞", self)
         self.btn_home.setObjectName("dock_home_btn")
-        self.btn_home.setFixedSize(QSize(56, 56))
+        self.btn_home.setFixedSize(slot_size)
         self.btn_home.setMinimumSize(QSize(TOUCH_MIN_SIZE, TOUCH_MIN_SIZE))
         self.btn_home.setFocusPolicy(Qt.NoFocus)
         self.btn_home.clicked.connect(self._on_home_clicked)
         layout.addWidget(self.btn_home, alignment=Qt.AlignHCenter)
+
+    def set_dock_width(self, dock_width: int) -> None:
+        """Обновить ширину дока и габариты тач-кнопок."""
+        self._dock_width = max(80, int(dock_width))
+        self.setFixedWidth(self._dock_width)
+        is_large = self._dock_width >= 104
+        status_size = QSize(88, 86) if is_large else QSize(64, 68)
+        slot_size = QSize(76, 72) if is_large else QSize(56, 56)
+        self.btn_status.setFixedSize(status_size)
+        for btn in self._slot_buttons:
+            btn.setFixedSize(slot_size)
+        self.btn_home.setFixedSize(slot_size)
 
     def _on_destroyed(self, *args) -> None:
         self.cleanup()
@@ -235,25 +255,57 @@ class CarPlayDock(QFrame):
         icon = title[:2].upper() if title else "•"
         return icon, title
 
+    def _touch_mru_order(self, app_id: str) -> None:
+        if app_id in self._mru_order:
+            self._mru_order.remove(app_id)
+        self._mru_order.append(app_id)
+
+    def _find_eviction_candidate(self) -> Optional[str]:
+        pinned = set(self._pinned_apps)
+        for candidate in self._mru_order:
+            if candidate in self._mru_apps and candidate != self._active_app_id and candidate not in pinned:
+                return candidate
+        for candidate in self._mru_apps:
+            if candidate != self._active_app_id and candidate not in pinned:
+                return candidate
+        return None
+
     def push_mru(self, app_id: str, title: Optional[str] = None) -> None:
-        """Добавить приложение в начало MRU-стека (или поднять существующее)."""
+        """Добавить приложение в MRU-стек без сдвига уже добавленных слотов."""
         if not app_id:
             return
         if title:
             self._custom_titles[app_id] = title
 
         if app_id in self._mru_apps:
-            self._mru_apps.remove(app_id)
-        self._mru_apps.insert(0, app_id)
-        if len(self._mru_apps) > MAX_MRU_SLOTS:
-            self._mru_apps = self._mru_apps[:MAX_MRU_SLOTS]
+            self._touch_mru_order(app_id)
+            self.set_active_app(app_id)
+            return
+
+        if len(self._mru_apps) < MAX_MRU_SLOTS:
+            self._mru_apps.append(app_id)
+            self._touch_mru_order(app_id)
+        else:
+            victim = self._find_eviction_candidate()
+            if victim is None:
+                return
+            idx = self._mru_apps.index(victim)
+            self._mru_apps[idx] = app_id
+            if victim in self._mru_order:
+                self._mru_order.remove(victim)
+            self._touch_mru_order(app_id)
 
         self._refresh_mru_slots()
 
     def set_mru_apps(self, app_ids: List[str]) -> None:
         """Полностью обновить список MRU-слотов (до MAX_MRU_SLOTS)."""
         self._mru_apps = [aid for aid in app_ids if aid][:MAX_MRU_SLOTS]
+        self._mru_order = list(self._mru_apps)
         self._refresh_mru_slots()
+
+    def set_pinned_apps(self, app_ids: List[str]) -> None:
+        """Задать список закреплённых app_id, не подлежащих вытеснению."""
+        self._pinned_apps = [aid for aid in app_ids if aid][:MAX_MRU_SLOTS]
 
     def set_active_app(self, app_id: Optional[str]) -> None:
         """Подсветить активное приложение в MRU-стеке."""

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import warnings
 
-from PySide6.QtCore import QEvent, Qt
+from PySide6.QtCore import QEvent, QPoint, QRect, Qt
 from PySide6.QtWidgets import QApplication, QFrame, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from core.event_bus import bus
@@ -20,7 +20,7 @@ __all__ = ["ControlPopover"]
 class ControlPopover(QFrame):
     """Компактная шторка быстрых действий (Диммер / Input Lock / Настройки)."""
 
-    def __init__(self, theme_name: str = "obsidian", parent=None):
+    def __init__(self, theme_name: str = "obsidian", dock_width: int = 104, parent=None):
         super().__init__(parent)
         self.setObjectName("control_popover")
         self.setFocusPolicy(Qt.NoFocus)
@@ -28,6 +28,7 @@ class ControlPopover(QFrame):
         self.setFixedWidth(248)
 
         self._theme_name: str = theme_name
+        self._dock_width: int = max(80, int(dock_width))
         self._dimmer_active: bool = False
         self._input_locked: bool = False
         self._filter_installed: bool = False
@@ -36,7 +37,7 @@ class ControlPopover(QFrame):
         self._init_ui()
         self.apply_theme(self._theme_name)
         self.retranslate_ui()
-        self.move(88, 12)
+        self.move(self._dock_width + 8, 12)
         self.hide()
 
         bus.dimmer_opacity_changed.connect(self._on_dimmer_opacity_changed)
@@ -156,9 +157,14 @@ class ControlPopover(QFrame):
         bus.open_settings_requested.emit("general", {})
         self.hide_popover()
 
+    def set_dock_width(self, dock_width: int) -> None:
+        """Обновить ширину левого дока для корректного позиционирования шторки."""
+        self._dock_width = max(80, int(dock_width))
+        self.move(self._dock_width + 8, 12)
+
     def show_popover(self) -> None:
         """Показать шторку и установить автозакрытие по тапу вне её области."""
-        self.move(88, 12)
+        self.move(self._dock_width + 8, 12)
         self.show()
         self.raise_()
         self._install_outside_filter()
@@ -194,10 +200,42 @@ class ControlPopover(QFrame):
                 pass
         self._filter_installed = False
 
+    @staticmethod
+    def _extract_global_pos(event) -> QPoint | None:
+        if event.type() == QEvent.MouseButtonPress:
+            if hasattr(event, "globalPosition"):
+                return event.globalPosition().toPoint()
+        elif event.type() == QEvent.TouchBegin:
+            points = event.points() if hasattr(event, "points") else []
+            if points:
+                return points[0].globalPosition().toPoint()
+        return None
+
+    def _is_inside_protected_area(self, obj: QWidget, global_pos: QPoint | None) -> bool:
+        if obj is self or self.isAncestorOf(obj) or obj.objectName() == "dock_status_btn":
+            return True
+        if global_pos is None:
+            return False
+
+        popover_rect = QRect(self.mapToGlobal(QPoint(0, 0)), self.size())
+        if popover_rect.contains(global_pos):
+            return True
+
+        parent = self.parentWidget()
+        if parent is not None:
+            dock_btn = parent.findChild(QWidget, "dock_status_btn")
+            if dock_btn is not None and dock_btn.isVisibleTo(parent):
+                dock_rect = QRect(dock_btn.mapToGlobal(QPoint(0, 0)), dock_btn.size())
+                if dock_rect.contains(global_pos):
+                    return True
+        return False
+
     def eventFilter(self, obj, event) -> bool:
         if not self.isHidden() and event.type() in (QEvent.MouseButtonPress, QEvent.TouchBegin):
-            if isinstance(obj, QWidget):
-                if obj is self or self.isAncestorOf(obj) or obj.objectName() == "dock_status_btn":
-                    return False
+            if not isinstance(obj, QWidget):
+                return False
+            global_pos = self._extract_global_pos(event)
+            if self._is_inside_protected_area(obj, global_pos):
+                return False
             self.hide_popover()
         return super().eventFilter(obj, event)

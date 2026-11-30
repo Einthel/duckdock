@@ -839,7 +839,8 @@
         "deck": "Редактор кнопок (DuckDeck)",
         "audio": "Звуковые устройства и микрофон",
         "general": "Общие настройки",
-        "peripherals": "Беспроводная периферия"
+        "peripherals": "Беспроводная периферия",
+        "dockplay": "DockPlay (Оболочка и окна)"
       },
       "actions": {
         "apply": "Применить",
@@ -956,6 +957,28 @@
         "col_accent": "Акцент (HEX)",
         "move_up": "↑ Выше",
         "move_down": "↓ Ниже"
+      },
+      "dockplay": {
+        "shell_section": "Оболочка и левый док",
+        "dock_size": "Размер левого дока:",
+        "dock_size_large": "Крупный (104 px)",
+        "dock_size_compact": "Компактный (80 px)",
+        "start_view": "Стартовый экран CarPlay:",
+        "start_view_home": "Рабочий стол (Home)",
+        "start_view_dashboard": "Сводка (Dashboard)",
+        "pinned_apps": "Закреплённые слоты дока:",
+        "pinned_apps_placeholder": "Например: media, deck, app:spotify.exe",
+        "windows_section": "Окна и тайлинг",
+        "auto_hide_inactive": "Скрывать неактивные окна внешних приложений",
+        "strip_decorations": "Удалять системные рамки у внешних окон",
+        "col_pin_to_dock": "В док",
+        "col_launch_on_click": "Автозапуск",
+        "browse_exe": "Выбрать .exe…",
+        "browse_icon": "Выбрать иконку…",
+        "select_exe_title": "Выбор исполняемого файла (.exe)",
+        "select_icon_title": "Выбор иконки приложения",
+        "move_up": "Переместить выше",
+        "move_down": "Переместить ниже"
       }
     }
   },

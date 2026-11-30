@@ -1,6 +1,6 @@
 # DuckDock / TouchWM: Архитектурная спецификация модулей
 
-> **Статус:** v0.7.0 (Реализован **CarPlay Shell & Dual-Theme**: `CarPlayDock`, `ControlPopover`, `HomeView` 4×2, `DashboardView` Split View, `ThemePalette` Obsidian/CarPlay, горячее переключение `Classic ↔ CarPlay` в `MainWindow`, 100% паритет RU/EN i18n, `ruff check .` = 0, **652 тестов PASS**)  
+> **Статус:** v0.7.1 (Реализованы **CarPlay Shell & Dual-Theme** и **DockPlay**: `CarPlayDock` `104×600 px`, `ControlPopover`, `HomeView` 4×2, `DashboardView` Split View, 7-я вкладка `DockPlaySettingsTab`, адаптивный `DeckView` `920×600`, 100% паритет RU/EN i18n, `ruff check .` = 0, **659 тестов PASS**)  
 > **Целевая среда:** Windows 10/11 x64, 27" Primary (dGPU) + 7" 1024×600 JRP7813S Touchscreen (iGPU AMD Radeon Graphics).
 
 ---

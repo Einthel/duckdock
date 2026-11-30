@@ -13,12 +13,33 @@ from modules.deck.models import DeckButtonConfig
 from modules.deck.widgets.swipe_detector import _extract_point_pos
 
 
+def compute_deck_grid_metrics(
+    workspace_width: int = 920,
+    rows: int = 2,
+    cols: int = 5,
+) -> tuple[int, int, int, int]:
+    """Вычислить (tile_width, tile_height, margin, spacing) адаптивно под workspace_width."""
+    w = max(100, int(workspace_width))
+    safe_cols = max(1, int(cols))
+    margin = 10 if w <= 920 else 12
+    spacing = margin
+    avail = max(100, w - 2 * margin - (safe_cols - 1) * spacing)
+    if safe_cols == 6 or rows == 4:
+        tile_width = min(143, avail // safe_cols)
+        tile_height = 123
+    else:
+        max_w = 170 if w <= 920 else 174
+        tile_width = min(max_w, avail // safe_cols)
+        tile_height = 168
+    return tile_width, tile_height, margin, spacing
+
+
 class DeckButtonWidget(QFrame):
     """
     Базовый сенсорный тайл макро-панели DuckDeck.
     Инварианты:
       - Qt.NoFocus и Qt.WA_AcceptTouchEvents.
-      - Точные габариты: 174x168 px (3x5) или 143x123 px (4x6).
+      - Адаптивные габариты: 170x168 px при workspace_width=920 (2x5) или 141x123 px (4x6).
       - Визуальная тактильность без залипающего :hover (через свойство [state="..."]).
       - Сдвиг содержимого _content_offset (вдавливание и шейк) без поломки внешнего QGridLayout.
     """
@@ -30,11 +51,13 @@ class DeckButtonWidget(QFrame):
         rows: int = 2,
         cols: int = 5,
         parent: Optional[QWidget] = None,
+        workspace_width: int = 920,
     ):
         super().__init__(parent)
         self.button_config = button_config
         self.rows = rows
         self.cols = cols
+        self._workspace_width = max(100, int(workspace_width))
 
         # Инварианты фокуса и сенсорного ввода
         self.setFocusPolicy(Qt.NoFocus)
@@ -43,16 +66,15 @@ class DeckButtonWidget(QFrame):
         self.setProperty("class", "deck-button")
 
         # Геометрия тайла под сетку
+        self.tile_width, self.tile_height, _, _ = compute_deck_grid_metrics(
+            self._workspace_width, self.rows, self.cols
+        )
         if self.cols == 6 or self.rows == 4:
-            self.tile_width = 143
-            self.tile_height = 123
             self.corner_radius = 10
             self.icon_font_size = 42
             self.title_font_size = 11
             self.status_font_size = 9
         else:
-            self.tile_width = 174
-            self.tile_height = 168
             self.corner_radius = 14
             self.icon_font_size = 52
             self.title_font_size = 13

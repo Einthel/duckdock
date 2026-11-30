@@ -4,8 +4,8 @@
 from unittest.mock import patch
 
 import pytest
-from PySide6.QtCore import QEvent, QPointF, Qt
-from PySide6.QtGui import QMouseEvent
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+from PySide6.QtGui import QEventPoint, QMouseEvent, QPointingDevice, QTouchEvent, QWindow
 from PySide6.QtWidgets import QPushButton
 
 from core.config import AppConfig
@@ -19,7 +19,13 @@ from ui.main_window import MainWindow
 @pytest.mark.unit
 def test_carplay_dock_invariants_and_mru(qapp):
     dock = CarPlayDock(theme_name="obsidian")
-    assert dock.width() == 80
+    assert dock.width() == 104
+    assert dock.btn_status.width() == 88
+    assert dock.btn_status.height() == 86
+    assert dock.btn_home.width() == 76
+    assert dock.btn_home.height() == 72
+    assert dock._slot_buttons[0].width() >= 76
+    assert dock._slot_buttons[0].height() >= 72
     assert dock.focusPolicy() == Qt.NoFocus
 
     for btn in dock.findChildren(QPushButton):
@@ -85,6 +91,7 @@ def test_control_popover_actions_and_autoclose(qapp):
     from PySide6.QtWidgets import QWidget
 
     host = QWidget()
+    host.setAttribute(Qt.WA_AcceptTouchEvents, True)
     host.resize(1024, 600)
     popover = ControlPopover(theme_name="obsidian", parent=host)
 
@@ -102,7 +109,7 @@ def test_control_popover_actions_and_autoclose(qapp):
 
     try:
         popover.show_popover()
-        assert popover.pos().x() == 88
+        assert popover.pos().x() == 112
         assert popover.pos().y() == 12
         assert not popover.isHidden()
 
@@ -149,6 +156,8 @@ def test_main_window_shell_mode_hot_switching(qapp):
 
     try:
         assert win.testAttribute(Qt.WA_ShowWithoutActivating)
+        assert win.left_dock_stack.width() == 104
+        assert win.workspace_host.width() == 920
         assert win.left_dock_stack.currentWidget() is win.sidebar
         assert win.control_popover.isHidden()
 
@@ -171,3 +180,122 @@ def test_main_window_shell_mode_hot_switching(qapp):
         assert win.control_popover.isHidden()
     finally:
         win.close()
+
+
+@pytest.mark.unit
+def test_control_popover_event_filter_ignores_qwindow_and_checks_global_coords(qapp):
+    from PySide6.QtWidgets import QWidget
+
+    host = QWidget()
+    host.setAttribute(Qt.WA_AcceptTouchEvents, True)
+    host.resize(1024, 600)
+    dock_btn = QPushButton(host)
+    dock_btn.setObjectName("dock_status_btn")
+    dock_btn.setGeometry(8, 10, 64, 68)
+    dock_btn.show()
+
+    popover = ControlPopover(theme_name="obsidian", parent=host)
+    qwin = QWindow()
+    touch_dev = QPointingDevice(
+        "test-touch",
+        0,
+        QPointingDevice.DeviceType.TouchScreen,
+        QPointingDevice.PointerType.Finger,
+        QPointingDevice.Capability.Position,
+        1,
+        0,
+    )
+
+    try:
+        popover.show_popover()
+        assert not popover.isHidden()
+
+        # 1. Событие на не-QWidget (QWindow) игнорируется и не закрывает шторку
+        qwin_evt = QMouseEvent(
+            QEvent.MouseButtonPress,
+            QPointF(10, 10),
+            QPointF(10, 10),
+            Qt.LeftButton,
+            Qt.LeftButton,
+            Qt.NoModifier,
+        )
+        assert popover.eventFilter(qwin, qwin_evt) is False
+        assert not popover.isHidden()
+
+        # 2. Клик по глобальным координатам внутри шторки (даже если target=host) не закрывает её
+        inside_popover_global = QPointF(popover.mapToGlobal(QPoint(24, 24)))
+        inside_evt = QMouseEvent(
+            QEvent.MouseButtonPress,
+            inside_popover_global,
+            inside_popover_global,
+            Qt.LeftButton,
+            Qt.LeftButton,
+            Qt.NoModifier,
+        )
+        qapp.sendEvent(host, inside_evt)
+        assert not popover.isHidden()
+
+        # 3. Клик по глобальным координатам dock_status_btn не закрывает шторку в eventFilter
+        inside_dock_global = QPointF(dock_btn.mapToGlobal(QPoint(16, 16)))
+        dock_evt = QMouseEvent(
+            QEvent.MouseButtonPress,
+            inside_dock_global,
+            inside_dock_global,
+            Qt.LeftButton,
+            Qt.LeftButton,
+            Qt.NoModifier,
+        )
+        qapp.sendEvent(host, dock_evt)
+        assert not popover.isHidden()
+
+        # 4. TouchBegin внутри шторки не закрывает её
+        pt_inside = QEventPoint(0, QEventPoint.State.Pressed, inside_popover_global, inside_popover_global)
+        touch_inside = QTouchEvent(QEvent.TouchBegin, touch_dev, Qt.NoModifier, [pt_inside])
+        qapp.sendEvent(host, touch_inside)
+        assert not popover.isHidden()
+
+        # 5. TouchBegin вне шторки и dock_status_btn закрывает шторку
+        outside_global = QPointF(host.mapToGlobal(QPoint(600, 300)))
+        pt_outside = QEventPoint(0, QEventPoint.State.Pressed, outside_global, outside_global)
+        touch_outside = QTouchEvent(QEvent.TouchBegin, touch_dev, Qt.NoModifier, [pt_outside])
+        qapp.sendEvent(host, touch_outside)
+        assert popover.isHidden()
+    finally:
+        popover.cleanup()
+        qwin.deleteLater()
+        host.deleteLater()
+
+
+@pytest.mark.unit
+def test_carplay_dock_push_mru_stable_order_and_in_place_eviction(qapp):
+    dock = CarPlayDock(theme_name="obsidian")
+    try:
+        # Неполный стек: новое приложение добавляется в конец
+        dock.set_mru_apps(["media", "deck"])
+        dock.push_mru("audio")
+        assert dock._mru_apps == ["media", "deck", "audio"]
+
+        # Полный стек: переключение на уже добавленное приложение не меняет его индекс
+        dock.set_mru_apps(["media", "deck", "audio", "telemetry"])
+        dock.push_mru("audio")
+        assert dock._mru_apps == ["media", "deck", "audio", "telemetry"]
+        assert dock._active_app_id == "audio"
+        assert dock._slot_buttons[2].property("active") == "true"
+
+        dock.push_mru("media")
+        assert dock._mru_apps == ["media", "deck", "audio", "telemetry"]
+        assert dock._active_app_id == "media"
+        assert dock._slot_buttons[0].property("active") == "true"
+
+        # Теперь порядок LRU (от старого к новому): deck, telemetry, audio, media.
+        # Новое приложение вытесняет самый старый неактивный слот ("deck" на индексе 1) на месте.
+        dock.push_mru("app:spotify.exe", title="Spotify")
+        assert dock._mru_apps == ["media", "app:spotify.exe", "audio", "telemetry"]
+        assert dock._slot_app_ids[1] == "app:spotify.exe"
+
+        # Закреплённый слот ("telemetry") пропускается при вытеснении; вытесняется "audio" (индекс 2)
+        dock.set_pinned_apps(["telemetry"])
+        dock.push_mru("app:discord.exe", title="Discord")
+        assert dock._mru_apps == ["media", "app:spotify.exe", "app:discord.exe", "telemetry"]
+    finally:
+        dock.cleanup()

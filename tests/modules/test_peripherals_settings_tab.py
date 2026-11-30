@@ -83,8 +83,8 @@ def test_peripherals_settings_tab_apply_discard_and_devices(qapp, tmp_path):
 def test_settings_center_window_registers_peripherals_tab(qapp):
     win = SettingsCenterWindow()
     try:
-        assert len(win._tabs) == 6
-        assert len(win._nav_buttons) == 6
+        assert len(win._tabs) == 7
+        assert len(win._nav_buttons) == 7
         win.register_tab(5, PeripheralsSettingsTab())
         assert isinstance(win._tabs[5], PeripheralsSettingsTab)
     finally:
