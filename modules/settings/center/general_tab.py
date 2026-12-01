@@ -371,7 +371,7 @@ class GeneralSettingsTab(BaseSettingsTab):
                 }
             ),
             peripherals=base.peripherals,
-            dockplay=base.dockplay,
+            duckmain=base.duckmain,
         )
 
     def apply_changes(self) -> bool:

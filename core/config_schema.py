@@ -4,8 +4,8 @@
 import os
 import sys
 from pathlib import Path
-from typing import List, Literal, Optional, Tuple
-from pydantic import BaseModel, Field
+from typing import Any, List, Literal, Optional, Tuple
+from pydantic import BaseModel, Field, model_validator
 
 
 class DisplayConfig(BaseModel):
@@ -48,19 +48,19 @@ class TrackedAppConfig(BaseModel):
     auto_tile: bool = True
     exe_path: Optional[str] = Field(default=None, description="Путь к .exe для запуска с рабочего стола")
     icon_path: Optional[str] = Field(default=None, description="Путь к пользовательской иконке")
-    show_on_home: bool = Field(default=True, description="Показывать ли иконку на рабочем столе CarPlay")
-    pin_to_dock: bool = Field(default=False, description="Закрепить приложение в левом доке CarPlay")
+    show_on_home: bool = Field(default=True, description="Показывать ли иконку на рабочем столе DuckMain")
+    pin_to_dock: bool = Field(default=False, description="Закрепить приложение в левом доке DuckMain")
     launch_on_click: bool = Field(default=True, description="Запускать .exe при клике, если окно не найдено")
 
 
-class DockPlayConfig(BaseModel):
+class DuckMainConfig(BaseModel):
     dock_size_preset: Literal["compact", "large"] = Field(
         default="large",
         description="Размер левого дока ('compact' 80px | 'large' 104px)",
     )
     default_start_view: Literal["home", "dashboard"] = Field(
         default="home",
-        description="Стартовый экран CarPlay ('home' | 'dashboard')",
+        description="Стартовый экран DuckMain ('home' | 'dashboard')",
     )
     pinned_dock_apps: List[str] = Field(
         default_factory=list,
@@ -183,13 +183,13 @@ class AppConfig(BaseModel):
         default=False,
         description="Автозапуск DuckDock при старте Windows",
     )
-    ui_shell_mode: Literal["classic", "carplay"] = Field(
+    ui_shell_mode: Literal["classic", "duckmain"] = Field(
         default="classic",
-        description="Режим оболочки ('classic' | 'carplay')",
+        description="Режим оболочки ('classic' | 'duckmain')",
     )
-    ui_theme: Literal["obsidian", "carplay"] = Field(
+    ui_theme: Literal["obsidian", "duckmain"] = Field(
         default="obsidian",
-        description="Тема оформления ('obsidian' | 'carplay')",
+        description="Тема оформления ('obsidian' | 'duckmain')",
     )
     display: DisplayConfig = Field(default_factory=DisplayConfig)
     layout: LayoutConfig = Field(default_factory=LayoutConfig)
@@ -200,7 +200,24 @@ class AppConfig(BaseModel):
     telemetry: TelemetryConfig = Field(default_factory=TelemetryConfig)
     audio: AudioConfig = Field(default_factory=AudioConfig)
     peripherals: PeripheralsConfig = Field(default_factory=PeripheralsConfig)
-    dockplay: DockPlayConfig = Field(default_factory=DockPlayConfig)
+    duckmain: DuckMainConfig = Field(default_factory=DuckMainConfig)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _migrate_legacy_carplay_dockplay(cls, data: Any) -> Any:
+        """Миграция устаревших ключей dockplay/carplay -> duckmain при загрузке старого config.json."""
+        if not isinstance(data, dict):
+            return data
+        migrated = dict(data)
+        if "dockplay" in migrated:
+            legacy_section = migrated.pop("dockplay")
+            if "duckmain" not in migrated:
+                migrated["duckmain"] = legacy_section
+        if migrated.get("ui_shell_mode") == "carplay":
+            migrated["ui_shell_mode"] = "duckmain"
+        if migrated.get("ui_theme") == "carplay":
+            migrated["ui_theme"] = "duckmain"
+        return migrated
 
 
 def _resolve_config_path(config_path: Path | str | None = None) -> Path:
@@ -269,7 +286,7 @@ __all__ = [
     "TelemetryConfig",
     "AudioConfig",
     "PeripheralsConfig",
-    "DockPlayConfig",
+    "DuckMainConfig",
     "AppConfig",
     "load_config",
     "save_config",

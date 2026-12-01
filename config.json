@@ -1,8 +1,8 @@
 {
   "language": "ru",
   "autostart": false,
-  "ui_shell_mode": "carplay",
-  "ui_theme": "carplay",
+  "ui_shell_mode": "duckmain",
+  "ui_theme": "duckmain",
   "display": {
     "screen_index": 1,
     "width": 1024,
@@ -139,7 +139,7 @@
     "categories": {},
     "hidden_devices": []
   },
-  "dockplay": {
+  "duckmain": {
     "dock_size_preset": "large",
     "default_start_view": "home",
     "pinned_dock_apps": [],

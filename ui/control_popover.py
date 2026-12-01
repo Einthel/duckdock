@@ -1,6 +1,6 @@
 """
-Всплывающая шторка быстрых действий ControlPopover для CarPlay Shell.
-Размещается внутри MainWindow рядом с верхней зоной CarPlayDock (x=88, y=12),
+Всплывающая шторка быстрых действий ControlPopover для DuckMain Shell.
+Размещается внутри MainWindow рядом с верхней зоной DuckMainDock (x=88, y=12),
 поверх workspace и под DimmerOverlay, без перехвата фокуса (Qt.NoFocus).
 """
 from __future__ import annotations
@@ -107,19 +107,19 @@ class ControlPopover(QFrame):
         self.apply_theme(theme_name)
 
     def apply_theme(self, theme_name: str) -> None:
-        """Применить QSS выбранной темы ('obsidian' | 'carplay')."""
+        """Применить QSS выбранной темы ('obsidian' | 'duckmain')."""
         self._theme_name = theme_name
         self.setStyleSheet(build_popover_qss(theme_name))
         self._sync_button_states()
 
     def retranslate_ui(self) -> None:
         """Обновить локализованные надписи шторки."""
-        self.lbl_title.setText(t("carplay.popover.title"))
-        dimmer_key = "carplay.popover.dimmer_active" if self._dimmer_active else "carplay.popover.dimmer"
-        lock_key = "carplay.popover.input_lock_active" if self._input_locked else "carplay.popover.input_lock"
+        self.lbl_title.setText(t("duckmain.popover.title"))
+        dimmer_key = "duckmain.popover.dimmer_active" if self._dimmer_active else "duckmain.popover.dimmer"
+        lock_key = "duckmain.popover.input_lock_active" if self._input_locked else "duckmain.popover.input_lock"
         self.btn_dimmer.setText(f"🌙  {t(dimmer_key)}")
         self.btn_input_lock.setText(f"🔒  {t(lock_key)}")
-        self.btn_settings.setText(f"⚙  {t('carplay.popover.settings')}")
+        self.btn_settings.setText(f"⚙  {t('duckmain.popover.settings')}")
         self.adjustSize()
 
     def _sync_button_states(self) -> None:

@@ -83,18 +83,18 @@ def test_dual_theme_palettes_and_qss():
     assert theme.RADIUS_SQUIRCLE_SM == 13
 
     obs = theme.get_theme("obsidian")
-    cp = theme.get_theme("carplay")
+    dm = theme.get_theme("duckmain")
     fallback = theme.get_theme("unknown_theme")
 
     assert isinstance(obs, theme.ThemePalette)
     assert obs.name == "obsidian"
     assert obs.is_glass is False
-    assert cp.name == "carplay"
-    assert cp.is_glass is True
+    assert dm.name == "duckmain"
+    assert dm.is_glass is True
     assert fallback == obs
 
     for builder in (theme.build_dock_qss, theme.build_popover_qss, theme.build_dashboard_card_qss):
-        for t_name in ("obsidian", "carplay"):
+        for t_name in ("obsidian", "duckmain"):
             qss = builder(t_name)
             assert ":hover" not in qss
             assert "44px" in qss or "56px" in qss or "22px" in qss

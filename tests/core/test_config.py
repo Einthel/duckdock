@@ -129,7 +129,7 @@ def test_load_nonexistent_config():
 
 
 @pytest.mark.unit
-def test_carplay_shell_config_and_tracked_app_defaults():
+def test_duckmain_shell_config_and_tracked_app_defaults():
     from core.config_schema import TrackedAppConfig
     from core.module_registry import HOME_MODULES, MODULES_BY_ID
 
@@ -156,3 +156,31 @@ def test_carplay_shell_config_and_tracked_app_defaults():
         "dashboard_toggle_requested",
     ):
         assert hasattr(bus, sig_name)
+
+
+@pytest.mark.unit
+def test_legacy_carplay_dockplay_config_migration(tmp_path):
+    legacy_path = tmp_path / "legacy_config.json"
+    legacy_path.write_text(
+        """{
+  "ui_shell_mode": "carplay",
+  "ui_theme": "carplay",
+  "dockplay": {
+    "dock_size_preset": "compact",
+    "default_start_view": "dashboard",
+    "pinned_dock_apps": ["media", "deck"],
+    "auto_hide_inactive_windows": false,
+    "strip_window_decorations": false
+  }
+}""",
+        encoding="utf-8",
+    )
+
+    cfg = load_config(legacy_path)
+    assert cfg.ui_shell_mode == "duckmain"
+    assert cfg.ui_theme == "duckmain"
+    assert cfg.duckmain.dock_size_preset == "compact"
+    assert cfg.duckmain.default_start_view == "dashboard"
+    assert cfg.duckmain.pinned_dock_apps == ["media", "deck"]
+    assert cfg.duckmain.auto_hide_inactive_windows is False
+    assert cfg.duckmain.strip_window_decorations is False

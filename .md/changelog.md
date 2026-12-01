@@ -2,8 +2,30 @@
 
 All notable changes to this project will be documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+The format is based on [Keep a Changelog](https://keepachangelog.com/en.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Changed
+
+- **Унификация оболочки под именем `DuckMain` (`.md/deck/duck_main.md`)**:
+  - **Ядро и конфигурация (`core/config_schema.py`, `core/module_registry.py`, `core/event_bus.py`, `core/theme.py`, `config.json`)**:
+    - `DockPlayConfig` переименован в `DuckMainConfig`, поле `AppConfig.dockplay` → `AppConfig.duckmain`, значения `ui_shell_mode` и `ui_theme` переведены с `"carplay"` на `"duckmain"`.
+    - Добавлен `@model_validator(mode="before")` `_migrate_legacy_carplay_dockplay` для прозрачной автомиграции старых `config.json` (`dockplay` → `duckmain`, `"carplay"` → `"duckmain"`).
+    - В `core/module_registry.py` и `core/event_bus.py` идентификатор модуля/вкладки и комментарии сигналов переведены на `"duckmain"`.
+    - В `core/theme.py` `THEME_CARPLAY` переименован в `THEME_DUCKMAIN` (`name="duckmain"`), QSS-селекторы `#carplay_dock` и `#carplay_home_view` обновлены на `#duckmain_dock` и `#duckmain_home_view`.
+  - **Локализация (`locales/ru.json`, `locales/en.json`)**:
+    - Пространства ключей `carplay.*` и `settings.center.dockplay.*` перенесены в `duckmain.*` и `settings.center.duckmain.*`, обновлены `tabs.duckmain`, `shell_mode_duckmain`, `ui_theme_duckmain` (100% паритет RU/EN).
+  - **UI-оболочка и Центр настроек (`ui/`, `modules/settings/center/`)**:
+    - `ui/carplay_dock.py` (`CarPlayDock`) перенесён в `ui/duckmain_dock.py` (`DuckMainDock`, `objectName="duckmain_dock"`).
+    - Обновлены `ui/home_view.py`, `ui/dashboard_view.py`, `ui/control_popover.py` и `ui/main_window.py` под `DuckMain` и ключи `duckmain.*`.
+    - `modules/settings/center/dockplay_tab.py` (`DockPlaySettingsTab`) перенесён в `modules/settings/center/duckmain_tab.py` (`DuckMainSettingsTab`), обновлены `general_tab.py` и `manager.py`.
+  - **Тестирование**: `tests/ui/test_carplay_dock.py` и `tests/ui/test_dockplay_settings_tab.py` перенесены в `tests/ui/test_duckmain_dock.py` и `tests/ui/test_duckmain_settings_tab.py`; добавлен тест миграции `test_legacy_carplay_dockplay_config_migration` в `tests/core/test_config.py`; обновлены все затронутые тесты (**660 passed**, `ruff check .` = 0).
+
+### Removed
+
+- Удалены устаревшие файлы `ui/carplay_dock.py`, `modules/settings/center/dockplay_tab.py`, `tests/ui/test_carplay_dock.py` и `tests/ui/test_dockplay_settings_tab.py`.
 
 ## [0.7.1] - 2026-12-01
 

@@ -1,5 +1,5 @@
 """
-Вкладка 7 Единого центра настроек: DockPlay (оболочка, левый док, окна и приложения).
+Вкладка 7 Единого центра настроек: DuckMain (оболочка, левый док, окна и приложения).
 """
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
 
 from core.config_schema import (
     AppConfig,
-    DockPlayConfig,
+    DuckMainConfig,
     TrackedAppConfig,
     load_config,
     save_config,
@@ -37,8 +37,8 @@ from core.i18n import t
 from core.settings_base import BaseSettingsTab, disable_wheel_on_inputs
 
 
-class DockPlaySettingsTab(BaseSettingsTab):
-    """Вкладка настроек оболочки CarPlay, левого дока, тайлинга окон и TrackedApps."""
+class DuckMainSettingsTab(BaseSettingsTab):
+    """Вкладка настроек оболочки DuckMain, левого дока, тайлинга окон и TrackedApps."""
 
     def __init__(
         self,
@@ -82,14 +82,14 @@ class DockPlaySettingsTab(BaseSettingsTab):
         self.lbl_shell_mode = QLabel(self.grp_shell)
         self.cmb_shell_mode = QComboBox(self.grp_shell)
         self.cmb_shell_mode.addItem("Classic Sidebar", "classic")
-        self.cmb_shell_mode.addItem("CarPlay Shell", "carplay")
+        self.cmb_shell_mode.addItem("DuckMain Shell", "duckmain")
         self.cmb_shell_mode.currentIndexChanged.connect(self._mark_dirty)
         shell_left.addRow(self.lbl_shell_mode, self.cmb_shell_mode)
 
         self.lbl_ui_theme = QLabel(self.grp_shell)
         self.cmb_ui_theme = QComboBox(self.grp_shell)
         self.cmb_ui_theme.addItem("Dark Obsidian v2", "obsidian")
-        self.cmb_ui_theme.addItem("CarPlay / iOS Style", "carplay")
+        self.cmb_ui_theme.addItem("DuckMain Style", "duckmain")
         self.cmb_ui_theme.currentIndexChanged.connect(self._mark_dirty)
         shell_left.addRow(self.lbl_ui_theme, self.cmb_ui_theme)
 
@@ -196,18 +196,18 @@ class DockPlaySettingsTab(BaseSettingsTab):
             if theme_idx >= 0:
                 self.cmb_ui_theme.setCurrentIndex(theme_idx)
 
-            dp = cfg.dockplay
-            size_idx = self.cmb_dock_size.findData(dp.dock_size_preset)
+            dm = cfg.duckmain
+            size_idx = self.cmb_dock_size.findData(dm.dock_size_preset)
             if size_idx >= 0:
                 self.cmb_dock_size.setCurrentIndex(size_idx)
 
-            view_idx = self.cmb_start_view.findData(dp.default_start_view)
+            view_idx = self.cmb_start_view.findData(dm.default_start_view)
             if view_idx >= 0:
                 self.cmb_start_view.setCurrentIndex(view_idx)
 
-            self.txt_pinned_apps.setText(", ".join(dp.pinned_dock_apps))
-            self.chk_auto_hide_inactive.setChecked(bool(dp.auto_hide_inactive_windows))
-            self.chk_strip_decorations.setChecked(bool(dp.strip_window_decorations))
+            self.txt_pinned_apps.setText(", ".join(dm.pinned_dock_apps))
+            self.chk_auto_hide_inactive.setChecked(bool(dm.auto_hide_inactive_windows))
+            self.chk_strip_decorations.setChecked(bool(dm.strip_window_decorations))
 
             self.tbl_tracked.setRowCount(0)
             for app in cfg.tracked_apps:
@@ -292,7 +292,7 @@ class DockPlaySettingsTab(BaseSettingsTab):
             return
         file_path, _ = QFileDialog.getOpenFileName(
             self,
-            t("settings.center.dockplay.select_exe_title"),
+            t("settings.center.duckmain.select_exe_title"),
             "",
             "Executables (*.exe);;All Files (*.*)",
         )
@@ -319,7 +319,7 @@ class DockPlaySettingsTab(BaseSettingsTab):
             return
         file_path, _ = QFileDialog.getOpenFileName(
             self,
-            t("settings.center.dockplay.select_icon_title"),
+            t("settings.center.duckmain.select_icon_title"),
             "",
             "Icons (*.png *.ico *.svg);;All Files (*.*)",
         )
@@ -424,7 +424,7 @@ class DockPlaySettingsTab(BaseSettingsTab):
         )
 
         pinned_raw = [p.strip() for p in self.txt_pinned_apps.text().split(",") if p.strip()]
-        dockplay_cfg = DockPlayConfig(
+        duckmain_cfg = DuckMainConfig(
             dock_size_preset=dock_size_preset,
             default_start_view=self.cmb_start_view.currentData() or "home",
             pinned_dock_apps=pinned_raw,
@@ -438,12 +438,12 @@ class DockPlaySettingsTab(BaseSettingsTab):
                 "ui_theme": self.cmb_ui_theme.currentData() or "obsidian",
                 "layout": new_layout,
                 "tracked_apps": tracked,
-                "dockplay": dockplay_cfg,
+                "duckmain": duckmain_cfg,
             }
         )
 
     def apply_changes(self) -> bool:
-        """Перечитать актуальный config.json, применить секцию DockPlay и опубликовать события."""
+        """Перечитать актуальный config.json, применить секцию DuckMain и опубликовать события."""
         prev_shell_mode = self._config.ui_shell_mode
         prev_theme = self._config.ui_theme
 
@@ -466,28 +466,28 @@ class DockPlaySettingsTab(BaseSettingsTab):
         self._load_from_config(self._config)
 
     def retranslate_ui(self) -> None:
-        self.grp_shell.setTitle(t("settings.center.dockplay.shell_section"))
+        self.grp_shell.setTitle(t("settings.center.duckmain.shell_section"))
         self.lbl_shell_mode.setText(t("settings.center.general.shell_mode"))
         self.cmb_shell_mode.setItemText(0, t("settings.center.general.shell_mode_classic"))
-        self.cmb_shell_mode.setItemText(1, t("settings.center.general.shell_mode_carplay"))
+        self.cmb_shell_mode.setItemText(1, t("settings.center.general.shell_mode_duckmain"))
         self.lbl_ui_theme.setText(t("settings.center.general.ui_theme"))
         self.cmb_ui_theme.setItemText(0, t("settings.center.general.ui_theme_obsidian"))
-        self.cmb_ui_theme.setItemText(1, t("settings.center.general.ui_theme_carplay"))
+        self.cmb_ui_theme.setItemText(1, t("settings.center.general.ui_theme_duckmain"))
 
-        self.lbl_dock_size.setText(t("settings.center.dockplay.dock_size"))
-        self.cmb_dock_size.setItemText(0, t("settings.center.dockplay.dock_size_large"))
-        self.cmb_dock_size.setItemText(1, t("settings.center.dockplay.dock_size_compact"))
+        self.lbl_dock_size.setText(t("settings.center.duckmain.dock_size"))
+        self.cmb_dock_size.setItemText(0, t("settings.center.duckmain.dock_size_large"))
+        self.cmb_dock_size.setItemText(1, t("settings.center.duckmain.dock_size_compact"))
 
-        self.lbl_start_view.setText(t("settings.center.dockplay.start_view"))
-        self.cmb_start_view.setItemText(0, t("settings.center.dockplay.start_view_home"))
-        self.cmb_start_view.setItemText(1, t("settings.center.dockplay.start_view_dashboard"))
+        self.lbl_start_view.setText(t("settings.center.duckmain.start_view"))
+        self.cmb_start_view.setItemText(0, t("settings.center.duckmain.start_view_home"))
+        self.cmb_start_view.setItemText(1, t("settings.center.duckmain.start_view_dashboard"))
 
-        self.lbl_pinned_apps.setText(t("settings.center.dockplay.pinned_apps"))
-        self.txt_pinned_apps.setPlaceholderText(t("settings.center.dockplay.pinned_apps_placeholder"))
+        self.lbl_pinned_apps.setText(t("settings.center.duckmain.pinned_apps"))
+        self.txt_pinned_apps.setPlaceholderText(t("settings.center.duckmain.pinned_apps_placeholder"))
 
-        self.grp_windows.setTitle(t("settings.center.dockplay.windows_section"))
-        self.chk_auto_hide_inactive.setText(t("settings.center.dockplay.auto_hide_inactive"))
-        self.chk_strip_decorations.setText(t("settings.center.dockplay.strip_decorations"))
+        self.grp_windows.setTitle(t("settings.center.duckmain.windows_section"))
+        self.chk_auto_hide_inactive.setText(t("settings.center.duckmain.auto_hide_inactive"))
+        self.chk_strip_decorations.setText(t("settings.center.duckmain.strip_decorations"))
 
         self.grp_tracked.setTitle(t("settings.center.general.tracked_apps_title"))
         self.tbl_tracked.setHorizontalHeaderLabels([
@@ -497,15 +497,15 @@ class DockPlaySettingsTab(BaseSettingsTab):
             t("settings.center.general.col_auto_tile"),
             t("settings.center.general.col_exe_path"),
             t("settings.center.general.col_show_on_home"),
-            t("settings.center.dockplay.col_pin_to_dock"),
-            t("settings.center.dockplay.col_launch_on_click"),
+            t("settings.center.duckmain.col_pin_to_dock"),
+            t("settings.center.duckmain.col_launch_on_click"),
         ])
         self.btn_add_app.setText(t("settings.center.general.add_app"))
         self.btn_remove_app.setText(t("settings.center.general.remove_app"))
-        self.btn_browse_exe.setText(t("settings.center.dockplay.browse_exe"))
-        self.btn_browse_icon.setText(t("settings.center.dockplay.browse_icon"))
-        self.btn_move_up.setToolTip(t("settings.center.dockplay.move_up"))
-        self.btn_move_down.setToolTip(t("settings.center.dockplay.move_down"))
+        self.btn_browse_exe.setText(t("settings.center.duckmain.browse_exe"))
+        self.btn_browse_icon.setText(t("settings.center.duckmain.browse_icon"))
+        self.btn_move_up.setToolTip(t("settings.center.duckmain.move_up"))
+        self.btn_move_down.setToolTip(t("settings.center.duckmain.move_down"))
 
 
-__all__ = ["DockPlaySettingsTab"]
+__all__ = ["DuckMainSettingsTab"]

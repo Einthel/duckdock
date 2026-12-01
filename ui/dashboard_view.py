@@ -1,10 +1,10 @@
 """
-CarPlay Dashboard Split View (944x600 px) для DuckDock.
+DuckMain Dashboard Split View (944x600 px) для DuckDock.
 Содержит разделённый экран (55% / 45%) с живыми виджетами:
 - Now Playing (левая панель: обложка, трек, управление, аудиовыход)
 - Quick Deck 2x2 (правая верхняя карточка: топ-4 макроса активного профиля)
 - Telemetry & Peripherals (правая нижняя карточка: температуры CPU/GPU и заряд устройств)
-Поддерживает Dual-Theme (Obsidian / CarPlay), горизонтальный свайп в HomeView,
+Поддерживает Dual-Theme (Obsidian / DuckMain), горизонтальный свайп в HomeView,
 реактивную локализацию (retranslate_ui) и безопасную очистку сигналов (cleanup).
 """
 from __future__ import annotations
@@ -389,10 +389,10 @@ class NowPlayingCard(QFrame):
 
         if title:
             self.lbl_title.setText(title)
-            self.lbl_artist.setText(artist or (t("carplay.dashboard.playing") if is_playing else t("carplay.dashboard.paused")))
+            self.lbl_artist.setText(artist or (t("duckmain.dashboard.playing") if is_playing else t("duckmain.dashboard.paused")))
         else:
-            self.lbl_title.setText(t("carplay.dashboard.no_media"))
-            self.lbl_artist.setText(t("carplay.dashboard.no_media_hint"))
+            self.lbl_title.setText(t("duckmain.dashboard.no_media"))
+            self.lbl_artist.setText(t("duckmain.dashboard.no_media_hint"))
 
         if source_app:
             self.lbl_source.setText(source_app)
@@ -425,11 +425,11 @@ class NowPlayingCard(QFrame):
         self.lbl_cover.setText("🎵")
 
     def _render_audio_button(self) -> None:
-        dev = self._device_name or t("carplay.dashboard.audio_default")
+        dev = self._device_name or t("duckmain.dashboard.audio_default")
         dev_short = dev if len(dev) <= 26 else f"{dev[:24]}…"
         icon = "🔇" if self._is_muted else "🔊"
-        vol_suffix = t("carplay.dashboard.audio_mute") if self._is_muted else f"{int(round(self._volume_level * 100))}%"
-        label = t("carplay.dashboard.audio_output", device=dev_short)
+        vol_suffix = t("duckmain.dashboard.audio_mute") if self._is_muted else f"{int(round(self._volume_level * 100))}%"
+        label = t("duckmain.dashboard.audio_output", device=dev_short)
         self.btn_audio_output.setText(f"{icon}  {label}  •  {vol_suffix}")
 
     def mousePressEvent(self, event) -> None:
@@ -446,12 +446,12 @@ class NowPlayingCard(QFrame):
         super().mouseReleaseEvent(event)
 
     def retranslate_ui(self) -> None:
-        self.lbl_card_title.setText(t("carplay.dashboard.now_playing_title"))
-        self.btn_open_media.setText(f"{t('carplay.dashboard.open_media')} ›")
-        self.btn_prev.setToolTip(t("carplay.dashboard.prev_tooltip"))
-        self.btn_play_pause.setToolTip(t("carplay.dashboard.play_pause_tooltip"))
-        self.btn_next.setToolTip(t("carplay.dashboard.next_tooltip"))
-        self.btn_audio_output.setToolTip(t("carplay.dashboard.audio_switch_tooltip"))
+        self.lbl_card_title.setText(t("duckmain.dashboard.now_playing_title"))
+        self.btn_open_media.setText(f"{t('duckmain.dashboard.open_media')} ›")
+        self.btn_prev.setToolTip(t("duckmain.dashboard.prev_tooltip"))
+        self.btn_play_pause.setToolTip(t("duckmain.dashboard.play_pause_tooltip"))
+        self.btn_next.setToolTip(t("duckmain.dashboard.next_tooltip"))
+        self.btn_audio_output.setToolTip(t("duckmain.dashboard.audio_switch_tooltip"))
         self._render_media()
         self._render_audio_button()
 
@@ -564,7 +564,7 @@ class QuickDeckCard(QFrame):
             cfg = self._buttons_cfg[idx]
             if cfg is None or (not cfg.title and not cfg.icon):
                 btn.setIcon(QIcon())
-                btn.setText(f"— {t('carplay.dashboard.quick_deck_empty')} {idx + 1}")
+                btn.setText(f"— {t('duckmain.dashboard.quick_deck_empty')} {idx + 1}")
                 btn.setEnabled(False)
                 _set_widget_state(btn, "empty", "true")
                 _set_widget_state(btn, "state", "idle")
@@ -620,8 +620,8 @@ class QuickDeckCard(QFrame):
             pass
 
     def retranslate_ui(self) -> None:
-        self.lbl_title.setText(t("carplay.dashboard.quick_deck_title"))
-        self.btn_open_deck.setText(f"{t('carplay.dashboard.quick_deck_open')} ›")
+        self.lbl_title.setText(t("duckmain.dashboard.quick_deck_title"))
+        self.btn_open_deck.setText(f"{t('duckmain.dashboard.quick_deck_open')} ›")
         self._render_slots()
 
     def cleanup(self) -> None:
@@ -769,7 +769,7 @@ class TelemetryPeripheralsCard(QFrame):
     def _render_temps(self) -> None:
         for lbl, val in ((self.lbl_cpu_val, self._cpu_temp), (self.lbl_gpu_val, self._gpu_temp)):
             if val is None:
-                lbl.setText(t("carplay.dashboard.temp_na"))
+                lbl.setText(t("duckmain.dashboard.temp_na"))
                 _set_widget_state(lbl, "state", "ok")
             else:
                 iv = int(round(val))
@@ -820,17 +820,17 @@ class TelemetryPeripheralsCard(QFrame):
         super().mouseReleaseEvent(event)
 
     def retranslate_ui(self) -> None:
-        self.lbl_title.setText(t("carplay.dashboard.telemetry_title"))
-        self.btn_open_sensors.setText(f"{t('carplay.dashboard.telemetry_open')} ›")
-        self.lbl_cpu_caption.setText(t("carplay.dashboard.cpu_label"))
-        self.lbl_gpu_caption.setText(t("carplay.dashboard.gpu_label"))
-        self.lbl_periph_empty.setText(t("carplay.dashboard.no_peripherals"))
+        self.lbl_title.setText(t("duckmain.dashboard.telemetry_title"))
+        self.btn_open_sensors.setText(f"{t('duckmain.dashboard.telemetry_open')} ›")
+        self.lbl_cpu_caption.setText(t("duckmain.dashboard.cpu_label"))
+        self.lbl_gpu_caption.setText(t("duckmain.dashboard.gpu_label"))
+        self.lbl_periph_empty.setText(t("duckmain.dashboard.no_peripherals"))
         self._render_temps()
         self._render_peripherals()
 
 
 class DashboardView(TouchModuleView):
-    """CarPlay Dashboard Split View (55% Now Playing / 45% Quick Deck + Telemetry)."""
+    """DuckMain Dashboard Split View (55% Now Playing / 45% Quick Deck + Telemetry)."""
 
     def __init__(
         self,
@@ -841,7 +841,7 @@ class DashboardView(TouchModuleView):
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(parent)
-        self.setObjectName("carplay_dashboard_view")
+        self.setObjectName("duckmain_dashboard_view")
         self.setAttribute(Qt.WA_AcceptTouchEvents, True)
 
         self._config: AppConfig = config or AppConfig()

@@ -1,5 +1,5 @@
 """
-Тесты для CarPlayDock, ControlPopover и горячего переключения Classic <-> CarPlay в MainWindow.
+Тесты для DuckMainDock, ControlPopover и горячего переключения Classic <-> DuckMain в MainWindow.
 """
 from unittest.mock import patch
 
@@ -11,14 +11,14 @@ from PySide6.QtWidgets import QPushButton
 from core.config import AppConfig
 from core.event_bus import bus
 from core.theme import TOUCH_MIN_SIZE
-from ui.carplay_dock import MAX_MRU_SLOTS, CarPlayDock
 from ui.control_popover import ControlPopover
+from ui.duckmain_dock import MAX_MRU_SLOTS, DuckMainDock
 from ui.main_window import MainWindow
 
 
 @pytest.mark.unit
-def test_carplay_dock_invariants_and_mru(qapp):
-    dock = CarPlayDock(theme_name="obsidian")
+def test_duckmain_dock_invariants_and_mru(qapp):
+    dock = DuckMainDock(theme_name="obsidian")
     assert dock.width() == 104
     assert dock.btn_status.width() == 88
     assert dock.btn_status.height() == 86
@@ -53,8 +53,8 @@ def test_carplay_dock_invariants_and_mru(qapp):
 
 
 @pytest.mark.unit
-def test_carplay_dock_status_indicators_and_home_toggle(qapp):
-    dock = CarPlayDock(theme_name="carplay")
+def test_duckmain_dock_status_indicators_and_home_toggle(qapp):
+    dock = DuckMainDock(theme_name="duckmain")
     home_events = []
     dash_events = []
     bus.home_requested.connect(lambda: home_events.append(True))
@@ -141,7 +141,7 @@ def test_control_popover_actions_and_autoclose(qapp):
         qapp.sendEvent(host, evt)
         assert popover.isHidden()
 
-        popover.apply_theme("carplay")
+        popover.apply_theme("duckmain")
         popover.retranslate_ui()
     finally:
         popover.cleanup()
@@ -161,18 +161,18 @@ def test_main_window_shell_mode_hot_switching(qapp):
         assert win.left_dock_stack.currentWidget() is win.sidebar
         assert win.control_popover.isHidden()
 
-        # Горячее переключение Classic -> CarPlay
-        bus.shell_mode_changed.emit("carplay")
-        assert win.config.ui_shell_mode == "carplay"
-        assert win.left_dock_stack.currentWidget() is win.carplay_dock
+        # Горячее переключение Classic -> DuckMain
+        bus.shell_mode_changed.emit("duckmain")
+        assert win.config.ui_shell_mode == "duckmain"
+        assert win.left_dock_stack.currentWidget() is win.duckmain_dock
 
         # Открытие ControlPopover по клику на статус-бар
-        win.carplay_dock.btn_status.click()
+        win.duckmain_dock.btn_status.click()
         assert not win.control_popover.isHidden()
 
         # Переключение темы
-        bus.theme_changed.emit("carplay")
-        assert win.config.ui_theme == "carplay"
+        bus.theme_changed.emit("duckmain")
+        assert win.config.ui_theme == "duckmain"
 
         # Переключение обратно в Classic скрывает ControlPopover
         bus.shell_mode_changed.emit("classic")
@@ -267,8 +267,8 @@ def test_control_popover_event_filter_ignores_qwindow_and_checks_global_coords(q
 
 
 @pytest.mark.unit
-def test_carplay_dock_push_mru_stable_order_and_in_place_eviction(qapp):
-    dock = CarPlayDock(theme_name="obsidian")
+def test_duckmain_dock_push_mru_stable_order_and_in_place_eviction(qapp):
+    dock = DuckMainDock(theme_name="obsidian")
     try:
         # Неполный стек: новое приложение добавляется в конец
         dock.set_mru_apps(["media", "deck"])

@@ -1,5 +1,5 @@
 """
-Тесты для CarPlay Dashboard Split View (ui/dashboard_view.py) и интеграции в MainWindow:
+Тесты для DuckMain Dashboard Split View (ui/dashboard_view.py) и интеграции в MainWindow:
 - инварианты Qt.NoFocus, TOUCH_MIN_SIZE >= 44, отсутствие :hover, Dual-Theme и retranslate_ui()
 - NowPlayingCard (media_state_changed, playback_device_changed, master_volume_changed, транспорт и аудиовыход)
 - QuickDeckCard (2x2 макросы, deck_page_changed, DeckActionDispatcher)
@@ -57,7 +57,7 @@ def _make_deck_config() -> DeckRootConfig:
 @pytest.mark.unit
 def test_dashboard_view_invariants_theme_and_retranslate(qapp):
     I18nManager().set_language("ru")
-    view = DashboardView(config=AppConfig(ui_shell_mode="carplay", ui_theme="carplay"))
+    view = DashboardView(config=AppConfig(ui_shell_mode="duckmain", ui_theme="duckmain"))
     try:
         assert view.focusPolicy() == Qt.NoFocus
         qss = view.dashboard_root.styleSheet()
@@ -213,7 +213,7 @@ def test_dashboard_swipe_left_and_cleanup_no_leaks(qapp):
 
         bus.media_state_changed.emit({"title": "After Cleanup", "is_playing": True})
         bus.sensors_updated.emit({"cpu_temp": 99.0})
-        bus.theme_changed.emit("carplay")
+        bus.theme_changed.emit("duckmain")
         assert view.now_playing_card.lbl_title.text() != "After Cleanup"
         assert view.telemetry_card.lbl_cpu_val.text() != "99°C"
     finally:
@@ -223,7 +223,7 @@ def test_dashboard_swipe_left_and_cleanup_no_leaks(qapp):
 
 @pytest.mark.unit
 def test_main_window_dashboard_toggle_and_cleanup(qapp):
-    cfg = AppConfig(ui_shell_mode="carplay", ui_theme="carplay")
+    cfg = AppConfig(ui_shell_mode="duckmain", ui_theme="duckmain")
     with (
         patch("ui.main_window.FocusGuardian.start_hook"),
         patch("ui.main_window.FocusGuardian.enable_stealth_window_style"),
@@ -236,11 +236,11 @@ def test_main_window_dashboard_toggle_and_cleanup(qapp):
             assert win.workspace_host.currentWidget() is win.page_home
             bus.dashboard_toggle_requested.emit()
             assert win.workspace_host.currentWidget() is win.page_dashboard
-            assert win.carplay_dock._workspace_mode == "dashboard"
+            assert win.duckmain_dock._workspace_mode == "dashboard"
 
             bus.dashboard_toggle_requested.emit()
             assert win.workspace_host.currentWidget() is win.page_home
-            assert win.carplay_dock._workspace_mode == "home"
+            assert win.duckmain_dock._workspace_mode == "home"
         finally:
             win.close()
             assert win.page_dashboard._is_cleaned_up is True

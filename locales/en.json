@@ -838,7 +838,7 @@
         "audio": "Audio Devices & Microphone",
         "general": "General Settings",
         "peripherals": "Wireless Peripherals",
-        "dockplay": "DockPlay (Shell & Apps)"
+        "duckmain": "DuckMain (Shell & Apps)"
       },
       "actions": {
         "apply": "Apply",
@@ -878,10 +878,10 @@
         "display_focus_section": "Display, Geometry & Focus",
         "shell_mode": "Shell Mode:",
         "shell_mode_classic": "Classic Sidebar",
-        "shell_mode_carplay": "CarPlay Shell",
+        "shell_mode_duckmain": "DuckMain Shell",
         "ui_theme": "UI Theme:",
         "ui_theme_obsidian": "Dark Obsidian v2",
-        "ui_theme_carplay": "CarPlay / iOS Style"
+        "ui_theme_duckmain": "DuckMain Style"
       },
       "audio": {
         "output_section": "Output Devices (eRender)",
@@ -956,12 +956,12 @@
         "move_up": "↑ Move Up",
         "move_down": "↓ Move Down"
       },
-      "dockplay": {
+      "duckmain": {
         "shell_section": "Shell & Left Dock",
         "dock_size": "Left Dock Size:",
         "dock_size_large": "Large (104 px)",
         "dock_size_compact": "Compact (80 px)",
-        "start_view": "CarPlay Start View:",
+        "start_view": "DuckMain Start View:",
         "start_view_home": "Home Grid",
         "start_view_dashboard": "Dashboard Split",
         "pinned_apps": "Pinned Dock Slots:",
@@ -1067,7 +1067,7 @@
       "no_devices": "No devices detected yet. Click Refresh."
     }
   },
-  "carplay": {
+  "duckmain": {
     "dock": {
       "status_tooltip": "Control Center (Dimmer, Input Lock, Settings)",
       "home_tooltip": "Home Screen",

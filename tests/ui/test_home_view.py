@@ -34,11 +34,11 @@ def _make_apps(count: int) -> list[TrackedAppConfig]:
 @pytest.mark.unit
 def test_home_view_invariants_and_squircle_geometry(qapp):
     cfg = AppConfig(
-        ui_shell_mode="carplay",
-        ui_theme="carplay",
+        ui_shell_mode="duckmain",
+        ui_theme="duckmain",
         tracked_apps=_make_apps(2),
     )
-    view = HomeView(config=cfg, theme_name="carplay")
+    view = HomeView(config=cfg, theme_name="duckmain")
     try:
         assert view.focusPolicy() == Qt.NoFocus
         buttons = view.findChildren(QPushButton)
@@ -75,7 +75,7 @@ def test_home_view_pagination_swipe_and_live_badges(qapp):
             show_on_home=False,
         )
     ]
-    cfg = AppConfig(ui_shell_mode="carplay", ui_theme="obsidian", tracked_apps=apps)
+    cfg = AppConfig(ui_shell_mode="duckmain", ui_theme="obsidian", tracked_apps=apps)
     view = HomeView(config=cfg)
 
     dash_hits = []
@@ -168,10 +168,10 @@ def test_home_view_pagination_swipe_and_live_badges(qapp):
 
 
 @pytest.mark.unit
-def test_main_window_carplay_home_launch_and_hide_tracked_apps(qapp):
+def test_main_window_duckmain_home_launch_and_hide_tracked_apps(qapp):
     cfg = AppConfig(
-        ui_shell_mode="carplay",
-        ui_theme="carplay",
+        ui_shell_mode="duckmain",
+        ui_theme="duckmain",
         tracked_apps=[
             TrackedAppConfig(
                 name="Spotify",
@@ -194,7 +194,7 @@ def test_main_window_carplay_home_launch_and_hide_tracked_apps(qapp):
         win = MainWindow(cfg)
 
     try:
-        # В режиме CarPlay стартовый экран — HomeView
+        # В режиме DuckMain стартовый экран — HomeView
         assert win.workspace_host.currentWidget() is win.page_home
 
         # Запуск отсутствующего процесса с exe_path -> subprocess.Popen

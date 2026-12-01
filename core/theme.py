@@ -307,11 +307,11 @@ TOUCH_PANEL_BASE_QSS = (
 
 
 # ==============================================================================
-# 7. Dual-Theme архитектура (Dark Obsidian v2 + CarPlay / iOS Style)
+# 7. Dual-Theme архитектура (Dark Obsidian v2 + DuckMain Style)
 # ==============================================================================
 @dataclass(frozen=True)
 class ThemePalette:
-    """Палитра оформления оболочки DuckDock (Obsidian / CarPlay)."""
+    """Палитра оформления оболочки DuckDock (Obsidian / DuckMain)."""
 
     name: str
     surface_0: str
@@ -374,8 +374,8 @@ THEME_OBSIDIAN = ThemePalette(
     is_glass=False,
 )
 
-THEME_CARPLAY = ThemePalette(
-    name="carplay",
+THEME_DUCKMAIN = ThemePalette(
+    name="duckmain",
     surface_0="#0a0e1a",
     surface_1="rgba(15, 20, 31, 0.78)",
     surface_2="rgba(26, 34, 54, 0.82)",
@@ -410,12 +410,12 @@ THEME_CARPLAY = ThemePalette(
 
 THEMES: Dict[str, ThemePalette] = {
     "obsidian": THEME_OBSIDIAN,
-    "carplay": THEME_CARPLAY,
+    "duckmain": THEME_DUCKMAIN,
 }
 
 
 def get_theme(theme_name: str = "obsidian") -> ThemePalette:
-    """Вернуть палитру по имени ('obsidian' | 'carplay') с фоллбеком на obsidian."""
+    """Вернуть палитру по имени ('obsidian' | 'duckmain') с фоллбеком на obsidian."""
     return THEMES.get(theme_name, THEME_OBSIDIAN)
 
 
@@ -424,10 +424,10 @@ def _resolve_palette(theme: ThemePalette | str) -> ThemePalette:
 
 
 def build_dock_qss(theme: ThemePalette | str = "obsidian") -> str:
-    """Сгенерировать QSS для левого CarPlayDock (104x600 px) без sticky :hover."""
+    """Сгенерировать QSS для левого DuckMainDock (104x600 px) без sticky :hover."""
     pal = _resolve_palette(theme)
     return f"""
-QFrame#carplay_dock {{
+QFrame#duckmain_dock {{
     background-color: {pal.dock_bg};
     border-right: 1px solid {pal.dock_border};
 }}
@@ -553,7 +553,7 @@ def build_home_qss(theme: ThemePalette | str = "obsidian") -> str:
     """Сгенерировать QSS для рабочего стола HomeView (4x2 сквирклы) без sticky :hover."""
     pal = _resolve_palette(theme)
     return f"""
-QWidget#carplay_home_view {{
+QWidget#duckmain_home_view {{
     background: {pal.wallpaper_gradient};
 }}
 QWidget#home_pager_page {{
@@ -633,7 +633,7 @@ __all__ = [
     "TOUCH_PANEL_BASE_QSS",
     "ThemePalette",
     "THEME_OBSIDIAN",
-    "THEME_CARPLAY",
+    "THEME_DUCKMAIN",
     "THEMES",
     "get_theme",
     "build_dock_qss",

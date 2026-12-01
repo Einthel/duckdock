@@ -31,7 +31,7 @@ from modules.media.view import YouTubeView
 from modules.peripherals.models import PeripheralsConfig as PeripheralsModuleConfig
 from modules.peripherals.service import PeripheralsService
 from modules.peripherals.settings_tab import PeripheralsSettingsTab
-from modules.settings.center.dockplay_tab import DockPlaySettingsTab
+from modules.settings.center.duckmain_tab import DuckMainSettingsTab
 from modules.settings.center.manager import SettingsCenterManager
 from core.config_schema import AppConfig
 from core.module_registry import MODULES_BY_ID, SIDEBAR_MODULES
@@ -43,7 +43,7 @@ from core.theme import (
 )
 from modules.telemetry.settings_tab import TelemetrySettingsTab
 from modules.telemetry.view import SensorsView
-from ui.carplay_dock import CarPlayDock
+from ui.duckmain_dock import DuckMainDock
 from ui.control_popover import ControlPopover
 from ui.dashboard_view import DashboardView
 from ui.dimmer_overlay import DimmerOverlay
@@ -92,7 +92,7 @@ class MainWindow(QMainWindow):
         SettingsCenterManager.register_tab_factory("deck", lambda: DeckSettingsTab())
         SettingsCenterManager.register_tab_factory("audio", lambda: AudioSettingsTab())
         SettingsCenterManager.register_tab_factory("peripherals", lambda: PeripheralsSettingsTab())
-        SettingsCenterManager.register_tab_factory("dockplay", lambda: DockPlaySettingsTab())
+        SettingsCenterManager.register_tab_factory("duckmain", lambda: DuckMainSettingsTab())
 
         # Позиционирование на второй монитор
         self.reposition_to_subscreen()
@@ -171,7 +171,7 @@ class MainWindow(QMainWindow):
         self.root_layout.setContentsMargins(0, 0, 0, 0)
         self.root_layout.setSpacing(0)
 
-        # 1. Левый док (dock_width x 600): Classic SidebarDock <-> CarPlayDock
+        # 1. Левый док (dock_width x 600): Classic SidebarDock <-> DuckMainDock
         dock_width = self._resolve_dock_width(self.config)
         self.left_dock_stack = QStackedWidget(self)
         self.left_dock_stack.setObjectName("left_dock_stack")
@@ -183,13 +183,13 @@ class MainWindow(QMainWindow):
         self.sidebar.setAttribute(Qt.WA_AcceptTouchEvents, True)
         self.left_dock_stack.addWidget(self.sidebar)
 
-        self.carplay_dock = CarPlayDock(
+        self.duckmain_dock = DuckMainDock(
             theme_name=self.config.ui_theme,
             dock_width=dock_width,
             parent=self,
         )
-        self.carplay_dock.status_clicked.connect(self._on_carplay_status_clicked)
-        self.left_dock_stack.addWidget(self.carplay_dock)
+        self.duckmain_dock.status_clicked.connect(self._on_duckmain_status_clicked)
+        self.left_dock_stack.addWidget(self.duckmain_dock)
 
         self.root_layout.addWidget(self.left_dock_stack)
 
@@ -233,7 +233,7 @@ class MainWindow(QMainWindow):
 
         self.workspace_host.addWidget(self.workspace)
 
-        # Рабочий стол CarPlay (HomeView 4x2) и Dashboard (Split View)
+        # Рабочий стол DuckMain (HomeView 4x2) и Dashboard (Split View)
         self.page_home = HomeView(config=self.config, theme_name=self.config.ui_theme, parent=self.workspace_host)
         self.workspace_host.addWidget(self.page_home)
 
@@ -246,7 +246,7 @@ class MainWindow(QMainWindow):
 
         self.root_layout.addWidget(self.workspace_host)
 
-        # 3. Шторка быстрых действий CarPlay (над workspace, под dimmer)
+        # 3. Шторка быстрых действий DuckMain (над workspace, под dimmer)
         self.control_popover = ControlPopover(
             theme_name=self.config.ui_theme,
             dock_width=dock_width,
@@ -260,10 +260,10 @@ class MainWindow(QMainWindow):
 
         # 5. Первичная инициализация локализации, режима оболочки и динамических вкладок
         self.sidebar.retranslate_ui()
-        self.carplay_dock.retranslate_ui()
+        self.duckmain_dock.retranslate_ui()
         self.control_popover.retranslate_ui()
-        self._apply_dockplay_config(self.config)
-        self.carplay_dock.set_workspace_mode(self.config.dockplay.default_start_view)
+        self._apply_duckmain_config(self.config)
+        self.duckmain_dock.set_workspace_mode(self.config.duckmain.default_start_view)
         self._apply_shell_mode(self.config.ui_shell_mode)
         self._sync_dynamic_app_tabs()
 
@@ -325,7 +325,7 @@ class MainWindow(QMainWindow):
         if hasattr(self, "dimmer"):
             self.dimmer.raise_()
 
-        if hasattr(self, "carplay_dock"):
+        if hasattr(self, "duckmain_dock"):
             active_id: Optional[str] = None
             for desc in SIDEBAR_MODULES:
                 if desc.sidebar_index == index:
@@ -337,9 +337,9 @@ class MainWindow(QMainWindow):
                         active_id = f"app:{app.process_name}"
                         break
             if active_id is not None:
-                self.carplay_dock.push_mru(active_id)
-                self.carplay_dock.set_active_app(active_id)
-                self.carplay_dock.set_workspace_mode("app")
+                self.duckmain_dock.push_mru(active_id)
+                self.duckmain_dock.set_active_app(active_id)
+                self.duckmain_dock.set_workspace_mode("app")
 
         # Управление видимостью окон сторонних приложений (Спринт 2)
         for app in self.config.tracked_apps:
@@ -348,7 +348,7 @@ class MainWindow(QMainWindow):
 
             if app.tab_index == index:
                 self._tile_and_show_app(app.process_name)
-            elif self.config.dockplay.auto_hide_inactive_windows:
+            elif self.config.duckmain.auto_hide_inactive_windows:
                 self._hide_app(app.process_name)
 
     def _tile_and_show_app(self, process_name: str):
@@ -358,7 +358,7 @@ class MainWindow(QMainWindow):
             if self.window_manager.is_minimized(hwnd):
                 self.window_manager.restore_window(hwnd)
 
-            if self.config.dockplay.strip_window_decorations:
+            if self.config.duckmain.strip_window_decorations:
                 self.window_manager.strip_window_decorations(hwnd)
             dpr = self.devicePixelRatioF() if hasattr(self, "devicePixelRatioF") else 1.0
             sidebar_w = round(self._resolve_dock_width(self.config) * dpr)
@@ -440,7 +440,7 @@ class MainWindow(QMainWindow):
         self._sync_dynamic_app_tabs()
         if hasattr(self, "page_home"):
             self.page_home.set_config(new_cfg)
-        self._apply_dockplay_config(new_cfg)
+        self._apply_duckmain_config(new_cfg)
         self._on_shell_mode_changed(new_cfg.ui_shell_mode)
         self._on_theme_changed(new_cfg.ui_theme)
 
@@ -448,15 +448,15 @@ class MainWindow(QMainWindow):
 
     @staticmethod
     def _resolve_dock_width(cfg: AppConfig) -> int:
-        if cfg.dockplay.dock_size_preset == "compact":
+        if cfg.duckmain.dock_size_preset == "compact":
             return 80
         return max(80, int(cfg.layout.sidebar_width))
 
-    def _apply_dockplay_config(self, cfg: AppConfig) -> None:
-        if not hasattr(self, "carplay_dock"):
+    def _apply_duckmain_config(self, cfg: AppConfig) -> None:
+        if not hasattr(self, "duckmain_dock"):
             return
         pinned: list[str] = []
-        for aid in cfg.dockplay.pinned_dock_apps:
+        for aid in cfg.duckmain.pinned_dock_apps:
             if aid and aid not in pinned:
                 pinned.append(aid)
         for app in cfg.tracked_apps:
@@ -464,44 +464,44 @@ class MainWindow(QMainWindow):
                 aid = f"app:{app.process_name}"
                 if aid not in pinned:
                     pinned.append(aid)
-        self.carplay_dock.set_pinned_apps(pinned)
+        self.duckmain_dock.set_pinned_apps(pinned)
         for aid in pinned:
-            if aid not in self.carplay_dock._mru_apps:
-                self.carplay_dock.push_mru(aid)
-        self.carplay_dock.set_dock_width(self._resolve_dock_width(cfg))
+            if aid not in self.duckmain_dock._mru_apps:
+                self.duckmain_dock.push_mru(aid)
+        self.duckmain_dock.set_dock_width(self._resolve_dock_width(cfg))
 
-    def _on_carplay_status_clicked(self):
+    def _on_duckmain_status_clicked(self):
         if hasattr(self, "control_popover"):
             self.control_popover.toggle_popover()
             if not self.control_popover.isHidden() and hasattr(self, "dimmer"):
                 self.dimmer.raise_()
 
     def _apply_shell_mode(self, mode: str):
-        is_carplay = mode == "carplay"
+        is_duckmain = mode == "duckmain"
         if hasattr(self, "left_dock_stack"):
-            self.left_dock_stack.setCurrentIndex(1 if is_carplay else 0)
+            self.left_dock_stack.setCurrentIndex(1 if is_duckmain else 0)
         if hasattr(self, "workspace_host"):
-            if not is_carplay:
+            if not is_duckmain:
                 self.workspace_host.setCurrentWidget(self.workspace)
-            elif hasattr(self, "carplay_dock") and self.carplay_dock._workspace_mode in ("home", "dashboard"):
+            elif hasattr(self, "duckmain_dock") and self.duckmain_dock._workspace_mode in ("home", "dashboard"):
                 self._hide_all_tracked_apps()
-                if self.carplay_dock._workspace_mode == "dashboard" and hasattr(self, "page_dashboard"):
+                if self.duckmain_dock._workspace_mode == "dashboard" and hasattr(self, "page_dashboard"):
                     self.workspace_host.setCurrentWidget(self.page_dashboard)
                 else:
                     self.workspace_host.setCurrentWidget(self.page_home)
-        if not is_carplay and hasattr(self, "control_popover"):
+        if not is_duckmain and hasattr(self, "control_popover"):
             self.control_popover.hide_popover()
 
     def _on_shell_mode_changed(self, mode: str):
-        if mode in ("classic", "carplay"):
+        if mode in ("classic", "duckmain"):
             self.config.ui_shell_mode = mode
         self._apply_shell_mode(mode)
 
     def _on_theme_changed(self, theme_name: str):
-        if theme_name in ("obsidian", "carplay"):
+        if theme_name in ("obsidian", "duckmain"):
             self.config.ui_theme = theme_name
-        if hasattr(self, "carplay_dock"):
-            self.carplay_dock.apply_theme(theme_name)
+        if hasattr(self, "duckmain_dock"):
+            self.duckmain_dock.apply_theme(theme_name)
         if hasattr(self, "control_popover"):
             self.control_popover.apply_theme(theme_name)
         if hasattr(self, "page_home"):
@@ -511,7 +511,7 @@ class MainWindow(QMainWindow):
 
     def _hide_all_tracked_apps(self) -> None:
         """Скрыть все активные окна внешних приложений при возврате на Home/Dashboard."""
-        if not self.config.dockplay.auto_hide_inactive_windows:
+        if not self.config.duckmain.auto_hide_inactive_windows:
             return
         for app in self.config.tracked_apps:
             if app.auto_tile or app.show_on_home:
@@ -524,10 +524,10 @@ class MainWindow(QMainWindow):
         if desc is not None and desc.sidebar_index is not None:
             if hasattr(self, "workspace_host"):
                 self.workspace_host.setCurrentWidget(self.workspace)
-            if hasattr(self, "carplay_dock"):
-                self.carplay_dock.push_mru(app_id)
-                self.carplay_dock.set_active_app(app_id)
-                self.carplay_dock.set_workspace_mode("app")
+            if hasattr(self, "duckmain_dock"):
+                self.duckmain_dock.push_mru(app_id)
+                self.duckmain_dock.set_active_app(app_id)
+                self.duckmain_dock.set_workspace_mode("app")
             bus.tab_changed.emit(int(desc.sidebar_index))
             return
 
@@ -537,10 +537,10 @@ class MainWindow(QMainWindow):
                 if app.process_name.lower() == proc_name:
                     if hasattr(self, "workspace_host"):
                         self.workspace_host.setCurrentWidget(self.workspace)
-                    if hasattr(self, "carplay_dock"):
-                        self.carplay_dock.push_mru(app_id, title=app.name)
-                        self.carplay_dock.set_active_app(app_id)
-                        self.carplay_dock.set_workspace_mode("app")
+                    if hasattr(self, "duckmain_dock"):
+                        self.duckmain_dock.push_mru(app_id, title=app.name)
+                        self.duckmain_dock.set_active_app(app_id)
+                        self.duckmain_dock.set_workspace_mode("app")
                     if 0 <= app.tab_index < self.workspace.count():
                         bus.tab_changed.emit(app.tab_index)
                     hwnd = (
@@ -562,25 +562,25 @@ class MainWindow(QMainWindow):
         self._hide_all_tracked_apps()
         if hasattr(self, "workspace_host") and hasattr(self, "page_home"):
             self.workspace_host.setCurrentWidget(self.page_home)
-        if hasattr(self, "carplay_dock"):
-            self.carplay_dock.set_active_app(None)
-            self.carplay_dock.set_workspace_mode("home")
+        if hasattr(self, "duckmain_dock"):
+            self.duckmain_dock.set_active_app(None)
+            self.duckmain_dock.set_workspace_mode("home")
 
     def _on_dashboard_toggle_requested(self):
         self._hide_all_tracked_apps()
         show_dashboard = (
-            hasattr(self, "carplay_dock")
-            and self.carplay_dock._workspace_mode != "dashboard"
+            hasattr(self, "duckmain_dock")
+            and self.duckmain_dock._workspace_mode != "dashboard"
         )
         if hasattr(self, "workspace_host"):
             if show_dashboard and hasattr(self, "page_dashboard"):
                 self.workspace_host.setCurrentWidget(self.page_dashboard)
             elif hasattr(self, "page_home"):
                 self.workspace_host.setCurrentWidget(self.page_home)
-        if hasattr(self, "carplay_dock"):
+        if hasattr(self, "duckmain_dock"):
             next_mode = "dashboard" if show_dashboard else "home"
-            self.carplay_dock.set_active_app(None)
-            self.carplay_dock.set_workspace_mode(next_mode)
+            self.duckmain_dock.set_active_app(None)
+            self.duckmain_dock.set_workspace_mode(next_mode)
 
     def _on_barrier_tick(self):
         """Периодическое обновление барьера мыши и трекера координат."""
@@ -679,8 +679,8 @@ class MainWindow(QMainWindow):
             self.left_dock_stack.setFixedWidth(sidebar_w)
         if hasattr(self, "sidebar"):
             self.sidebar.setFixedWidth(sidebar_w)
-        if hasattr(self, "carplay_dock"):
-            self.carplay_dock.set_dock_width(sidebar_w)
+        if hasattr(self, "duckmain_dock"):
+            self.duckmain_dock.set_dock_width(sidebar_w)
         if hasattr(self, "control_popover"):
             self.control_popover.set_dock_width(sidebar_w)
         if hasattr(self, "workspace_host"):
@@ -746,8 +746,8 @@ class MainWindow(QMainWindow):
             self.page_dashboard.cleanup()
         if hasattr(self, "sidebar") and hasattr(self.sidebar, "cleanup"):
             self.sidebar.cleanup()
-        if hasattr(self, "carplay_dock") and hasattr(self.carplay_dock, "cleanup"):
-            self.carplay_dock.cleanup()
+        if hasattr(self, "duckmain_dock") and hasattr(self.duckmain_dock, "cleanup"):
+            self.duckmain_dock.cleanup()
         if hasattr(self, "control_popover") and hasattr(self.control_popover, "cleanup"):
             self.control_popover.cleanup()
         if hasattr(self, "process_watcher"):

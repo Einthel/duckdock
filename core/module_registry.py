@@ -106,12 +106,12 @@ MODULE_REGISTRY: Tuple[ModuleDescriptor, ...] = (
         show_on_home=False,
     ),
     ModuleDescriptor(
-        module_id="dockplay",
+        module_id="duckmain",
         icon="🚘",
-        sidebar_title_key="settings.center.tabs.dockplay",
-        settings_title_key="settings.center.tabs.dockplay",
+        sidebar_title_key="settings.center.tabs.duckmain",
+        settings_title_key="settings.center.tabs.duckmain",
         sidebar_index=None,
-        settings_tab_id="dockplay",
+        settings_tab_id="duckmain",
         icon_bg_gradient=("#6366f1", "#4f46e5"),
         accent_color="#6366f1",
         show_on_home=False,
@@ -138,7 +138,7 @@ SETTINGS_TAB_ORDER: Tuple[str, ...] = (
     "audio",
     "general",
     "peripherals",
-    "dockplay",
+    "duckmain",
 )
 
 SETTINGS_MODULES: Tuple[ModuleDescriptor, ...] = tuple(

@@ -101,9 +101,9 @@ def test_main_window_mouse_barrier_uses_physical_dpi_pixels(qapp):
 
 @pytest.mark.unit
 def test_main_window_reposition_does_not_reveal_app_on_home(qapp):
-    """В режиме CarPlay при открытом HomeView/DashboardView reposition_to_subscreen не должен поднимать внешнее окно."""
+    """В режиме DuckMain при открытом HomeView/DashboardView reposition_to_subscreen не должен поднимать внешнее окно."""
     config = AppConfig(
-        ui_shell_mode="carplay",
+        ui_shell_mode="duckmain",
         tracked_apps=[
             TrackedAppConfig(name="happ", process_name="happ.exe", tab_index=0, auto_tile=True)
         ],
@@ -126,7 +126,7 @@ def test_main_window_reposition_does_not_reveal_app_on_home(qapp):
 def test_main_window_hide_all_tracked_apps_includes_home_only_apps(qapp):
     """_hide_all_tracked_apps скрывает также приложения с show_on_home=True и auto_tile=False."""
     config = AppConfig(
-        ui_shell_mode="carplay",
+        ui_shell_mode="duckmain",
         tracked_apps=[
             TrackedAppConfig(
                 name="Spotify",

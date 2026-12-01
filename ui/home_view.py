@@ -1,7 +1,7 @@
 """
-Рабочий стол CarPlay (Home Screen Grid 4x2) для DuckDock.
+Рабочий стол DuckMain (Home Screen Grid 4x2) для DuckDock.
 Содержит сквирклы приложений 96x96 px (border-radius: 22px), Live Badges,
-горизонтальный свайп-пейджер с Page Dots и поддержку Dual-Theme (Obsidian / CarPlay).
+горизонтальный свайп-пейджер с Page Dots и поддержку Dual-Theme (Obsidian / DuckMain).
 """
 from __future__ import annotations
 
@@ -141,7 +141,7 @@ class AppSquircleTile(QWidget):
     def set_title(self, title: str) -> None:
         self._title = title
         self.lbl_title.setText(title)
-        self.btn_squircle.setToolTip(t("carplay.dock.app_tooltip", name=title))
+        self.btn_squircle.setToolTip(t("duckmain.dock.app_tooltip", name=title))
 
     def set_badge(self, text: Optional[str], bg_color: Optional[str] = None) -> None:
         clean = (text or "").strip()
@@ -173,7 +173,7 @@ class AppSquircleTile(QWidget):
     def apply_theme(self, theme_name: str) -> None:
         self._theme_name = theme_name
         pal = get_theme(theme_name)
-        if theme_name == "carplay":
+        if theme_name == "duckmain":
             c0, c1 = self._gradient
             bg_rule = (
                 f"qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {c0}, stop:1 {c1})"
@@ -203,7 +203,7 @@ class AppSquircleTile(QWidget):
 
 
 class HomeView(TouchModuleView):
-    """Рабочий стол CarPlay с сеткой 4x2, свайп-пейджером и Live Badges."""
+    """Рабочий стол DuckMain с сеткой 4x2, свайп-пейджером и Live Badges."""
 
     def __init__(
         self,
@@ -212,7 +212,7 @@ class HomeView(TouchModuleView):
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(parent)
-        self.setObjectName("carplay_home_view")
+        self.setObjectName("duckmain_home_view")
         self.setAttribute(Qt.WA_AcceptTouchEvents, True)
 
         self._config: AppConfig = config or AppConfig()
@@ -487,7 +487,7 @@ class HomeView(TouchModuleView):
 
     def _on_master_volume_changed(self, level: float, is_muted: bool) -> None:
         if is_muted:
-            self._set_live_badge("audio", t("carplay.home.badge_mute"), STATUS_DANGER)
+            self._set_live_badge("audio", t("duckmain.home.badge_mute"), STATUS_DANGER)
         else:
             pct = max(0, min(100, int(round(float(level) * 100))))
             self._set_live_badge("audio", f"{pct}%", STATUS_SUCCESS)
@@ -524,14 +524,14 @@ class HomeView(TouchModuleView):
         self._update_page_dots(self.pager.currentIndex() if self.pager.count() > 0 else 0)
 
     def retranslate_ui(self) -> None:
-        self.lbl_empty.setText(t("carplay.home.empty"))
+        self.lbl_empty.setText(t("duckmain.home.empty"))
         for app_id, desc in self._module_tiles.items():
             tile = self._tiles.get(app_id)
             if tile is not None:
                 tile.set_title(t(desc.sidebar_title_key))
         # Обновляем badge "MUTE", если он сейчас активен
         if "audio" in self._badge_cache and self._badge_cache["audio"][1] == STATUS_DANGER:
-            self._set_live_badge("audio", t("carplay.home.badge_mute"), STATUS_DANGER)
+            self._set_live_badge("audio", t("duckmain.home.badge_mute"), STATUS_DANGER)
 
     def cleanup(self) -> None:
         if self._is_cleaned_up:

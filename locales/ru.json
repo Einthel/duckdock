@@ -840,7 +840,7 @@
         "audio": "Звуковые устройства и микрофон",
         "general": "Общие настройки",
         "peripherals": "Беспроводная периферия",
-        "dockplay": "DockPlay (Оболочка и окна)"
+        "duckmain": "DuckMain (Оболочка и окна)"
       },
       "actions": {
         "apply": "Применить",
@@ -880,10 +880,10 @@
         "display_focus_section": "Экран, геометрия, фокус",
         "shell_mode": "Режим оболочки:",
         "shell_mode_classic": "Классическая панель (Sidebar)",
-        "shell_mode_carplay": "CarPlay Shell",
+        "shell_mode_duckmain": "DuckMain Shell",
         "ui_theme": "Тема оформления:",
         "ui_theme_obsidian": "Dark Obsidian v2",
-        "ui_theme_carplay": "CarPlay / iOS Style"
+        "ui_theme_duckmain": "DuckMain Style"
       },
       "audio": {
         "output_section": "Устройства вывода (eRender)",
@@ -958,12 +958,12 @@
         "move_up": "↑ Выше",
         "move_down": "↓ Ниже"
       },
-      "dockplay": {
+      "duckmain": {
         "shell_section": "Оболочка и левый док",
         "dock_size": "Размер левого дока:",
         "dock_size_large": "Крупный (104 px)",
         "dock_size_compact": "Компактный (80 px)",
-        "start_view": "Стартовый экран CarPlay:",
+        "start_view": "Стартовый экран DuckMain:",
         "start_view_home": "Рабочий стол (Home)",
         "start_view_dashboard": "Сводка (Dashboard)",
         "pinned_apps": "Закреплённые слоты дока:",
@@ -1069,7 +1069,7 @@
       "no_devices": "Устройства пока не обнаружены. Нажмите «Обновить»."
     }
   },
-  "carplay": {
+  "duckmain": {
     "dock": {
       "status_tooltip": "Центр управления (Диммер, Блокировка, Настройки)",
       "home_tooltip": "Рабочий стол",

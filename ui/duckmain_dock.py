@@ -1,5 +1,5 @@
 """
-Левый док оболочки CarPlay Shell (80x600 px) с интерактивным статус-баром,
+Левый док оболочки DuckMain Shell (80x600 / 104x600 px) с интерактивным статус-баром,
 MRU-стеком последних приложений (3-4 слота) и кнопкой Home / Dashboard.
 """
 from __future__ import annotations
@@ -23,14 +23,14 @@ from core.i18n import t
 from core.module_registry import MODULES_BY_ID
 from core.theme import TOUCH_MIN_SIZE, build_dock_qss
 
-__all__ = ["CarPlayDock"]
+__all__ = ["DuckMainDock"]
 
 MAX_MRU_SLOTS = 4
 DEFAULT_MRU_APPS: tuple[str, ...] = ("media", "deck", "audio", "telemetry")
 
 
-class CarPlayDock(QFrame):
-    """Левый навигационный док CarPlay (80x600 px, Qt.NoFocus)."""
+class DuckMainDock(QFrame):
+    """Левый навигационный док DuckMain (80x600 / 104x600 px, Qt.NoFocus)."""
 
     status_clicked = Signal()
 
@@ -41,7 +41,7 @@ class CarPlayDock(QFrame):
         parent=None,
     ):
         super().__init__(parent)
-        self.setObjectName("carplay_dock")
+        self.setObjectName("duckmain_dock")
         self._dock_width: int = max(80, int(dock_width))
         self.setFixedWidth(self._dock_width)
         self.setFocusPolicy(Qt.NoFocus)
@@ -191,14 +191,14 @@ class CarPlayDock(QFrame):
         self.apply_theme(theme_name)
 
     def apply_theme(self, theme_name: str) -> None:
-        """Применить QSS выбранной темы ('obsidian' | 'carplay')."""
+        """Применить QSS выбранной темы ('obsidian' | 'duckmain')."""
         self._theme_name = theme_name
         self.setStyleSheet(build_dock_qss(theme_name))
         self._refresh_mru_slots()
 
     def retranslate_ui(self) -> None:
         """Обновить локализованные подсказки элементов дока."""
-        self.btn_status.setToolTip(t("carplay.dock.status_tooltip"))
+        self.btn_status.setToolTip(t("duckmain.dock.status_tooltip"))
         self._update_home_button()
         self._refresh_mru_slots()
 
@@ -326,7 +326,7 @@ class CarPlayDock(QFrame):
                 is_active = app_id == self._active_app_id
                 self._slot_app_ids[idx] = app_id
                 btn.setText(icon)
-                btn.setToolTip(t("carplay.dock.app_tooltip", name=title))
+                btn.setToolTip(t("duckmain.dock.app_tooltip", name=title))
                 btn.setVisible(True)
                 btn.setProperty("active", "true" if is_active else "false")
             else:
@@ -348,10 +348,10 @@ class CarPlayDock(QFrame):
     def _update_home_button(self) -> None:
         if self._workspace_mode == "home":
             self.btn_home.setText("◫")
-            self.btn_home.setToolTip(t("carplay.dock.dashboard_tooltip"))
+            self.btn_home.setToolTip(t("duckmain.dock.dashboard_tooltip"))
         else:
             self.btn_home.setText("⊞")
-            self.btn_home.setToolTip(t("carplay.dock.home_tooltip"))
+            self.btn_home.setToolTip(t("duckmain.dock.home_tooltip"))
 
     def _on_home_clicked(self) -> None:
         if self._workspace_mode == "app":

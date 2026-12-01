@@ -211,15 +211,15 @@ def test_general_settings_tab_ignores_wheel_on_inputs(qapp, tmp_path):
 
 
 @pytest.mark.gui
-def test_general_settings_tab_preserves_dockplay_and_media_anti_lost_update(qapp, tmp_path):
-    from core.config_schema import DockPlayConfig, MediaConfig, save_config
+def test_general_settings_tab_preserves_duckmain_and_media_anti_lost_update(qapp, tmp_path):
+    from core.config_schema import DuckMainConfig, MediaConfig, save_config
 
     cfg_path = tmp_path / "config.json"
     initial_cfg = AppConfig(
         language="ru",
-        ui_shell_mode="carplay",
-        ui_theme="carplay",
-        dockplay=DockPlayConfig(dock_size_preset="compact", default_start_view="dashboard"),
+        ui_shell_mode="duckmain",
+        ui_theme="duckmain",
+        duckmain=DuckMainConfig(dock_size_preset="compact", default_start_view="dashboard"),
         tracked_apps=[
             TrackedAppConfig(
                 name="Spotify",
@@ -249,10 +249,10 @@ def test_general_settings_tab_preserves_dockplay_and_media_anti_lost_update(qapp
 
         saved = load_config(cfg_path)
         assert saved.stealth.focus_restore_delay_ms == 110
-        assert saved.ui_shell_mode == "carplay"
-        assert saved.ui_theme == "carplay"
-        assert saved.dockplay.dock_size_preset == "compact"
-        assert saved.dockplay.default_start_view == "dashboard"
+        assert saved.ui_shell_mode == "duckmain"
+        assert saved.ui_theme == "duckmain"
+        assert saved.duckmain.dock_size_preset == "compact"
+        assert saved.duckmain.default_start_view == "dashboard"
         assert saved.media.zoom_factor == 1.5
         assert len(saved.tracked_apps) == 1
         assert saved.tracked_apps[0].process_name == "Spotify.exe"
