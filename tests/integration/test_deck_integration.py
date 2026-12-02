@@ -47,7 +47,7 @@ def test_main_window_deck_view_tab_initialization(qapp):
         # 2. Проверка кнопки сайдбара
         assert hasattr(win.sidebar, "btn_deck")
         assert win.sidebar.btn_deck.text() == "🎛"
-        assert win.sidebar.btn_deck.toolTip() == "DuckDeck (Макро-панель и управление)"
+        assert win.sidebar.btn_deck.toolTip() == "DuckDeck"
         assert win.sidebar.btn_deck.focusPolicy() == Qt.NoFocus
 
         # 3. Переключение вкладок через EventBus

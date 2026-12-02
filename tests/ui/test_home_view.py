@@ -42,11 +42,11 @@ def test_home_view_invariants_and_squircle_geometry(qapp):
     try:
         assert view.focusPolicy() == Qt.NoFocus
         buttons = view.findChildren(QPushButton)
-        assert len(buttons) == 7  # 5 HOME_MODULES + 2 tracked_apps
+        assert len(buttons) == 9  # 7 HOME_MODULES + 2 tracked_apps
         for btn in buttons:
             assert btn.focusPolicy() == Qt.NoFocus
-            assert btn.width() == 96
-            assert btn.height() == 96
+            assert btn.width() == 124
+            assert btn.height() == 124
             assert btn.minimumWidth() >= TOUCH_MIN_SIZE
             assert btn.minimumHeight() >= TOUCH_MIN_SIZE
             qss = btn.styleSheet()
@@ -143,19 +143,32 @@ def test_home_view_pagination_swipe_and_live_badges(qapp):
             qapp.sendEvent(view.pager, ev)
         assert len(dash_hits) == 1
 
-        # Live Badges
+        # Live Badges: числовые бейджи telemetry/audio очищены, media и showcase сохранены
         bus.sensors_updated.emit({"cpu_temp": 71.4})
-        assert view._tiles["telemetry"].lbl_badge.text() == "71°C"
-        assert not view._tiles["telemetry"].lbl_badge.isHidden()
+        assert view._tiles["telemetry"].lbl_badge.text() == ""
+        assert view._tiles["telemetry"].lbl_badge.isHidden()
 
         bus.master_volume_changed.emit(0.45, False)
-        assert view._tiles["audio"].lbl_badge.text() == "45%"
+        assert view._tiles["audio"].lbl_badge.text() == ""
+        assert view._tiles["audio"].lbl_badge.isHidden()
 
         bus.master_volume_changed.emit(0.45, True)
-        assert view._tiles["audio"].lbl_badge.text() == "MUTE"
+        assert view._tiles["audio"].lbl_badge.text() == ""
+        assert view._tiles["audio"].lbl_badge.isHidden()
 
         bus.media_state_changed.emit({"is_playing": True})
         assert view._tiles["media"].lbl_badge.text() == "▶"
+
+        bus.peripherals_updated.emit([{"name": "Mouse", "is_low_battery": True}])
+        assert view._tiles["showcase"].lbl_badge.text() == "🔋1"
+
+        # После retranslate_ui() бейджи telemetry/audio не возвращаются
+        I18nManager().set_language("en")
+        assert view._tiles["telemetry"].lbl_badge.text() == ""
+        assert view._tiles["telemetry"].lbl_badge.isHidden()
+        assert view._tiles["audio"].lbl_badge.text() == ""
+        assert view._tiles["audio"].lbl_badge.isHidden()
+        I18nManager().set_language("ru")
 
         # Клик по сквирклу открывает приложение
         tile: AppSquircleTile = view._tiles["app:app0.exe"]
@@ -230,3 +243,98 @@ def test_main_window_duckmain_home_launch_and_hide_tracked_apps(qapp):
     finally:
         win.close()
         assert win.page_home._is_cleaned_up is True
+
+
+@pytest.mark.unit
+def test_home_view_hidden_modules_and_svg_icons(qapp):
+    from core.module_registry import HOME_MODULES
+
+    cfg_default = AppConfig(ui_shell_mode="duckmain", ui_theme="duckmain")
+    view_default = HomeView(config=cfg_default, theme_name="duckmain")
+    try:
+        assert "general" in view_default._tiles
+        assert "music" in view_default._tiles
+        for mod in HOME_MODULES:
+            tile = view_default._tiles[mod.module_id]
+            if mod.icon_path:
+                assert not tile.btn_squircle.icon().isNull(), f"{mod.module_id} должен иметь SVG QIcon"
+    finally:
+        view_default.cleanup()
+
+    cfg_hidden = AppConfig(ui_shell_mode="duckmain", ui_theme="duckmain")
+    cfg_hidden.duckmain.hidden_home_modules = ["telemetry", "audio"]
+    view_hidden = HomeView(config=cfg_hidden, theme_name="duckmain")
+    try:
+        assert "telemetry" not in view_hidden._tiles
+        assert "audio" not in view_hidden._tiles
+        assert "general" in view_hidden._tiles
+        assert "music" in view_hidden._tiles
+        assert "media" in view_hidden._tiles
+    finally:
+        view_hidden.cleanup()
+
+
+@pytest.mark.unit
+def test_home_view_wallpaper_caching_and_fallback(qapp, tmp_path):
+    from PySide6.QtGui import QColor, QImage
+
+    cfg_path = tmp_path / "config.json"
+    wp_dir = tmp_path / "wallpapers"
+    wp_dir.mkdir()
+    valid_wp = wp_dir / "bg.png"
+    img = QImage(320, 200, QImage.Format_RGB32)
+    img.fill(QColor("#1e3a8a"))
+    assert img.save(str(valid_wp))
+
+    corrupt_wp = wp_dir / "corrupt.png"
+    corrupt_wp.write_bytes(b"not-a-valid-png")
+
+    cfg = AppConfig(ui_shell_mode="duckmain", ui_theme="duckmain")
+    cfg.duckmain.wallpaper_path = "wallpapers/bg.png"
+
+    view = HomeView(config=cfg, theme_name="duckmain", config_path=cfg_path)
+    try:
+        view.resize(920, 600)
+        view.show()
+        qapp.processEvents()
+        assert view._wallpaper_source_pixmap is not None
+        assert not view._wallpaper_source_pixmap.isNull()
+        assert view._wallpaper_scaled_pixmap is not None
+        assert view._wallpaper_scaled_pixmap.size().width() == 920
+        assert view._wallpaper_scaled_pixmap.size().height() == 600
+
+        # Повторный resize пересчитывает scaled pixmap без сброса source
+        src_pm = view._wallpaper_source_pixmap
+        view.resize(1024, 520)
+        qapp.processEvents()
+        assert view._wallpaper_source_pixmap is src_pm
+        assert view._wallpaper_scaled_pixmap is not None
+        assert view._wallpaper_scaled_pixmap.size().width() == 1024
+        assert view._wallpaper_scaled_pixmap.size().height() == 520
+        assert not view.grab().isNull()
+
+        # Fallback: отсутствующий файл
+        cfg_missing = AppConfig(ui_shell_mode="duckmain", ui_theme="duckmain")
+        cfg_missing.duckmain.wallpaper_path = "wallpapers/missing.png"
+        view.set_config(cfg_missing)
+        assert view._wallpaper_source_pixmap is None
+        assert view._wallpaper_scaled_pixmap is None
+        assert not view.grab().isNull()
+
+        # Fallback: повреждённый файл
+        cfg_corrupt = AppConfig(ui_shell_mode="duckmain", ui_theme="duckmain")
+        cfg_corrupt.duckmain.wallpaper_path = "wallpapers/corrupt.png"
+        view.set_config(cfg_corrupt)
+        assert view._wallpaper_source_pixmap is None
+        assert view._wallpaper_scaled_pixmap is None
+        assert not view.grab().isNull()
+
+        # Fallback: wallpaper_path = None
+        cfg_none = AppConfig(ui_shell_mode="duckmain", ui_theme="duckmain")
+        cfg_none.duckmain.wallpaper_path = None
+        view.set_config(cfg_none)
+        assert view._wallpaper_source_pixmap is None
+        assert view._wallpaper_scaled_pixmap is None
+        assert not view.grab().isNull()
+    finally:
+        view.cleanup()

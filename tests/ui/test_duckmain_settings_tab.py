@@ -12,7 +12,7 @@ from PySide6.QtCore import Qt
 from core.config_schema import AppConfig, DuckMainConfig, TrackedAppConfig, load_config, save_config
 from core.event_bus import bus
 from core.i18n import I18nManager
-from core.module_registry import SETTINGS_TAB_ORDER
+from core.module_registry import HOME_MODULES, SETTINGS_TAB_ORDER
 from modules.settings.center.duckmain_tab import DuckMainSettingsTab
 from modules.settings.center.general_tab import GeneralSettingsTab
 from modules.settings.center.manager import SettingsCenterManager
@@ -219,3 +219,93 @@ def test_main_window_applies_duckmain_config(qapp):
             mock_popen.assert_not_called()
     finally:
         win.close()
+
+
+@pytest.mark.gui
+def test_duckmain_settings_tab_home_modules_checkboxes_and_retranslate(qapp, tmp_path):
+    cfg_path = tmp_path / "config.json"
+    cfg = AppConfig()
+    cfg.duckmain.hidden_home_modules = ["audio"]
+    save_config(cfg, cfg_path)
+
+    tab = DuckMainSettingsTab(config=cfg, config_path=cfg_path)
+    try:
+        assert set(tab._home_module_checks.keys()) == {m.module_id for m in HOME_MODULES}
+        assert tab._home_module_checks["audio"].isChecked() is False
+        assert tab._home_module_checks["music"].isChecked() is True
+        assert tab._home_module_checks["general"].isChecked() is True
+
+        # Скрываем telemetry и возвращаем audio
+        tab._home_module_checks["audio"].setChecked(True)
+        tab._home_module_checks["telemetry"].setChecked(False)
+        assert tab.is_dirty() is True
+        assert tab.apply_changes() is True
+
+        saved = load_config(cfg_path)
+        assert saved.duckmain.hidden_home_modules == ["telemetry"]
+
+        # Проверка retranslate_ui для grp_home_modules и grp_wallpaper
+        I18nManager().set_language("en", emit_signal=False)
+        tab.retranslate_ui()
+        assert tab._home_module_checks["music"].text() == "Music"
+        assert tab._home_module_checks["general"].text() == "Settings"
+        assert tab.btn_browse_wallpaper.text() == "Browse…"
+        assert tab.btn_reset_wallpaper.text() == "Reset"
+
+        I18nManager().set_language("ru", emit_signal=False)
+        tab.retranslate_ui()
+        assert tab._home_module_checks["music"].text() == "Музыка"
+    finally:
+        tab.cleanup()
+        tab.close()
+
+
+@pytest.mark.gui
+def test_duckmain_settings_tab_wallpaper_deferred_copy_samefile_and_reset(qapp, tmp_path):
+    import hashlib
+
+    cfg_path = tmp_path / "config.json"
+    save_config(AppConfig(), cfg_path)
+    src_img = tmp_path / "outside" / "MyBg.PNG"
+    src_img.parent.mkdir()
+    src_img.write_bytes(b"fake-png-content-12345")
+    digest = hashlib.sha256(src_img.read_bytes()).hexdigest()[:8]
+    expected_name = f"MyBg_{digest}.png"
+
+    tab = DuckMainSettingsTab(config=AppConfig(), config_path=cfg_path)
+    try:
+        # 1. Выбор обоев + discard_changes(): копирование не происходит
+        with patch("PySide6.QtWidgets.QFileDialog.getOpenFileName", return_value=(str(src_img), "")):
+            tab._browse_wallpaper()
+        assert tab.is_dirty() is True
+        assert tab._pending_wallpaper_source == src_img
+        tab.discard_changes()
+        assert not (tmp_path / "wallpapers").exists()
+        assert tab._pending_wallpaper_source is None
+
+        # 2. Выбор обоев + apply_changes(): копирование в <config_dir>/wallpapers/<stem>_<hash8><ext>
+        with patch("PySide6.QtWidgets.QFileDialog.getOpenFileName", return_value=(str(src_img), "")):
+            tab._browse_wallpaper()
+        assert tab.apply_changes() is True
+        copied_path = tmp_path / "wallpapers" / expected_name
+        assert copied_path.is_file()
+        assert tab.txt_wallpaper.text() == f"wallpapers/{expected_name}"
+        saved = load_config(cfg_path)
+        assert saved.duckmain.wallpaper_path == f"wallpapers/{expected_name}"
+
+        # 3. Повторный выбор файла уже из wallpapers/ не падает с SameFileError
+        with patch("PySide6.QtWidgets.QFileDialog.getOpenFileName", return_value=(str(copied_path), "")):
+            tab._browse_wallpaper()
+        assert tab.apply_changes() is True
+        saved_wp = load_config(cfg_path).duckmain.wallpaper_path
+        assert saved_wp is not None and (tmp_path / saved_wp).is_file()
+
+        # 4. Сброс обоев -> wallpaper_path = None
+        tab._reset_wallpaper()
+        assert tab.is_dirty() is True
+        assert tab.apply_changes() is True
+        assert tab.txt_wallpaper.text() == ""
+        assert load_config(cfg_path).duckmain.wallpaper_path is None
+    finally:
+        tab.cleanup()
+        tab.close()

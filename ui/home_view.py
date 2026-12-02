@@ -7,10 +7,11 @@ from __future__ import annotations
 
 import os
 import warnings
+from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from PySide6.QtCore import QEvent, QPointF, QSize, Qt, Signal
-from PySide6.QtGui import QIcon
+from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
@@ -20,19 +21,19 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QSpacerItem,
     QStackedWidget,
+    QStyle,
+    QStyleOption,
     QVBoxLayout,
     QWidget,
 )
 
-from core.config_schema import AppConfig, TrackedAppConfig
+from core.config_schema import AppConfig, TrackedAppConfig, resolve_wallpaper_path
 from core.event_bus import bus
 from core.i18n import t
-from core.module_registry import HOME_MODULES, ModuleDescriptor
+from core.module_registry import HOME_MODULES, ModuleDescriptor, resolve_resource_path
 from core.theme import (
     RADIUS_SQUIRCLE,
     STATUS_DANGER,
-    STATUS_INFO,
-    STATUS_SUCCESS,
     STATUS_WARNING,
     TOUCH_MIN_SIZE,
     build_home_qss,
@@ -40,12 +41,45 @@ from core.theme import (
 )
 from core.ui_base import TouchModuleView
 
-__all__ = ["AppSquircleTile", "HomeView"]
+__all__ = ["AppSquircleTile", "HOME_ICON_PRESETS", "HomeView"]
 
 GRID_COLS = 4
 GRID_ROWS = 2
 PAGE_SIZE = GRID_COLS * GRID_ROWS
 SWIPE_THRESHOLD_PX = 50
+
+HOME_ICON_PRESETS: Dict[str, Dict[str, object]] = {
+    "compact": {
+        "tile_size": (164, 156),
+        "squircle_size": 96,
+        "icon_size": 52,
+        "glyph_font_px": 36,
+        "label_max_w": 148,
+        "spacing": 10,
+        "grid_spacing": (28, 22),
+        "margins": (48, 52, 48, 16),
+    },
+    "medium": {
+        "tile_size": (164, 156),
+        "squircle_size": 96,
+        "icon_size": 68,
+        "glyph_font_px": 44,
+        "label_max_w": 148,
+        "spacing": 10,
+        "grid_spacing": (28, 22),
+        "margins": (48, 52, 48, 16),
+    },
+    "large": {
+        "tile_size": (176, 172),
+        "squircle_size": 124,
+        "icon_size": 84,
+        "glyph_font_px": 56,
+        "label_max_w": 164,
+        "spacing": 8,
+        "grid_spacing": (24, 24),
+        "margins": (36, 36, 36, 12),
+    },
+}
 
 _EXTERNAL_APP_GRADIENTS: Tuple[Tuple[str, str], ...] = (
     ("#10b981", "#059669"),
@@ -76,6 +110,7 @@ class AppSquircleTile(QWidget):
         accent_color: str,
         icon_path: Optional[str] = None,
         theme_name: str = "obsidian",
+        size_preset: str = "large",
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(parent)
@@ -86,22 +121,25 @@ class AppSquircleTile(QWidget):
         self._accent_color = accent_color
         self._icon_path = icon_path
         self._theme_name = theme_name
+        self._size_spec = HOME_ICON_PRESETS.get(size_preset, HOME_ICON_PRESETS["large"])
         self._badge_text: str = ""
         self._badge_color: str = accent_color
 
         self.setFocusPolicy(Qt.NoFocus)
         self.setAttribute(Qt.WA_AcceptTouchEvents, True)
-        self.setFixedSize(164, 156)
+        tile_w, tile_h = self._size_spec["tile_size"]  # type: ignore[misc]
+        squircle_px = int(self._size_spec["squircle_size"])  # type: ignore[arg-type]
+        self.setFixedSize(tile_w, tile_h)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(6, 4, 6, 4)
-        layout.setSpacing(10)
+        layout.setSpacing(int(self._size_spec["spacing"]))  # type: ignore[arg-type]
         layout.setAlignment(Qt.AlignHCenter | Qt.AlignTop)
 
         self.btn_squircle = QPushButton(self)
         self.btn_squircle.setObjectName("home_squircle_btn")
-        self.btn_squircle.setFixedSize(QSize(96, 96))
-        self.btn_squircle.setMinimumSize(QSize(max(96, TOUCH_MIN_SIZE), max(96, TOUCH_MIN_SIZE)))
+        self.btn_squircle.setFixedSize(QSize(squircle_px, squircle_px))
+        self.btn_squircle.setMinimumSize(QSize(max(squircle_px, TOUCH_MIN_SIZE), max(squircle_px, TOUCH_MIN_SIZE)))
         self.btn_squircle.setFocusPolicy(Qt.NoFocus)
         self.btn_squircle.setAttribute(Qt.WA_AcceptTouchEvents, True)
         self.btn_squircle.clicked.connect(lambda: self.app_clicked.emit(self.app_id))
@@ -123,7 +161,7 @@ class AppSquircleTile(QWidget):
         self.lbl_title.setFocusPolicy(Qt.NoFocus)
         self.lbl_title.setAlignment(Qt.AlignCenter)
         self.lbl_title.setWordWrap(False)
-        self.lbl_title.setMaximumWidth(148)
+        self.lbl_title.setMaximumWidth(int(self._size_spec["label_max_w"]))  # type: ignore[arg-type]
         layout.addWidget(self.lbl_title, alignment=Qt.AlignHCenter)
 
         self.set_title(title)
@@ -131,9 +169,10 @@ class AppSquircleTile(QWidget):
 
     def _apply_icon(self) -> None:
         if self._icon_path and os.path.isfile(self._icon_path):
+            icon_px = int(self._size_spec["icon_size"])  # type: ignore[arg-type]
             self.btn_squircle.setText("")
             self.btn_squircle.setIcon(QIcon(self._icon_path))
-            self.btn_squircle.setIconSize(QSize(52, 52))
+            self.btn_squircle.setIconSize(QSize(icon_px, icon_px))
         else:
             self.btn_squircle.setIcon(QIcon())
             self.btn_squircle.setText(self._icon_glyph)
@@ -191,7 +230,7 @@ class AppSquircleTile(QWidget):
             color: {pal.text_primary};
             border: {border_rule};
             border-radius: {RADIUS_SQUIRCLE}px;
-            font-size: 36px;
+            font-size: {int(self._size_spec["glyph_font_px"])}px;
         }}
         QPushButton#home_squircle_btn:pressed {{
             background-color: {pal.surface_pressed};
@@ -210,17 +249,24 @@ class HomeView(TouchModuleView):
         config: Optional[AppConfig] = None,
         theme_name: Optional[str] = None,
         parent: Optional[QWidget] = None,
+        config_path: Optional[Path | str] = None,
     ) -> None:
         super().__init__(parent)
         self.setObjectName("duckmain_home_view")
         self.setAttribute(Qt.WA_AcceptTouchEvents, True)
 
         self._config: AppConfig = config or AppConfig()
+        self._config_path: Optional[Path | str] = config_path
         self._theme_name: str = theme_name or self._config.ui_theme
         self._tiles: Dict[str, AppSquircleTile] = {}
         self._module_tiles: Dict[str, ModuleDescriptor] = {}
         self._page_dots: List[QFrame] = []
         self._is_cleaned_up: bool = False
+
+        # Кэш обоев рабочего стола
+        self._wallpaper_cached_key: Optional[str] = None
+        self._wallpaper_source_pixmap: Optional[QPixmap] = None
+        self._wallpaper_scaled_pixmap: Optional[QPixmap] = None
 
         # Состояние свайпа
         self._swipe_start_pos: Optional[QPointF] = None
@@ -230,6 +276,7 @@ class HomeView(TouchModuleView):
         self._badge_cache: Dict[str, Tuple[str, str]] = {}
 
         self._init_ui()
+        self._reload_wallpaper_source(force=True)
         self.apply_theme(self._theme_name)
         self.rebuild_tiles()
         self.retranslate_ui()
@@ -242,9 +289,9 @@ class HomeView(TouchModuleView):
         bus.peripherals_updated.connect(self._on_peripherals_updated)
 
     def _init_ui(self) -> None:
-        root = QVBoxLayout(self)
-        root.setContentsMargins(48, 52, 48, 16)
-        root.setSpacing(12)
+        self._root_layout = QVBoxLayout(self)
+        self._root_layout.setContentsMargins(36, 36, 36, 12)
+        self._root_layout.setSpacing(12)
 
         self.pager = QStackedWidget(self)
         self.pager.setObjectName("home_pager")
@@ -252,7 +299,7 @@ class HomeView(TouchModuleView):
         self.pager.setAttribute(Qt.WA_AcceptTouchEvents, True)
         self.pager.installEventFilter(self)
         self.pager.currentChanged.connect(self._update_page_dots)
-        root.addWidget(self.pager, stretch=1)
+        self._root_layout.addWidget(self.pager, stretch=1)
 
         self.dots_container = QWidget(self)
         self.dots_container.setObjectName("home_dots_container")
@@ -263,31 +310,87 @@ class HomeView(TouchModuleView):
         self.dots_layout.setContentsMargins(0, 0, 0, 0)
         self.dots_layout.setSpacing(8)
         self.dots_layout.setAlignment(Qt.AlignCenter)
-        root.addWidget(self.dots_container)
+        self._root_layout.addWidget(self.dots_container)
 
         self.lbl_empty = QLabel("", self)
         self.lbl_empty.setObjectName("home_empty_label")
         self.lbl_empty.setFocusPolicy(Qt.NoFocus)
         self.lbl_empty.setAlignment(Qt.AlignCenter)
         self.lbl_empty.hide()
-        root.addWidget(self.lbl_empty)
+        self._root_layout.addWidget(self.lbl_empty)
 
     def set_config(self, config: AppConfig) -> None:
         self._config = config
+        self._reload_wallpaper_source()
         self.rebuild_tiles()
+        self.update()
+
+    def _reload_wallpaper_source(self, force: bool = False) -> None:
+        raw_path = self._config.duckmain.wallpaper_path
+        if not force and raw_path == self._wallpaper_cached_key:
+            return
+        self._wallpaper_cached_key = raw_path
+        resolved = resolve_wallpaper_path(raw_path, self._config_path)
+        if resolved is not None and resolved.is_file():
+            pm = QPixmap(str(resolved))
+            self._wallpaper_source_pixmap = pm if not pm.isNull() else None
+        else:
+            self._wallpaper_source_pixmap = None
+        self._update_scaled_wallpaper()
+
+    def _update_scaled_wallpaper(self) -> None:
+        if (
+            self._wallpaper_source_pixmap is None
+            or self._wallpaper_source_pixmap.isNull()
+            or self.width() <= 0
+            or self.height() <= 0
+        ):
+            self._wallpaper_scaled_pixmap = None
+            return
+        target_size = self.size()
+        scaled = self._wallpaper_source_pixmap.scaled(
+            target_size,
+            Qt.KeepAspectRatioByExpanding,
+            Qt.SmoothTransformation,
+        )
+        x_off = max(0, (scaled.width() - target_size.width()) // 2)
+        y_off = max(0, (scaled.height() - target_size.height()) // 2)
+        self._wallpaper_scaled_pixmap = scaled.copy(
+            x_off,
+            y_off,
+            target_size.width(),
+            target_size.height(),
+        )
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._update_scaled_wallpaper()
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        opt = QStyleOption()
+        opt.initFrom(self)
+        self.style().drawPrimitive(QStyle.PE_Widget, opt, painter, self)
+
+        if self._wallpaper_scaled_pixmap is not None and not self._wallpaper_scaled_pixmap.isNull():
+            painter.drawPixmap(self.rect(), self._wallpaper_scaled_pixmap)
+            painter.fillRect(self.rect(), QColor(10, 14, 23, 85))
 
     def _collect_items(self) -> List[Tuple[str, str, str, Tuple[str, str], str, Optional[str]]]:
         """Собрать список элементов рабочего стола: модули DuckDock + tracked_apps."""
         items: List[Tuple[str, str, str, Tuple[str, str], str, Optional[str]]] = []
+        hidden_modules = set(self._config.duckmain.hidden_home_modules)
 
         for desc in HOME_MODULES:
+            if desc.module_id in hidden_modules:
+                continue
             items.append((
                 desc.module_id,
                 t(desc.sidebar_title_key),
                 desc.icon,
                 desc.icon_bg_gradient,
                 desc.accent_color,
-                None,
+                resolve_resource_path(desc.icon_path),
             ))
 
         seen_procs = set()
@@ -337,6 +440,12 @@ class HomeView(TouchModuleView):
         self.lbl_empty.hide()
         self.pager.show()
 
+        preset_key = self._config.duckmain.home_icon_size
+        size_spec = HOME_ICON_PRESETS.get(preset_key, HOME_ICON_PRESETS["large"])
+        self._root_layout.setContentsMargins(*size_spec["margins"])  # type: ignore[arg-type]
+        grid_h_gap, grid_v_gap = size_spec["grid_spacing"]  # type: ignore[misc]
+        tile_w, tile_h = size_spec["tile_size"]  # type: ignore[misc]
+
         for offset in range(0, len(items), PAGE_SIZE):
             chunk = items[offset:offset + PAGE_SIZE]
             page = QWidget(self.pager)
@@ -347,8 +456,8 @@ class HomeView(TouchModuleView):
 
             grid = QGridLayout(page)
             grid.setContentsMargins(0, 0, 0, 0)
-            grid.setHorizontalSpacing(28)
-            grid.setVerticalSpacing(22)
+            grid.setHorizontalSpacing(grid_h_gap)
+            grid.setVerticalSpacing(grid_v_gap)
 
             for idx, (app_id, title, glyph, grad, accent, icon_path) in enumerate(chunk):
                 row = idx // GRID_COLS
@@ -361,6 +470,7 @@ class HomeView(TouchModuleView):
                     accent_color=accent,
                     icon_path=icon_path,
                     theme_name=self._theme_name,
+                    size_preset=preset_key,
                     parent=page,
                 )
                 tile.app_clicked.connect(self._on_tile_clicked)
@@ -378,7 +488,7 @@ class HomeView(TouchModuleView):
                 row = empty_idx // GRID_COLS
                 col = empty_idx % GRID_COLS
                 grid.addItem(
-                    QSpacerItem(164, 156, QSizePolicy.Fixed, QSizePolicy.Fixed),
+                    QSpacerItem(tile_w, tile_h, QSizePolicy.Fixed, QSizePolicy.Fixed),
                     row,
                     col,
                 )
@@ -471,26 +581,10 @@ class HomeView(TouchModuleView):
             tile.set_badge(text, color)
 
     def _on_sensors_updated(self, data: dict) -> None:
-        if not isinstance(data, dict):
-            return
-        temp = data.get("cpu_temp")
-        if temp is None:
-            temp = data.get("gpu_temp")
-        if temp is None:
-            return
-        try:
-            temp_val = int(round(float(temp)))
-        except (TypeError, ValueError):
-            return
-        color = STATUS_DANGER if temp_val >= 80 else (STATUS_WARNING if temp_val >= 68 else STATUS_INFO)
-        self._set_live_badge("telemetry", f"{temp_val}°C", color)
+        self._set_live_badge("telemetry", "", "")
 
     def _on_master_volume_changed(self, level: float, is_muted: bool) -> None:
-        if is_muted:
-            self._set_live_badge("audio", t("duckmain.home.badge_mute"), STATUS_DANGER)
-        else:
-            pct = max(0, min(100, int(round(float(level) * 100))))
-            self._set_live_badge("audio", f"{pct}%", STATUS_SUCCESS)
+        self._set_live_badge("audio", "", "")
 
     def _on_media_state_changed(self, state: dict) -> None:
         if isinstance(state, dict) and state.get("is_playing"):
@@ -514,7 +608,9 @@ class HomeView(TouchModuleView):
         except Exception:
             return
         self._config = new_cfg
+        self._reload_wallpaper_source()
         self.rebuild_tiles()
+        self.update()
 
     def apply_theme(self, theme_name: str) -> None:
         self._theme_name = theme_name
@@ -529,9 +625,6 @@ class HomeView(TouchModuleView):
             tile = self._tiles.get(app_id)
             if tile is not None:
                 tile.set_title(t(desc.sidebar_title_key))
-        # Обновляем badge "MUTE", если он сейчас активен
-        if "audio" in self._badge_cache and self._badge_cache["audio"][1] == STATUS_DANGER:
-            self._set_live_badge("audio", t("duckmain.home.badge_mute"), STATUS_DANGER)
 
     def cleanup(self) -> None:
         if self._is_cleaned_up:

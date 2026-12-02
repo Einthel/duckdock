@@ -48,6 +48,7 @@ from ui.control_popover import ControlPopover
 from ui.dashboard_view import DashboardView
 from ui.dimmer_overlay import DimmerOverlay
 from ui.home_view import HomeView
+from ui.music_view import MusicView
 from ui.showcase_view import ShowcaseView
 from ui.sidebar import SidebarDock
 
@@ -243,6 +244,12 @@ class MainWindow(QMainWindow):
             parent=self.workspace_host,
         )
         self.workspace_host.addWidget(self.page_dashboard)
+
+        self.page_music = MusicView(
+            theme_name=self.config.ui_theme,
+            parent=self.workspace_host,
+        )
+        self.workspace_host.addWidget(self.page_music)
 
         self.root_layout.addWidget(self.workspace_host)
 
@@ -520,6 +527,19 @@ class MainWindow(QMainWindow):
     def _on_open_app_requested(self, app_id: str):
         if not app_id:
             return
+        if app_id == "general":
+            bus.open_settings_requested.emit("general", {})
+            return
+        if app_id == "music":
+            self._hide_all_tracked_apps()
+            if hasattr(self, "workspace_host") and hasattr(self, "page_music"):
+                self.workspace_host.setCurrentWidget(self.page_music)
+            if hasattr(self, "duckmain_dock"):
+                self.duckmain_dock.push_mru("music")
+                self.duckmain_dock.set_active_app("music")
+                self.duckmain_dock.set_workspace_mode("app")
+            bus.media_refresh_requested.emit()
+            return
         desc = MODULES_BY_ID.get(app_id)
         if desc is not None and desc.sidebar_index is not None:
             if hasattr(self, "workspace_host"):
@@ -744,6 +764,8 @@ class MainWindow(QMainWindow):
             self.page_home.cleanup()
         if hasattr(self, "page_dashboard") and hasattr(self.page_dashboard, "cleanup"):
             self.page_dashboard.cleanup()
+        if hasattr(self, "page_music") and hasattr(self.page_music, "cleanup"):
+            self.page_music.cleanup()
         if hasattr(self, "sidebar") and hasattr(self.sidebar, "cleanup"):
             self.sidebar.cleanup()
         if hasattr(self, "duckmain_dock") and hasattr(self.duckmain_dock, "cleanup"):

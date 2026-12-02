@@ -8,6 +8,7 @@ datas = [
     ('D:/Projects_X/duckdock/resources/css', 'resources/css'),
     ('D:/Projects_X/duckdock/resources/js', 'resources/js'),
     ('D:/Projects_X/duckdock/resources/deck', 'resources/deck'),
+    ('D:/Projects_X/duckdock/resources/icons', 'resources/icons'),
     ('D:/Projects_X/duckdock/locales', 'locales'),
 ]
 binaries = []
@@ -15,6 +16,7 @@ hiddenimports = [
     'PySide6.QtCore',
     'PySide6.QtGui',
     'PySide6.QtWidgets',
+    'PySide6.QtSvg',
     'PySide6.QtWebEngineWidgets',
     'PySide6.QtWebEngineCore',
     'PySide6.QtNetwork',

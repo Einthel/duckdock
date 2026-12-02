@@ -1,10 +1,10 @@
 # DuckDock / TouchWM
 
-[![Version](https://img.shields.io/badge/version-0.6.0-38bdf8.svg)](.md/changelog.md)
+[![Version](https://img.shields.io/badge/version-0.7.2-38bdf8.svg)](.md/changelog.md)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/)
 [![PySide6](https://img.shields.io/badge/GUI-PySide6%20Qt6-green.svg)](https://wiki.qt.io/Qt_for_Python)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-lightgrey.svg)](https://microsoft.com/windows)
-[![Tests](https://img.shields.io/badge/tests-552%20passed-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/tests-672%20passed-brightgreen.svg)]()
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 Легковесный сенсорный оконный менеджер и панель управления (**Touch Dashboard & Macro Deck**) для вспомогательного 7-дюймового IPS-дисплея (1024×600 JRP7813S) под управлением Windows 10/11 x64.
@@ -18,41 +18,78 @@
 <table>
   <tr>
     <td width="50%" align="center">
-      <b>🎬 Медиа-панель (YouTube Music / YouTube / Twitch)</b><br/>
-      <sub>Изолированный Chromium на iGPU с AdBlock и Mini Media Bar</sub><br/><br/>
-      <img src="docs/screenshots/01_media_youtube.jpg" alt="Медиа-панель YouTube" width="100%"/>
+      <b>🏠 1. Главный экран (DuckMain Home)</b><br/>
+      <sub>Сетка 4×2 с векторными SVG-иконками, кастомными обоями и доком 104 px</sub><br/><br/>
+      <img src="docs/screenshots/07_duckmain_home.jpg" alt="Главный экран DuckMain" width="100%"/>
     </td>
     <td width="50%" align="center">
-      <b>📊 Hardware Telemetry NOC (Ring 0)</b><br/>
-      <sub>Прямой опрос LibreHardwareMonitor, Sparkline-графики и пинг</sub><br/><br/>
-      <img src="docs/screenshots/02_telemetry_noc.png" alt="Hardware Telemetry NOC" width="100%"/>
+      <b>🎵 2. Плеер (MusicView — SMTC Now Playing)</b><br/>
+      <sub>Обложка трека, транспорт ⏮ ⏯ ⏭, выбор источника и активные SMTC-сессии</sub><br/><br/>
+      <img src="docs/screenshots/08_music_player.png" alt="Плеер MusicView" width="100%"/>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
-      <b>🎛 DuckDeck — Сенсорная макро-панель (2×5 + Touchbar)</b><br/>
-      <sub>Кастомные PNG/SVG иконки, медиа-пульт, часы и телеметрия</sub><br/><br/>
-      <img src="docs/screenshots/03_duckdeck_panel.png" alt="Панель DuckDeck" width="100%"/>
+      <b>🎛 3. DuckDeck — Панель кнопок</b><br/>
+      <sub>Адаптивная сетка 2×5, медиа-пульт, часы, телеметрия и заряд периферии</sub><br/><br/>
+      <img src="docs/screenshots/09_duckdeck_panel.png" alt="DuckDeck панель кнопок" width="100%"/>
     </td>
     <td width="50%" align="center">
+      <b>📊 4. Телеметрия и мониторинг (Ring 0)</b><br/>
+      <sub>LibreHardwareMonitor, Sparkline-графики, пинг и батареи беспроводной периферии</sub><br/><br/>
+      <img src="docs/screenshots/10_telemetry_monitoring.png" alt="Телеметрия и мониторинг" width="100%"/>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <b>🎬 5. Интеграция YouTube (в разработке)</b><br/>
+      <sub>Изолированный Web-хаб (YouTube Music / YouTube / Twitch) на iGPU с AdBlock</sub><br/><br/>
+      <img src="docs/screenshots/11_youtube_integration.png" alt="Интеграция YouTube" width="100%"/>
+    </td>
+    <td width="50%" align="center">
+      <b>◫ 6. Двойной Сайдбар (Split-дашборд)</b><br/>
+      <sub>Сейчас играет, быстрые макросы DuckDeck 2×2, температуры и периферия</sub><br/><br/>
+      <img src="docs/screenshots/12_dashboard_split.jpg" alt="Двойной Сайдбар (Split-дашборд)" width="100%"/>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <b>🧩 7. Встроенное приложение (Borderless Auto-Tiling)</b><br/>
+      <sub>Бесшовное встраивание внешнего приложения (Hiddify) на 7" экран со Stealth Focus</sub><br/><br/>
+      <img src="docs/screenshots/13_embedded_app.jpg" alt="Встроенное приложение" width="100%"/>
+    </td>
+    <td width="50%" align="center">
+      <b>⚙ 8. Страница настроек (SettingsCenterWindow)</b><br/>
+      <sub>7 вкладок: выбор оболочки, обои, видимость модулей и таблица Auto-Tiling</sub><br/><br/>
+      <img src="docs/screenshots/14_settings_center.jpg" alt="Страница настроек DuckDock" width="100%"/>
+    </td>
+  </tr>
+</table>
+
+<details>
+<summary>Дополнительные экраны (Аудиомикшер, Диагностика подсистем, WYSIWYG-редактор DuckDeck)</summary>
+
+<table>
+  <tr>
+    <td width="33%" align="center">
       <b>🔊 Windows Core Audio Mixer</b><br/>
-      <sub>Посессионные слайдеры приложений, Master Volume и переключение вывода</sub><br/><br/>
+      <sub>Посессионные слайдеры и переключение вывода</sub><br/><br/>
       <img src="docs/screenshots/04_audio_mixer.png" alt="Аудиомикшер Windows Core Audio" width="100%"/>
     </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <b>⚙ Диагностика подсистем, Диммер и Локализация (RU/EN)</b><br/>
-      <sub>Контроль инвариантов Stealth Focus, ночной режим и Hot Reload языка</sub><br/><br/>
+    <td width="33%" align="center">
+      <b>🛡 Диагностика и Локализация (RU/EN)</b><br/>
+      <sub>Контроль инвариантов, диммер и Hot Reload языка</sub><br/><br/>
       <img src="docs/screenshots/05_settings_diagnostics.png" alt="Настройки и диагностика DuckDock" width="100%"/>
     </td>
-    <td width="50%" align="center">
-      <b>🧩 WYSIWYG-редактор DuckDeck (Dark Obsidian v2)</b><br/>
-      <sub>8 чистых подформ инспектора, кастомные вкладки, кнопка ⭐ и Pure DND</sub><br/><br/>
+    <td width="33%" align="center">
+      <b>🎨 WYSIWYG-редактор DuckDeck</b><br/>
+      <sub>8 подформ инспектора, кастомные вкладки и Pure DND</sub><br/><br/>
       <img src="docs/screenshots/06_deck_editor.jpg" alt="WYSIWYG-редактор DuckDeck" width="100%"/>
     </td>
   </tr>
 </table>
+
+</details>
 
 ---
 
@@ -61,50 +98,43 @@
 ### 1. 🛡 Stealth Touch & Anti-Cursor Warp (Win32 Foundation)
 * **Stealth-фокус без перехвата**: Корневое окно использует стиль `WS_EX_NOACTIVATE` и `Qt.WA_ShowWithoutActivating`. Все виджеты имеют `Qt.NoFocus`. Касание второго экрана не сворачивает полноэкранные игры и не отбирает фокус у IDE на основном мониторе.
 * **Anti-Cursor Warp**: Системный курсор мыши мгновенно возвращается на основной монитор после касания сенсорного экрана (`core.focus_guardian`).
-* **Mouse Barrier**: Предотвращает случайный вылет физической мыши за границы основного 27" монитора (`core.mouse_barrier` ClipCursor).
+* **Mouse Barrier**: Предотвращает случайный вылет физической мыши за границы основного 27" монитора (`core.mouse_barrier` `ClipCursor`).
 * **Touch Gesture Engine**: Двухпальцевый вертикальный свайп для быстрого циклического переключения экранов (`core.touch_filter`).
 * **Per-Monitor DPI Awareness V2**: Честная попиксельная координатная сетка 1024×600 без искажений масштабирования Windows.
 
-### 2. 🎛 DuckDeck — Сенсорная макро-панель и WYSIWYG-редактор (v0.6.0)
-* **Сетка кнопок 2×5 (944×372 px)**: 10 сенсорных тайлов (174×168 px, R=14 px) на страницу с тактильным откликом (+2 px вдавливание), полиморфным рендерингом кастомных PNG/SVG иконок (`QPixmap`) и Unicode/эмодзи, защитой от дребезга и Live Dynamic Tiles.
-* **8 ортогональных примитивов действий**: `hotkey` (одиночное и тумблер), `launch` (приложения, файлы, URL), `audio` (громкость/mute окна, мастера, микрофона и переключение аудиовыхода), `media`, `text`, `system` (диммер, скриншот, блокировка, сон дисплея, закрытие окна), `deck_nav` и `macro` (WIP-заготовка).
-* **WYSIWYG-конфигуратор (`DeckEditorWindow`, 1080×740)**:
-  * **Дизайн-система Dark Obsidian v2**: сплиттер 70/30, карточный инспектор `KeyPropertyInspector` с 8 чистыми подформами (`ButtonPropertyForm`), полная поддержка `Undo/Redo` (`QUndoStack`) и атомарное сохранение конфигурации.
-  * **Кастомная библиотека (`CustomLibraryStorage`)**: создание, переименование и удаление собственных вкладок (`+ Вкладка`) в правой панели `ActionLibraryDrawer`, сохранение настроенных кнопок (`⭐`) и полный Drag-and-Drop на холст с переносом всех параметров (`Pure DND Invariant`).
-  * **Библиотека иконок (`IconLibraryDialog`)**: двуязычный поиск и выбор графических иконок из `resources/deck/icons/`.
-* **Интерактивная панель `DeckInteractivePanel` (920×216 px)**:
-  * **Медиа-пульт**: бегущая строка `MarqueeLabel` текущего трека и сенсорные кнопки плеера (⏮ ⏯ ⏭).
-  * **Часы и сенсорная пагинация**: моноширинные часы 34 px Bold с датой и виджет `DotPagingWidget` (● ○ ○) с кинетическим скольжением точки (220 мс) и световыми шевронами.
-  * **NOC-телеметрия и тикер**: мини-индикаторы температур CPU/GPU, всплывающий `NotificationTicker` и сенсорная кнопка настроек ⚙.
-* **Zero-Latency Audio (`DeckSoundEngine`)**: аппаратный отклик тапов, ошибок и смены страниц через `QSoundEffect` с предзагрузкой семплов в RAM и индивидуальным `sound_override`.
-* **Кинематический горизонтальный свайп**: 1-пальцевый свайп страниц ($dt \le 600$ мс, $|dx| \ge 60$ px, $|dx| > 1.5 \cdot |dy|$) с авто-сбросом нажатия кнопок при $|dx| \ge 20$ px и изоляцией от глобального 2-пальцевого свайпа (`TouchCursorFilter`).
-* **Асинхронный диспетчер (`QThreadPool`)**: Защита от дребезга нажатий (cooldown 250 мс), сторожевой таймер (Watchdog 5000 мс), аппаратные скан-коды `SendInput`, COM `IPolicyConfigClient`, `BitBlt` / `QScreen` скриншотер и `process_launcher`.
+### 2. 📱 DuckMain Shell & Dual-Theme (v0.7.0–0.7.2)
+* **Два режима оболочки (`Classic` ↔ `DuckMain`) и Dual-Theme**: Горячее переключение между классическим сайдбаром (`80 px`) и сенсорной оболочкой `DuckMain` (`Dark Obsidian v2` / `DuckMain Style`).
+* **Умный левый док (`DuckMainDock`, `104×600 px`)**: Интерактивный Status Bar (часы `HH:MM`, индикаторы mute / низкий заряд / input lock), шторка быстрых действий `ControlPopover` (Диммер, Input Lock, Настройки), 4 стабильных MRU-слота с закреплением и кнопка Home / Dashboard.
+* **Рабочий стол 4×2 (`HomeView`)**: Сквирклы `AppSquircleTile` (`96×96 px`) с векторными SVG-иконками в стиле Apple (`resources/icons/apple/*.svg`), настраиваемой видимостью встроенных модулей (`hidden_home_modules`), запуском внешних приложений (`tracked_apps` с авто-тайлингом) и поддержкой пользовательских обоев рабочего стола (`<config_dir>/wallpapers/`).
+* **Split-дашборд (`DashboardView`, 55% / 45%)**: Карточки `NowPlayingCard` (быстрый переход в «Музыку»), `QuickDeckCard` (сетка 2×2 макросов) и `TelemetryPeripheralsCard` (CPU/GPU + заряд периферии).
 
-### 3. 🔊 Touch Audio Mixer — Сенсорный аудиомикшер
-* **Посессионное управление**: Полный контроль над громкостью и режимом Mute отдельных приложений Windows через Windows Core Audio (PyCaw / WASAPI).
-* **Master Volume & Mute**: Крупный сенсорный ползунок Master с тактильной регулировкой.
-* **Быстрое переключение вывода**: Кнопка в шапке микшера для циклического переключения между целевыми устройствами воспроизведения (например, наушники и колонки).
-* **Сенсорные слайдеры**: `TouchSlider` с кинетическим скроллом сессий.
+### 3. 🎵 Музыка (`MusicView`) & 🎬 YouTube Web-хаб
+* **Выделенный экран `MusicView` (SMTC Now Playing)**: Изолированное через `EventBus` представление системного плеера (обложка `160×160`, бейдж источника, транспорт `⏮ ⏯ ⏭`, выбор режима `Auto / Web / SMTC`, список активных сессий WinRT SMTC).
+* **Чистый Web-хаб `YouTubeMediaView`**: Изолированный рендеринг Chromium на iGPU (`QTWEBENGINE_CHROMIUM_FLAGS`), сетевой блокировщик рекламы и трекеров `AdBlockInterceptor` и постоянный профиль в `%LOCALAPPDATA%/DuckDock/web_profile`.
+* **Mini Media Bar**: Компактный плеер в классическом сайдбаре с бегущей строкой `MarqueeLabel` и быстрым управлением.
 
-### 4. 📊 Hardware Telemetry NOC — Мониторинг датчиков Ring 0
-* **Драйвер Ring 0**: Прямой опрос `LibreHardwareMonitorLib.dll` (pythonnet) с автоматическим fallback на `psutil` и Shared Memory AIDA64 (`mmap`).
-* **Полная сводка датчиков**: Температуры, загрузка и частоты CPU/GPU/RAM/VRAM, активность дисков и пинг сети (ICMP Win32).
-* **Аппаратные графики Sparkline**: Отрисовка истории метрик на Bezier-кривых в `QPainter` с динамической цветовой адаптацией под нагрузку.
-* **NOC Dashboard 944×600**: Высокая плотность данных и контрастный мониторинг системы.
+### 4. 🎛 DuckDeck — Сенсорная макро-панель и WYSIWYG-редактор
+* **Адаптивная сетка 2×5 (`920×600 px` в DuckMain / `944×600 px` в Classic)**: 10 сенсорных тайлов с тактильным откликом (+2 px вдавливание), полиморфным рендерингом PNG/SVG иконок, защитой от дребезга и Live Dynamic Tiles.
+* **8 ортогональных примитивов действий**: `hotkey`, `launch`, `audio` (громкость/mute окна, мастера, микрофона и переключение вывода), `media`, `text`, `system` (диммер, скриншот, блокировка, сон дисплея, закрытие окна), `deck_nav` и `macro`.
+* **WYSIWYG-конфигуратор (`DeckEditorWindow`, 1080×740)**: 8 чистых подформ инспектора `KeyPropertyInspector`, пользовательская библиотека вкладок и кнопок (`⭐`), библиотека иконок с двуязычным поиском, `Pure DND Invariant`, `Undo/Redo` (`QUndoStack`) и атомарное сохранение.
+* **Интерактивная панель (`DeckInteractivePanel`) и кинематика**: Медиа-пульт, часы, `DotPagingWidget`, мини-датчики, `NotificationTicker`, `DeckSoundEngine` (Zero-Latency `QSoundEffect`) и 1-пальцевый свайп страниц.
 
-### 5. 🎬 Media Player / YouTube & Mini Media Bar
-* **Аппаратная изоляция на iGPU**: Рендеринг Chromium изолирован на встроенной графике (`QTWEBENGINE_CHROMIUM_FLAGS`), исключая просадки FPS на дискретной видеокарте.
-* **Сетевой перехватчик `AdBlockInterceptor`**: Блокировка рекламы, аналитики и трекеров на уровне URL-запросов Chromium.
-* **Персистентный профиль**: Сохранение сессии в `%LOCALAPPDATA%/DuckDock/web_profile`.
-* **Mini Media Bar**: Компактный плеер в сайдбаре с бегущей строкой `MarqueeLabel` и базовым управлением воспроизведением.
+### 5. 🔊 Touch Audio Mixer — Сенсорный аудиомикшер
+* **Посессионное управление**: Контроль громкости и Mute отдельных приложений через Windows Core Audio (PyCaw / WASAPI).
+* **Быстрое переключение вывода**: Циклическое переключение целевых устройств воспроизведения через COM `IPolicyConfigClient`.
 
-### 6. 🌙 Software Dimmer Overlay
-* **Плавное затемнение**: Сквозной слой поверх экрана с регулировкой непрозрачности (0.0 .. 0.95).
-* **Кинетическая анимация**: Плавное включение/отключение диммера (QVariantAnimation, OutCubic, 200 мс).
+### 6. 📊 Monitoring — Hardware Telemetry NOC (Ring 0)
+* **Драйвер Ring 0**: Прямой опрос `LibreHardwareMonitorLib.dll` (`pythonnet`) с автоматическим fallback на `psutil` и Shared Memory AIDA64 (`mmap`).
+* **Графики Sparkline и пинг**: Bezier-кривые в `QPainter`, температуры/частоты CPU/GPU/RAM/Storage и неблокирующий TCP/ICMP пинг.
 
-### 7. 🌐 Bilingual & Localization-First (RU / EN)
-* **Движок `core.i18n.I18nManager`**: Потокобезопасная загрузка словарей `locales/ru.json` и `locales/en.json`, плюрализация `tp()` и мгновенный Hot Reload интерфейса через `bus.language_changed` без перезапуска приложения.
-* **100% паритет локалей**: Автоматический AST-линтер `tests/core/test_i18n_linter.py` контролирует отсутствие хардкода строк в UI и идентичность ключей.
+### 7. 🔋 Монитор беспроводной периферии (`modules.peripherals`)
+* **Мультипровайдерный опрос**: Windows PnP (`DEVPKEY_Device_BatteryLevel`), XInput (геймпады), WinRT BLE GATT (`0x180F` / `0x2A19`) и вендорный HID (2.4 ГГц мыши).
+* **Интеграция**: Дедупликация устройств, пользовательские алиасы, оповещения о низком заряде и отображение в `ShowcaseView`, `SensorsView`, `DuckDeck` и `DuckMainDock`.
+
+### 8. ⚙ Единый центр настроек, Диммер и Локализация (RU / EN)
+* **Единый центр настроек (`SettingsCenterWindow`, 1160×760)**: 7 вкладок (`YouTube`, `Monitoring`, `DuckDeck`, `Аудио`, `Основные`, `Периферия`, `DuckMain`) на основном 27" экране с атомарным сохранением без гонок lost-update.
+* **Software Dimmer Overlay**: Сквозной слой плавного затемнения (0.0 .. 0.95, `QVariantAnimation`).
+* **Localization-First (`core.i18n`)**: Словари `locales/ru.json` и `locales/en.json` со 100% паритетом ключей, плюрализацией `tp()`, мгновенным Hot Reload (`bus.language_changed`) и AST-линтером чистоты UI.
 
 ---
 
@@ -112,73 +142,60 @@
 
 Проект строго следует 5 законам модульности (**Modularity Laws**):
 1. **The Dependency Rule**: Зависимости направлены сверху вниз: `ui (Shell) -> modules (Features) -> core (Foundation)`. Слой `core/` изолирован и не импортирует `modules` или `ui`.
-2. **Sibling Isolation**: Модули независимы друг от друга; взаимодействие осуществляется через шину `core.event_bus.bus` и DTO.
+2. **Sibling Isolation**: Модули независимы друг от друга; взаимодействие осуществляется исключительно через шину `core.event_bus.bus` и DTO.
 3. **Decoupled Audio & Deck**: COM-драйверы и модели конечных точек изолированы в подсистеме аудио.
 4. **Stealth Focus Invariant**: Все экранные модули наследуются от `core.ui_base.TouchModuleView` с `Qt.NoFocus`.
-5. **Re-export Shims**: Прозрачные фасады обратной совместимости в `core/` и `ui/modules/` гарантируют работу существующих тестов и интеграций.
+5. **Re-export Shims**: Прозрачные фасады обратной совместимости в `core/` и `ui/modules/` гарантируют работу существующих интеграций.
 
 ```text
 duckdock/
 ├── main.py                     # Точка входа: DPI Awareness V2, Chromium Flags, запуск
-├── config.json                 # Пользовательские настройки (дисплей, тайминги, детекция)
-├── pyproject.toml              # Метаданные проекта, зависимости, настройки pytest и ruff
+├── config.json                 # Пользовательские настройки (дисплей, тайминги, DuckMain)
+├── pyproject.toml              # Метаданные проекта (v0.7.2), зависимости, pytest и ruff
+├── DuckDock.spec               # Конфигурация PyInstaller (--onedir, QtSvg, WinRT, locales)
 ├── requirements.txt            # Зафиксированные версии библиотек
 │
-├── core/                       # Архитектурный фундамент (Platform Primitives)
-│   ├── dpi.py                  # Инициализация Per-Monitor DPI Awareness V2
+├── core/                       # Архитектурный фундамент (Foundation Layer)
+│   ├── dpi.py                  # Per-Monitor DPI Awareness V2
+│   ├── config_schema.py        # Pydantic V2 схемы (AppConfig, DuckMainConfig, миграции, пути)
+│   ├── module_registry.py      # Единый реестр модулей, HOME_MODULES, resolve_resource_path()
+│   ├── theme.py                # Dual-Theme (Dark Obsidian v2 / DuckMain), токены и QSS
 │   ├── event_bus.py            # Централизованная шина сигналов PySide6
-│   ├── window_manager.py       # Поиск HWND, удаление рамок окон сторонних приложений
+│   ├── window_manager.py       # Поиск HWND, удаление рамок, тайлинг окон
 │   ├── focus_guardian.py       # WS_EX_NOACTIVATE и хуки возврата фокуса/курсора
 │   ├── mouse_barrier.py        # Блокировка вылета курсора мыши (ClipCursor)
-│   ├── touch_filter.py         # Детекция касаний и распознавание 2-пальцевого свайпа
-│   └── ui_base.py              # TouchModuleView (базовый класс с Qt.NoFocus и cleanup)
+│   ├── touch_filter.py         # Детекция касаний и 2-пальцевого свайпа
+│   ├── settings_base.py        # Базовый контракт вкладок BaseSettingsTab
+│   ├── ui_base.py              # TouchModuleView (Qt.NoFocus, retranslate_ui, cleanup)
+│   ├── i18n/                   # Движок локализации (I18nManager, plural, t, tp)
+│   └── widgets/                # SparklineWidget, TouchSlider, MarqueeLabel
 │
 ├── modules/                    # Автономные функциональные подсистемы (Feature-First)
 │   ├── audio/                  # Сенсорный микшер, PyCaw, COM IPolicyConfigClient
-│   │   ├── service.py          # AudioManager (управление сессиями и устройствами)
-│   │   ├── models.py           # DTO: AudioSessionInfo, AudioDeviceInfo
-│   │   ├── platform/           # COM-драйвер IPolicyConfigClient
-│   │   └── view.py             # AudioMixerView (944x600)
 │   ├── telemetry/              # Аппаратный мониторинг Ring 0 и NOC-дашборд
-│   │   ├── hardware_monitor.py # LibreHardwareMonitor (Ring 0) + psutil fallback
-│   │   ├── worker.py           # TelemetryWorker (фоновый поток QThread)
-│   │   ├── history.py          # RingBuffer и история метрик
-│   │   ├── models.py           # DTO TelemetrySnapshot
-│   │   └── view.py             # SensorsView (NOC дашборд)
-│   ├── media/                  # Мультимедиа и YouTube
-│   │   ├── web_profile.py      # Профиль Chromium и кэш
-│   │   ├── interceptor.py      # AdBlockInterceptor
-│   │   ├── widgets/            # MiniMediaBar
-│   │   └── view.py             # YouTubeView
-│   ├── deck/                   # Сенсорная макро-панель DuckDeck и WYSIWYG-редактор
-│   │   ├── action_dispatcher.py# Асинхронный диспетчер задач в QThreadPool
-│   │   ├── models.py           # Pydantic V2 модели (8 примитивов) и нормализатор
-│   │   ├── presets.py          # Реестр системных пресетов ActionPresetsRegistry
-│   │   ├── custom_library.py   # Хранилище пользовательских вкладок и кнопок
-│   │   ├── executors.py        # Исполнители примитивов (Audio, System, Launch, Hotkey)
-│   │   ├── actions/            # Драйверы: hotkey, audio_switcher, process, http, screen
-│   │   ├── editor/             # Конфигуратор DeckEditorWindow (8 подформ, DND, Undo/Redo)
-│   │   ├── widgets/            # DeckButtonWidget, DeckGrid, InteractivePanel, DotPagingWidget
-│   │   └── view.py             # DeckView (матрица тайлов 944x600)
-│   └── settings/               # Конфигурация и валидация
-│       ├── config.py           # Pydantic-модели конфигурации приложения
-│       └── view.py             # Экран настроек
+│   ├── media/                  # YouTube/Twitch Web-хаб, SMTC-мост и MediaCoordinator
+│   ├── deck/                   # Макро-панель DuckDeck и WYSIWYG-редактор (editor/)
+│   ├── peripherals/            # Монитор заряда беспроводной периферии (PnP/XInput/GATT/HID)
+│   └── settings/               # Единый центр настроек (SettingsCenterWindow, 7 вкладок)
+│
+├── ui/                         # Каркас оболочки (Presentation Shell)
+│   ├── main_window.py          # Главное окно 1024×600 (Frameless, WS_EX_NOACTIVATE)
+│   ├── sidebar.py              # Классический сайдбар 80×600
+│   ├── duckmain_dock.py        # Сенсорный док DuckMainDock 104×600 (Status + MRU + Home)
+│   ├── control_popover.py      # Шторка быстрых действий (Диммер, Input Lock, Настройки)
+│   ├── home_view.py            # Рабочий стол 4×2 (SVG-сквирклы, обои, Page Dots)
+│   ├── dashboard_view.py       # Split View дашборд 55% / 45%
+│   ├── music_view.py           # Изолированный экран «Музыка» (SMTC Now Playing)
+│   ├── dimmer_overlay.py       # Сквозной слой плавного затемнения
+│   └── showcase_view.py        # Витрина подсистем и переключатель языка
 │
 ├── locales/                    # Словари локализации (ru.json, en.json — 100% паритет)
-├── ui/                         # Каркас оболочки (Shell)
-│   ├── main_window.py          # Главное окно 1024x600 (Frameless, WS_EX_NOACTIVATE)
-│   ├── sidebar.py              # Сайдбар 80x600 (сенсорные кнопки 64x64 + MiniMediaBar)
-│   ├── dimmer_overlay.py       # Сквозной слой плавного затемнения
-│   ├── showcase_view.py        # Витрина подсистем и переключатель языка
-│   └── widgets/                # Переиспользуемые UI-компоненты
-│       ├── sparkline.py        # Аппаратный график на Bezier-кривых
-│       ├── touch_slider.py     # Сенсорный ползунок с тактильным откликом
-│       └── marquee_label.py    # Бегущая строка для медиаданных
+├── resources/icons/apple/      # Векторный набор SVG-иконок для DuckMain
 │
-└── tests/                      # Набор тестов (552 теста: core, modules, ui, unit, integration)
+└── tests/                      # Набор тестов (672 теста: core, modules, ui, unit, integration)
     ├── core/                   # Тесты фундамента и AST-линтер локализации
     ├── modules/                # Тесты функциональных модулей
-    ├── ui/                     # Тесты оболочки и виджетов
+    ├── ui/                     # Тесты оболочки, виджетов и DuckMain
     ├── unit/                   # Модульные тесты компонентов и редактора
     └── integration/            # Сквозные E2E интеграционные тесты
 ```
@@ -226,21 +243,24 @@ build.bat
 
 ---
 
-## 🧪 Тестирование
+## 🧪 Тестирование и линтинг
 
-Полный набор автоматических тестов включает **552** модульных, компонентных и интеграционных теста:
+Полный набор автоматических тестов включает **672** модульных, компонентных и интеграционных теста:
 
 ```powershell
 pytest tests/
 ```
 
-Запуск конкретных категорий тестов:
+Запуск проверок по категориям:
 ```powershell
 # Линтер полноты локализации (RU/EN паритет + AST-сканер UI)
 pytest tests/core/test_i18n_linter.py
 
-# Только модульные тесты
-pytest tests/unit/
+# Статический анализ кода
+ruff check .
+
+# Только тесты оболочки UI и DuckMain
+pytest tests/ui/
 
 # Только интеграционные тесты
 pytest tests/integration/

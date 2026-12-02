@@ -5,10 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.7.2] - 2026-12-03
+
+### Added
+
+- **Кастомизация `DuckMain` (`.md/deck/DuckMain.md`)**:
+  - **Векторные SVG-иконки в стиле Apple (`resources/icons/apple/`)**: добавлен набор из 13 SVG-иконок (`youtube.svg`, `monitoring.svg`, `duckdeck.svg`, `audio.svg`, `showcase.svg`, `settings.svg`, `music.svg`, `home.svg`, `dashboard.svg`, `dimmer.svg`, `lock.svg`, `volume.svg`, `mute.svg`) с `viewBox="0 0 24 24"` без `currentColor`; в `core/module_registry.py` добавлены `resolve_resource_path()` (с поддержкой `sys._MEIPASS`) и поле `ModuleDescriptor.icon_path`; иконки подключены в `HomeView`, `DuckMainDock` и `ControlPopover` (убраны дублирующие emoji при наличии SVG), а в `DuckDock.spec` добавлены `resources/icons` и `PySide6.QtSvg`.
+  - **Выделенный модуль «Музыка» (`ui/music_view.py`, `MusicView(TouchModuleView)`)**: экран `Now Playing` (SMTC-плеер, обложка 160×160, транспорт `⏮ ⏯ ⏭`, переключатели источника `Auto / Web / SMTC`, список SMTC-сессий, кнопка возврата на Home) вынесен в `ui/music_view.py` с полной изоляцией от `modules.media` через `EventBus` (добавлен сигнал `bus.media_refresh_requested`).
+  - **Плитка «Настройки» на главном экране**: в `core/module_registry.py` для `module_id="general"` включён `show_on_home=True`; клик в `MainWindow._on_open_app_requested()` сразу открывает `SettingsCenterWindow` на вкладке `general` без добавления в MRU.
+  - **Обои рабочего стола и фильтрация модулей**:
+    - В `DuckMainConfig` (`core/config_schema.py`) добавлены `hidden_home_modules: List[str]`, `wallpaper_path: Optional[str]` и хелперы `resolve_config_dir()`, `resolve_wallpaper_path()`.
+    - В `DuckMainSettingsTab` (`modules/settings/center/duckmain_tab.py`) добавлены секция чекбоксов `grp_home_modules` (видимость плиток `HOME_MODULES` на главном экране) и секция `grp_wallpaper` (выбор через `QFileDialog`, отложенное копирование в `<config_dir>/wallpapers/<stem>_<hash8><ext>` при `apply_changes()`, сброс и Anti Lost-Update).
+    - В `HomeView` (`ui/home_view.py`) реализованы кэширование `QPixmap` (`KeepAspectRatioByExpanding` + crop), отрисовка обоев в `paintEvent()` с затемняющей подложкой и fallback на градиент темы через `PE_Widget`.
+  - **Тестирование**: добавлен `tests/ui/test_music_view.py`, обновлены и расширены `tests/core/test_config.py`, `tests/integration/test_phase3_architecture.py`, `tests/ui/test_home_view.py`, `tests/modules/media/test_media_hub_view.py`, `tests/ui/test_dashboard_view.py`, `tests/ui/test_duckmain_settings_tab.py`, `tests/ui/test_main_window.py`, `tests/ui/test_duckmain_dock.py`, `tests/ui/test_i18n_ui.py`, `tests/integration/test_i18n_hot_reload.py` и `tests/integration/test_deck_integration.py` (**672 passed**, `ruff check .` = 0, `test_i18n_linter.py` = 6/6).
 
 ### Changed
 
+- **Чистый Web-хаб `YouTubeMediaView` (`modules/media/view.py`)**: удалена вкладка `Now Playing` (`btn_tab_web`, `btn_tab_now_playing`, `now_playing_page`), модуль оставлен чистым Web-хабом, а `DashboardView` (`ui/dashboard_view.py`) перенаправляет `now_playing_card.open_requested` на `"music"`.
+- **Чистые плитки `HomeView` и переименования в локалях (`locales/ru.json`, `locales/en.json`)**: убраны числовые бейджи температуры (`°C`) и громкости/MUTE (`%`) с плиток `telemetry` и `audio` (включая `retranslate_ui()`), при сохранении live-бейджей для `media` и `showcase`; вкладки/плитки переименованы в `YouTube`, `DuckDeck`, `Monitoring`, добавлен `Музыка`/`Music` и ключи `settings.center.duckmain.*`.
 - **Унификация оболочки под именем `DuckMain` (`.md/deck/duck_main.md`)**:
   - **Ядро и конфигурация (`core/config_schema.py`, `core/module_registry.py`, `core/event_bus.py`, `core/theme.py`, `config.json`)**:
     - `DockPlayConfig` переименован в `DuckMainConfig`, поле `AppConfig.dockplay` → `AppConfig.duckmain`, значения `ui_shell_mode` и `ui_theme` переведены с `"carplay"` на `"duckmain"`.
@@ -21,7 +35,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     - `ui/carplay_dock.py` (`CarPlayDock`) перенесён в `ui/duckmain_dock.py` (`DuckMainDock`, `objectName="duckmain_dock"`).
     - Обновлены `ui/home_view.py`, `ui/dashboard_view.py`, `ui/control_popover.py` и `ui/main_window.py` под `DuckMain` и ключи `duckmain.*`.
     - `modules/settings/center/dockplay_tab.py` (`DockPlaySettingsTab`) перенесён в `modules/settings/center/duckmain_tab.py` (`DuckMainSettingsTab`), обновлены `general_tab.py` и `manager.py`.
-  - **Тестирование**: `tests/ui/test_carplay_dock.py` и `tests/ui/test_dockplay_settings_tab.py` перенесены в `tests/ui/test_duckmain_dock.py` и `tests/ui/test_duckmain_settings_tab.py`; добавлен тест миграции `test_legacy_carplay_dockplay_config_migration` в `tests/core/test_config.py`; обновлены все затронутые тесты (**660 passed**, `ruff check .` = 0).
+  - **Тестирование**: `tests/ui/test_carplay_dock.py` и `tests/ui/test_dockplay_settings_tab.py` перенесены в `tests/ui/test_duckmain_dock.py` и `tests/ui/test_duckmain_settings_tab.py`; добавлен тест миграции `test_legacy_carplay_dockplay_config_migration` в `tests/core/test_config.py`.
+
+### Fixed
+
+- **Сброс `QIcon` в MRU-слотах `DuckMainDock._refresh_mru_slots` (`ui/duckmain_dock.py`)**: при переключении слота со встроенного модуля на внешнее приложение `app:<process>` или пустой слот явно вызывается `btn.setIcon(QIcon())`, исключая утечку старой иконки.
 
 ### Removed
 

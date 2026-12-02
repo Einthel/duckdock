@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QPushButton
 
 from core.config import AppConfig
 from core.event_bus import bus
+from core.i18n import t
 from core.theme import TOUCH_MIN_SIZE
 from ui.control_popover import ControlPopover
 from ui.duckmain_dock import MAX_MRU_SLOTS, DuckMainDock
@@ -39,6 +40,9 @@ def test_duckmain_dock_invariants_and_mru(qapp):
 
     bus.open_app_requested.connect(_on_open)
     try:
+        assert not dock._slot_buttons[0].icon().isNull()
+        assert dock._slot_buttons[0].text() == ""
+
         dock.push_mru("app:spotify.exe", title="Spotify")
         dock.set_active_app("app:spotify.exe")
         assert dock._slot_app_ids[0] == "app:spotify.exe"
@@ -47,6 +51,18 @@ def test_duckmain_dock_invariants_and_mru(qapp):
 
         dock._slot_buttons[0].click()
         assert opened == ["app:spotify.exe"]
+
+        # Проверка сброса QIcon при вытеснении/смене слота на app:<process>
+        dock.set_mru_apps(["media", "app:spotify.exe"])
+        assert not dock._slot_buttons[0].icon().isNull()
+        assert dock._slot_buttons[0].text() == ""
+        assert dock._slot_buttons[1].icon().isNull()
+        assert dock._slot_buttons[1].text() == "SP"
+        dock.set_mru_apps(["app:spotify.exe"])
+        assert dock._slot_buttons[0].icon().isNull()
+        assert dock._slot_buttons[0].text() == "SP"
+        assert dock._slot_buttons[1].icon().isNull()
+        assert dock._slot_buttons[1].text() == ""
     finally:
         bus.open_app_requested.disconnect(_on_open)
         dock.cleanup()
@@ -71,12 +87,16 @@ def test_duckmain_dock_status_indicators_and_home_toggle(qapp):
         assert "🔒" in ind_text
 
         dock.set_workspace_mode("home")
-        assert dock.btn_home.text() == "◫"
+        assert not dock.btn_home.icon().isNull()
+        assert dock.btn_home.text() == ""
+        assert dock.btn_home.toolTip() == t("duckmain.dock.dashboard_tooltip")
         dock.btn_home.click()
         assert len(dash_events) == 1
 
         dock.set_workspace_mode("app")
-        assert dock.btn_home.text() == "⊞"
+        assert not dock.btn_home.icon().isNull()
+        assert dock.btn_home.text() == ""
+        assert dock.btn_home.toolTip() == t("duckmain.dock.home_tooltip")
         dock.btn_home.click()
         assert len(home_events) == 1
 
@@ -99,6 +119,10 @@ def test_control_popover_actions_and_autoclose(qapp):
     for btn in (popover.btn_dimmer, popover.btn_input_lock, popover.btn_settings):
         assert btn.focusPolicy() == Qt.NoFocus
         assert btn.minimumHeight() >= 48
+        assert not btn.icon().isNull()
+    assert not popover.btn_dimmer.text().startswith("🌙")
+    assert not popover.btn_input_lock.text().startswith("🔒")
+    assert not popover.btn_settings.text().startswith("⚙")
 
     dimmer_hits = []
     lock_hits = []

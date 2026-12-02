@@ -5,13 +5,16 @@
 """
 from __future__ import annotations
 
+import os
 import warnings
 
-from PySide6.QtCore import QEvent, QPoint, QRect, Qt
+from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QFrame, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from core.event_bus import bus
 from core.i18n import t
+from core.module_registry import resolve_resource_path
 from core.theme import TOUCH_MIN_SIZE, build_popover_qss
 
 __all__ = ["ControlPopover"]
@@ -112,14 +115,30 @@ class ControlPopover(QFrame):
         self.setStyleSheet(build_popover_qss(theme_name))
         self._sync_button_states()
 
+    @staticmethod
+    def _apply_action_visual(btn: QPushButton, rel_icon: str, emoji_prefix: str, label: str) -> None:
+        icon_path = resolve_resource_path(rel_icon)
+        if icon_path and os.path.isfile(icon_path):
+            btn.setIcon(QIcon(icon_path))
+            btn.setIconSize(QSize(20, 20))
+            btn.setText(label)
+        else:
+            btn.setIcon(QIcon())
+            btn.setText(f"{emoji_prefix}{label}")
+
     def retranslate_ui(self) -> None:
         """Обновить локализованные надписи шторки."""
         self.lbl_title.setText(t("duckmain.popover.title"))
         dimmer_key = "duckmain.popover.dimmer_active" if self._dimmer_active else "duckmain.popover.dimmer"
         lock_key = "duckmain.popover.input_lock_active" if self._input_locked else "duckmain.popover.input_lock"
-        self.btn_dimmer.setText(f"🌙  {t(dimmer_key)}")
-        self.btn_input_lock.setText(f"🔒  {t(lock_key)}")
-        self.btn_settings.setText(f"⚙  {t('duckmain.popover.settings')}")
+        self._apply_action_visual(self.btn_dimmer, "resources/icons/apple/dimmer.svg", "🌙  ", t(dimmer_key))
+        self._apply_action_visual(self.btn_input_lock, "resources/icons/apple/lock.svg", "🔒  ", t(lock_key))
+        self._apply_action_visual(
+            self.btn_settings,
+            "resources/icons/apple/settings.svg",
+            "⚙  ",
+            t("duckmain.popover.settings"),
+        )
         self.adjustSize()
 
     def _sync_button_states(self) -> None:

@@ -7,6 +7,8 @@ import pytest
 
 from core.event_bus import bus
 from core.module_registry import (
+    HOME_MODULES,
+    SIDEBAR_MODULES,
     get_module_id_for_sidebar_index,
     get_settings_index,
     get_settings_module_id_for_sidebar_index,
@@ -30,6 +32,22 @@ def test_module_registry_mapping_showcase_to_general():
     assert get_settings_module_id_for_sidebar_index(4) == "general"
     assert get_settings_index("showcase") == get_settings_index("general")
     assert get_settings_index("peripherals") == 5
+
+
+@pytest.mark.unit
+def test_home_and_sidebar_module_registry_invariants():
+    """HOME_MODULES содержит general и music с SVG icon_path, а SIDEBAR_MODULES сохраняет индексы 0..4."""
+    assert [m.sidebar_index for m in SIDEBAR_MODULES] == [0, 1, 2, 3, 4]
+    assert [m.module_id for m in SIDEBAR_MODULES] == ["media", "telemetry", "deck", "audio", "showcase"]
+
+    home_by_id = {m.module_id: m for m in HOME_MODULES}
+    assert "general" in home_by_id
+    assert "music" in home_by_id
+    assert home_by_id["general"].icon_path and home_by_id["general"].icon_path.endswith(".svg")
+    assert home_by_id["music"].icon_path and home_by_id["music"].icon_path.endswith(".svg")
+    for mod in HOME_MODULES:
+        if mod.icon_path:
+            assert mod.icon_path.startswith("resources/icons/apple/")
 
 
 @pytest.mark.gui

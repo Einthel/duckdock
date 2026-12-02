@@ -46,9 +46,9 @@ def test_i18n_hot_reload_end_to_end(qapp, monkeypatch):
         # 1. Проверка первичного русского состояния всех экранов
         # =====================================================================
         # Сайдбар
-        assert win.sidebar.btn_yt.toolTip() == "YouTube и медиа"
-        assert win.sidebar.btn_sensors.toolTip() == "Датчики AIDA64"
-        assert win.sidebar.btn_deck.toolTip() == "DuckDeck (Макро-панель и управление)"
+        assert win.sidebar.btn_yt.toolTip() == "YouTube"
+        assert win.sidebar.btn_sensors.toolTip() == "Monitoring"
+        assert win.sidebar.btn_deck.toolTip() == "DuckDeck"
         assert win.sidebar.btn_audio.toolTip() == "Аудиомикшер"
         assert win.sidebar.btn_showcase.toolTip() == "Диагностика системы"
 
@@ -86,9 +86,9 @@ def test_i18n_hot_reload_end_to_end(qapp, monkeypatch):
         qapp.processEvents()
 
         # Сайдбар
-        assert win.sidebar.btn_yt.toolTip() == "YouTube & Media"
-        assert win.sidebar.btn_sensors.toolTip() == "AIDA64 Sensors"
-        assert win.sidebar.btn_deck.toolTip() == "DuckDeck (Macro Panel)"
+        assert win.sidebar.btn_yt.toolTip() == "YouTube"
+        assert win.sidebar.btn_sensors.toolTip() == "Monitoring"
+        assert win.sidebar.btn_deck.toolTip() == "DuckDeck"
         assert win.sidebar.btn_audio.toolTip() == "Audio Mixer"
         assert win.sidebar.btn_showcase.toolTip() == "System Showcase"
 

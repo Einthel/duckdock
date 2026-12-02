@@ -66,11 +66,12 @@
   },
   "sidebar": {
     "tabs": {
-      "media": "YouTube & Media",
-      "sensors": "AIDA64 Sensors",
-      "deck": "DuckDeck (Macro Panel)",
+      "media": "YouTube",
+      "sensors": "Monitoring",
+      "deck": "DuckDeck",
       "audio": "Audio Mixer",
       "showcase": "System Showcase",
+      "music": "Music",
       "settings": "Settings"
     },
     "lock": {
@@ -976,7 +977,18 @@
         "select_exe_title": "Select Executable (.exe)",
         "select_icon_title": "Select Application Icon",
         "move_up": "Move Up",
-        "move_down": "Move Down"
+        "move_down": "Move Down",
+        "home_modules_section": "Home Screen Modules",
+        "wallpaper_section": "Desktop Wallpaper",
+        "wallpaper_label": "Image:",
+        "wallpaper_placeholder": "Default theme gradient",
+        "browse_wallpaper": "Browse…",
+        "reset_wallpaper": "Reset",
+        "select_wallpaper_title": "Select Desktop Wallpaper",
+        "home_icon_size": "Home Icon Size:",
+        "home_icon_size_compact": "Compact (96 px / 52 px)",
+        "home_icon_size_medium": "Medium (96 px / 68 px)",
+        "home_icon_size_large": "Large (124 px / 84 px)"
       }
     }
   },
@@ -1085,6 +1097,9 @@
     "home": {
       "empty": "No apps to display",
       "badge_mute": "MUTE"
+    },
+    "music": {
+      "title": "Music"
     },
     "dashboard": {
       "now_playing_title": "Now Playing",

@@ -34,7 +34,19 @@
     "night_mode_opacity": 0.5,
     "step": 0.05
   },
-  "tracked_apps": [],
+  "tracked_apps": [
+    {
+      "name": "Hiddify",
+      "process_name": "Hiddify.exe",
+      "tab_index": 5,
+      "auto_tile": true,
+      "exe_path": "C:/Program Files/Hiddify/Hiddify.exe",
+      "icon_path": "D:/Projects_X/duckdock/resources/deck/icons/deck/HiddifyLogo.jpg",
+      "show_on_home": true,
+      "pin_to_dock": false,
+      "launch_on_click": true
+    }
+  ],
   "media": {
     "default_url": "https://youtube.com",
     "adblock_enabled": true,
@@ -144,6 +156,9 @@
     "default_start_view": "home",
     "pinned_dock_apps": [],
     "auto_hide_inactive_windows": true,
-    "strip_window_decorations": true
+    "strip_window_decorations": true,
+    "hidden_home_modules": [],
+    "wallpaper_path": "wallpapers/photo_2026-11-18_19-45-19_c704d978.jpg",
+    "home_icon_size": "compact"
   }
 }

@@ -1,6 +1,6 @@
 # DuckDock / TouchWM: Архитектурная спецификация модулей
 
-> **Статус:** v0.7.1+ (`DuckMain` refactoring: **DuckMain Shell & Dual-Theme**: `DuckMainDock` `104×600 px`, `ControlPopover`, `HomeView` 4×2, `DashboardView` Split View, 7-я вкладка `DuckMainSettingsTab`, адаптивный `DeckView` `920×600`, автомиграция legacy-конфига `dockplay`/`carplay`, 100% паритет RU/EN i18n, `ruff check .` = 0, **660 тестов PASS**)  
+> **Статус:** v0.7.2 (**DuckMain Shell & Customization**: `DuckMainDock` `104×600 px`, `ControlPopover`, `HomeView` 4×2 с векторными SVG-иконками Apple и кастомными обоями, `DashboardView` Split View, изолированный `MusicView` SMTC Now Playing, 7-я вкладка `DuckMainSettingsTab` с управлением модулями и обоями, адаптивный `DeckView` `920×600`, 100% паритет RU/EN i18n, `ruff check .` = 0, **672 теста PASS**)  
 > **Целевая среда:** Windows 10/11 x64, 27" Primary (dGPU) + 7" 1024×600 JRP7813S Touchscreen (iGPU AMD Radeon Graphics).
 
 ---
@@ -63,7 +63,7 @@ flowchart TD
             SMTC["smtc_bridge.SmtcBridge (WinRT asyncio)"]
             MCoord["coordinator.MediaCoordinator"]
             MBar["widgets.mini_media_bar.MiniMediaBar"]
-            MView["view.MediaHubView (TouchModuleView)"]
+            MView["view.YouTubeMediaView (TouchModuleView, Web Hub)"]
             WP --> ABI
             MView --> MCoord
             MCoord --> SMTC
@@ -143,8 +143,9 @@ flowchart TD
         SB --> MBar
         Win --> WHost["workspace_host (944x600)"]
         WHost --> Stack["workspace QStackedWidget (Modules)"]
-        WHost --> HomeV["ui.home_view.HomeView (4x2 Squircle Grid)"]
+        WHost --> HomeV["ui.home_view.HomeView (4x2 Squircle Grid + Wallpapers)"]
         WHost --> DashV["ui.dashboard_view.DashboardView (Split View)"]
+        WHost --> MusicV["ui.music_view.MusicView (SMTC Now Playing)"]
         Win --> Popover["ui.control_popover.ControlPopover"]
         Win --> Dimmer["ui.dimmer_overlay.DimmerOverlay"]
         Win --> Show["ui.showcase_view.ShowcaseView"]
@@ -178,6 +179,8 @@ flowchart TD
     Bus -.->|Signal: language_changed| EditorWin
     MBar -.->|Signal: media_action_requested| Bus
     MView -.->|Signal: media_state_changed| Bus
+    MusicV -.->|Signal: media_refresh_requested| Bus
+    Bus -.->|media_state_changed / sessions_updated| MusicV
     PSvc -.->|Signals: peripherals_updated, alert_sound| Bus
     Bus -.->|peripherals_updated| Show
     Bus -.->|peripherals_updated| TView
@@ -245,7 +248,7 @@ flowchart TD
 - `web_profile.WebProfileManager`: Изолированный постоянный профиль Chromium `%LOCALAPPDATA%/DuckDock/web_profile` с инжекцией скриптов блокировки рекламы, стилей и отслеживанием авторизации (`youtube`, `twitch`).
 - `interceptor.AdBlockInterceptor`: Сетевой фильтр (`QWebEngineUrlRequestInterceptor`), блокирующий трекеры и рекламу.
 - `widgets.mini_media_bar.MiniMediaBar`: Сенсорный виджет управления медиа в сайдбаре (64×54px) с бегущей строкой `MarqueeLabel` и кнопками ⏮ ⏯ ⏭.
-- `view.MediaHubView(TouchModuleView)` (алиас `YouTubeView`): Полноэкранный медиа-хаб с переключателем `Web | Now Playing`, экраном системных SMTC-сессий и автоперезагрузкой по `bus.media_auth_updated`.
+- `view.YouTubeMediaView(TouchModuleView)` (алиас `MediaHubView` / `YouTubeView`): Чистый полноэкранный Web-хаб (`YouTube` / `Twitch`) с автоперезагрузкой по `bus.media_auth_updated` и ответом на `bus.media_refresh_requested` (экран `Now Playing` вынесен в `ui.music_view.MusicView`).
 
 ### `modules.deck` — Сенсорная макро-панель DuckDeck v0.6.4
 
@@ -331,7 +334,12 @@ flowchart TD
   - `manager.py` (`SettingsCenterManager`): потокобезопасный синглтон-менеджер окна настроек на основном 27" мониторе (Parentless Stealth Focus).
   - `window.py` (`SettingsCenterWindow`, 1160×760): единый центр настроек с левой навигацией на **7 вкладок** в порядке `SETTINGS_TAB_ORDER` (`media`, `telemetry`, `deck`, `audio`, `general`, `peripherals`, `duckmain`), отслеживанием `dirty`-состояния и атомарным сохранением без гонок lost-update.
   - `general_tab.py` (`GeneralSettingsTab`): общие настройки, мониторы, язык, диммер и Stealth-параметры.
-  - `duckmain_tab.py` (`DuckMainSettingsTab`): оболочка (`ui_shell_mode`, `ui_theme`), размер и закреплённые слоты дока, окна/тайлинг и таблица `TrackedAppConfig`.
+  - `duckmain_tab.py` (`DuckMainSettingsTab`): оболочка (`ui_shell_mode`, `ui_theme`), размер и закреплённые слоты дока, видимость модулей на главном экране (`hidden_home_modules`), выбор/копирование обоев (`wallpaper_path`), окна/тайлинг и таблица `TrackedAppConfig`.
+
+### `ui.music_view` & `ui.home_view` — Экран «Музыка» и рабочий стол DuckMain
+
+- `ui/music_view.py` (`MusicView(TouchModuleView)`): изолированный от `modules.media` экран SMTC Now Playing (обложка 160×160, бейдж источника, транспорт `⏮ ⏯ ⏭`, переключатели `Auto / Web / SMTC`, список SMTC-сессий, кнопка возврата на Home). Обмен с `YouTubeMediaView` идёт исключительно через `EventBus`.
+- `ui/home_view.py` (`HomeView(TouchModuleView)`): рабочий стол 4×2 со сквирклами `AppSquircleTile` (`96×96 px`, векторные SVG-иконки `resources/icons/apple/*.svg`), фильтрацией `hidden_home_modules`, чистыми плитками `telemetry`/`audio` и кэшированной отрисовкой пользовательских обоев (`KeepAspectRatioByExpanding` + crop, fallback на `pal.wallpaper_gradient`).
 
 ### `ui.showcase_view` — Экран диагностики подсистем и быстрых настроек
 
@@ -342,15 +350,15 @@ flowchart TD
 ## 4. Слой фундамента ядра (`core/`)
 
 - `theme.py`: Единая дизайн-система и Dual-Theme (`THEME_OBSIDIAN`, `THEME_DUCKMAIN`, `ThemePalette`, `get_theme()`), токены `SURFACE_0_CANVAS..3_HOVER`, `BORDER_*`, `TEXT_*`, `RADIUS_SQUIRCLE = 22`, `RADIUS_SQUIRCLE_SM = 13`, `TOUCH_MIN_SIZE = 44`, `apply_touch_scroll(scroll_area)` и QSS-генераторы `build_dock_qss` (`#duckmain_dock`), `build_popover_qss`, `build_dashboard_card_qss`, `build_home_qss` (`#duckmain_home_view`).
-- `module_registry.py`: Декларативный реестр модулей (`MODULE_REGISTRY`, `ModuleDescriptor`, `SIDEBAR_MODULES`, `HOME_MODULES`, `SETTINGS_MODULES`, `SETTINGS_TAB_ORDER`) по строковым `module_id` (`media`, `telemetry`, `deck`, `audio`, `showcase`, `general`, `peripherals`, `duckmain`) и реестр слотов расширений (`register_extension_widget` / `create_extension_widget`).
-- `config_schema.py` & `settings_base.py`: Базовые схемы `AppConfig` (`ui_shell_mode`, `ui_theme`, `DuckMainConfig`, `TrackedAppConfig` с `exe_path`/`icon_path`/`show_on_home`/`pin_to_dock`/`launch_on_click`), `@model_validator(mode="before")` для обратной совместимости старых `config.json` (`dockplay`/`carplay` → `duckmain`) и контракт вкладок `BaseSettingsTab`.
+- `module_registry.py`: Декларативный реестр модулей (`MODULE_REGISTRY`, `ModuleDescriptor` с `icon_path`, `SIDEBAR_MODULES`, `HOME_MODULES`, `SETTINGS_MODULES`, `SETTINGS_TAB_ORDER`) по строковым `module_id` (`media`, `telemetry`, `deck`, `audio`, `showcase`, `general`, `peripherals`, `duckmain`, `music`), хелпер `resolve_resource_path()` (dev + `sys._MEIPASS`) и реестр слотов расширений (`register_extension_widget` / `create_extension_widget`).
+- `config_schema.py` & `settings_base.py`: Базовые схемы `AppConfig` (`ui_shell_mode`, `ui_theme`, `DuckMainConfig` с `hidden_home_modules` и `wallpaper_path`, `TrackedAppConfig` с `exe_path`/`icon_path`/`show_on_home`/`pin_to_dock`/`launch_on_click`), хелперы `resolve_config_dir()` и `resolve_wallpaper_path()`, `@model_validator(mode="before")` для обратной совместимости старых `config.json` (`dockplay`/`carplay` → `duckmain`) и контракт вкладок `BaseSettingsTab`.
 - `widgets/` (`core/widgets/`): Переиспользуемые тач-примитивы `SparklineWidget`, `TouchSlider`, `MarqueeLabel` (в `ui/widgets/` сохранены re-export шимы).
 - `dpi.py`: Инициализация Per-Monitor DPI Awareness V2 (`SetProcessDpiAwarenessContext(-4)`).
 - `i18n/`: Полнофункциональный движок интернационализации и локализации (I18n):
   - `manager.py` (`I18nManager`): Потокобезопасный синглтон с предзагрузкой словарей `locales/*.json` в плоскую хэш-таблицу dot-notation ($O(1)$ поиск), симметричным fallback-каскадом (RU <-> EN -> raw_key) и защищенным форматтером `SafeFormatter`.
   - `plural.py`: Вычисление грамматических форм множественных чисел для RU (`one`, `few`, `many`) и EN (`one`, `other`).
   - Экспорт функций быстрого доступа `t(key, **kwargs)` и `tp(key, count, **kwargs)`.
-- `event_bus.py`: Централизованная шина сигналов Qt `bus` (навигация и DuckMain Shell: `tab_changed`, `shell_mode_changed`, `theme_changed`, `open_app_requested`, `home_requested`, `dashboard_toggle_requested`; громкость и аудио: `audio_command_requested`, `playback_device_changed`, `master_volume_changed`; телеметрия: `sensors_updated`; медиа: `media_state_changed`, `media_action_requested`, `media_sessions_updated`, `media_source_selected`, `media_auth_updated`; периферия: `peripherals_updated`, `peripherals_refresh_requested`, `peripherals_alert_sound_requested`, `peripherals_config_updated`; язык: `language_changed`; DuckDeck: `deck_notification`, `deck_page_changed`, `deck_config_updated`; настройки: `open_settings_requested`).
+- `event_bus.py`: Централизованная шина сигналов Qt `bus` (навигация и DuckMain Shell: `tab_changed`, `shell_mode_changed`, `theme_changed`, `open_app_requested`, `home_requested`, `dashboard_toggle_requested`; громкость и аудио: `audio_command_requested`, `playback_device_changed`, `master_volume_changed`; телеметрия: `sensors_updated`; медиа: `media_state_changed`, `media_action_requested`, `media_sessions_updated`, `media_source_selected`, `media_auth_updated`, `media_refresh_requested`; периферия: `peripherals_updated`, `peripherals_refresh_requested`, `peripherals_alert_sound_requested`, `peripherals_config_updated`; язык: `language_changed`; DuckDeck: `deck_notification`, `deck_page_changed`, `deck_config_updated`; настройки: `open_settings_requested`).
 - `focus_guardian.py`: Защита от перехвата фокуса и восстановление курсора мыши (`WS_EX_NOACTIVATE`, `SetWinEventHook`).
 - `mouse_barrier.py`: Аппаратный барьер курсора мыши (`ClipCursor`) с автоопределением физических границ основного монитора (`MonitorFromPoint` / `GetMonitorInfoW`, защита от искажения DPI-масштабом Qt) и переприменением границ (`set_primary_rect`) для предотвращения случайного вылета на второй экран.
 - `touch_filter.py`: Перехват сенсорных касаний и движок двухпальцевого вертикального свайпа (Swipe Engine).

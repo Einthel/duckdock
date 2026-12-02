@@ -107,9 +107,9 @@ def test_sidebar_tooltips_retranslation(qapp):
     sidebar = SidebarDock()
     try:
         # Проверяем русские подсказки по умолчанию
-        assert sidebar.btn_yt.toolTip() == "YouTube и медиа"
-        assert sidebar.btn_sensors.toolTip() == "Датчики AIDA64"
-        assert sidebar.btn_deck.toolTip() == "DuckDeck (Макро-панель и управление)"
+        assert sidebar.btn_yt.toolTip() == "YouTube"
+        assert sidebar.btn_sensors.toolTip() == "Monitoring"
+        assert sidebar.btn_deck.toolTip() == "DuckDeck"
         assert sidebar.btn_audio.toolTip() == "Аудиомикшер"
         assert sidebar.btn_showcase.toolTip() == "Диагностика системы"
 
@@ -121,9 +121,9 @@ def test_sidebar_tooltips_retranslation(qapp):
         # Переключаем язык на English
         I18nManager().set_language("en")
 
-        assert sidebar.btn_yt.toolTip() == "YouTube & Media"
-        assert sidebar.btn_sensors.toolTip() == "AIDA64 Sensors"
-        assert sidebar.btn_deck.toolTip() == "DuckDeck (Macro Panel)"
+        assert sidebar.btn_yt.toolTip() == "YouTube"
+        assert sidebar.btn_sensors.toolTip() == "Monitoring"
+        assert sidebar.btn_deck.toolTip() == "DuckDeck"
         assert sidebar.btn_audio.toolTip() == "Audio Mixer"
         assert sidebar.btn_showcase.toolTip() == "System Showcase"
 
@@ -134,7 +134,7 @@ def test_sidebar_tooltips_retranslation(qapp):
 
         # Возвращаем на русский
         I18nManager().set_language("ru")
-        assert sidebar.btn_yt.toolTip() == "YouTube и медиа"
+        assert sidebar.btn_yt.toolTip() == "YouTube"
         assert sidebar.btn_audio.toolTip() == "Аудиомикшер"
     finally:
         sidebar.cleanup()
@@ -221,13 +221,13 @@ def test_main_window_language_initialization(qapp):
 
         # Проверяем заголовок окна и подсказки сайдбара
         assert win.windowTitle() == "DuckDock - Touch Control Panel"
-        assert win.sidebar.btn_yt.toolTip() == "YouTube & Media"
+        assert win.sidebar.btn_yt.toolTip() == "YouTube"
         assert win.sidebar.btn_audio.toolTip() == "Audio Mixer"
 
         # Динамическая смена языка на ru
         I18nManager().set_language("ru")
         assert win.windowTitle() == "DuckDock - Сенсорная панель управления"
-        assert win.sidebar.btn_yt.toolTip() == "YouTube и медиа"
+        assert win.sidebar.btn_yt.toolTip() == "YouTube"
         assert win.sidebar.btn_audio.toolTip() == "Аудиомикшер"
     finally:
         try:

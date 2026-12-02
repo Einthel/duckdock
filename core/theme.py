@@ -556,7 +556,9 @@ def build_home_qss(theme: ThemePalette | str = "obsidian") -> str:
 QWidget#duckmain_home_view {{
     background: {pal.wallpaper_gradient};
 }}
-QWidget#home_pager_page {{
+QStackedWidget#home_pager,
+QWidget#home_pager_page,
+QWidget#home_dots_container {{
     background: transparent;
 }}
 QLabel#home_tile_label {{

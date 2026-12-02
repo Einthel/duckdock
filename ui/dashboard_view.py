@@ -884,7 +884,7 @@ class DashboardView(TouchModuleView):
 
         # Левая колонка (~55%): Now Playing
         self.now_playing_card = NowPlayingCard(self.dashboard_root)
-        self.now_playing_card.open_requested.connect(lambda: bus.open_app_requested.emit("media"))
+        self.now_playing_card.open_requested.connect(lambda: bus.open_app_requested.emit("music"))
         split.addWidget(self.now_playing_card, stretch=55)
 
         # Правая колонка (~45%): Quick Deck (верх) + Telemetry & Peripherals (низ)

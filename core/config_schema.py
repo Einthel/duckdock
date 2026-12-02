@@ -74,6 +74,18 @@ class DuckMainConfig(BaseModel):
         default=True,
         description="Удалять системные рамки у внешних окон при тайлинге",
     )
+    hidden_home_modules: List[str] = Field(
+        default_factory=list,
+        description="Список module_id встроенных модулей, скрытых на главном экране",
+    )
+    wallpaper_path: Optional[str] = Field(
+        default=None,
+        description="Путь к обоям рабочего стола DuckMain",
+    )
+    home_icon_size: Literal["compact", "medium", "large"] = Field(
+        default="large",
+        description="Размер иконок на главном экране ('compact' 96/52 | 'medium' 96/68 | 'large' 124/84)",
+    )
 
 
 class MediaServiceConfig(BaseModel):
@@ -235,6 +247,24 @@ def _resolve_config_path(config_path: Path | str | None = None) -> Path:
     return Path(__file__).resolve().parents[1] / "config.json"
 
 
+def resolve_config_dir(config_path: Path | str | None = None) -> Path:
+    """Вернуть директорию хранения конфигурации (и пользовательских ресурсов, например обоев)."""
+    return _resolve_config_path(config_path).parent
+
+
+def resolve_wallpaper_path(
+    wallpaper_path: Optional[str],
+    config_path: Path | str | None = None,
+) -> Optional[Path]:
+    """Разрешить путь к файлу обоев (абсолютный или относительный от resolve_config_dir)."""
+    if not wallpaper_path or not wallpaper_path.strip():
+        return None
+    candidate = Path(wallpaper_path.strip())
+    if candidate.is_absolute():
+        return candidate
+    return resolve_config_dir(config_path) / candidate
+
+
 def load_config(config_path: Path | str | None = None) -> AppConfig:
     """Загрузить конфигурацию из файла config.json или вернуть дефолтную."""
     resolved_path = _resolve_config_path(config_path)
@@ -290,4 +320,6 @@ __all__ = [
     "AppConfig",
     "load_config",
     "save_config",
+    "resolve_config_dir",
+    "resolve_wallpaper_path",
 ]

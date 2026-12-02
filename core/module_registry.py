@@ -4,12 +4,28 @@
 """
 from __future__ import annotations
 
+import sys
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Callable, Dict, Optional, Tuple
 
 from PySide6.QtWidgets import QWidget
 
 from core.settings_base import BaseSettingsTab
+
+
+def resolve_resource_path(rel_path: Optional[str]) -> Optional[str]:
+    """Разрешить относительный путь ресурса для dev-режима и frozen-сборки (sys._MEIPASS)."""
+    if not rel_path:
+        return None
+    candidate = Path(rel_path)
+    if candidate.is_absolute():
+        return str(candidate)
+    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+        base_dir = Path(sys._MEIPASS)  # type: ignore[attr-defined]
+    else:
+        base_dir = Path(__file__).resolve().parent.parent
+    return str(base_dir / candidate)
 
 
 @dataclass(frozen=True)
@@ -25,6 +41,7 @@ class ModuleDescriptor:
     icon_bg_gradient: Tuple[str, str] = ("#1e293b", "#0f172a")
     accent_color: str = "#38bdf8"
     show_on_home: bool = True
+    icon_path: Optional[str] = None
 
 
 MODULE_REGISTRY: Tuple[ModuleDescriptor, ...] = (
@@ -38,6 +55,7 @@ MODULE_REGISTRY: Tuple[ModuleDescriptor, ...] = (
         icon_bg_gradient=("#ef4444", "#dc2626"),
         accent_color="#ef4444",
         show_on_home=True,
+        icon_path="resources/icons/apple/youtube.svg",
     ),
     ModuleDescriptor(
         module_id="telemetry",
@@ -49,6 +67,7 @@ MODULE_REGISTRY: Tuple[ModuleDescriptor, ...] = (
         icon_bg_gradient=("#f59e0b", "#d97706"),
         accent_color="#f59e0b",
         show_on_home=True,
+        icon_path="resources/icons/apple/monitoring.svg",
     ),
     ModuleDescriptor(
         module_id="deck",
@@ -60,6 +79,7 @@ MODULE_REGISTRY: Tuple[ModuleDescriptor, ...] = (
         icon_bg_gradient=("#8b5cf6", "#6366f1"),
         accent_color="#8b5cf6",
         show_on_home=True,
+        icon_path="resources/icons/apple/duckdeck.svg",
     ),
     ModuleDescriptor(
         module_id="audio",
@@ -71,6 +91,7 @@ MODULE_REGISTRY: Tuple[ModuleDescriptor, ...] = (
         icon_bg_gradient=("#10b981", "#059669"),
         accent_color="#10b981",
         show_on_home=True,
+        icon_path="resources/icons/apple/audio.svg",
     ),
     ModuleDescriptor(
         module_id="showcase",
@@ -82,6 +103,19 @@ MODULE_REGISTRY: Tuple[ModuleDescriptor, ...] = (
         icon_bg_gradient=("#3b82f6", "#2563eb"),
         accent_color="#3b82f6",
         show_on_home=True,
+        icon_path="resources/icons/apple/showcase.svg",
+    ),
+    ModuleDescriptor(
+        module_id="music",
+        icon="🎵",
+        sidebar_title_key="sidebar.tabs.music",
+        settings_title_key="sidebar.tabs.music",
+        sidebar_index=None,
+        settings_tab_id=None,
+        icon_bg_gradient=("#ec4899", "#db2777"),
+        accent_color="#ec4899",
+        show_on_home=True,
+        icon_path="resources/icons/apple/music.svg",
     ),
     ModuleDescriptor(
         module_id="general",
@@ -92,7 +126,8 @@ MODULE_REGISTRY: Tuple[ModuleDescriptor, ...] = (
         settings_tab_id="general",
         icon_bg_gradient=("#64748b", "#475569"),
         accent_color="#94a3b8",
-        show_on_home=False,
+        show_on_home=True,
+        icon_path="resources/icons/apple/settings.svg",
     ),
     ModuleDescriptor(
         module_id="peripherals",
@@ -231,4 +266,5 @@ __all__ = [
     "get_settings_tab_factories",
     "register_extension_widget",
     "create_extension_widget",
+    "resolve_resource_path",
 ]

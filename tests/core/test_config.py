@@ -142,7 +142,10 @@ def test_duckmain_shell_config_and_tracked_app_defaults():
     assert legacy_app.icon_path is None
     assert legacy_app.show_on_home is True
 
-    assert MODULES_BY_ID["general"].show_on_home is False
+    assert cfg.duckmain.hidden_home_modules == []
+
+    assert MODULES_BY_ID["general"].show_on_home is True
+    assert MODULES_BY_ID["music"].show_on_home is True
     assert MODULES_BY_ID["peripherals"].show_on_home is False
     assert MODULES_BY_ID["media"].show_on_home is True
     assert len(MODULES_BY_ID["media"].icon_bg_gradient) == 2
@@ -184,3 +187,67 @@ def test_legacy_carplay_dockplay_config_migration(tmp_path):
     assert cfg.duckmain.pinned_dock_apps == ["media", "deck"]
     assert cfg.duckmain.auto_hide_inactive_windows is False
     assert cfg.duckmain.strip_window_decorations is False
+    # Обратная совместимость: старый config.json без hidden_home_modules и wallpaper_path
+    assert cfg.duckmain.hidden_home_modules == []
+    assert cfg.duckmain.wallpaper_path is None
+
+
+@pytest.mark.unit
+def test_duckmain_config_serialization_and_validation():
+    from core.config_schema import DuckMainConfig
+
+    dm = DuckMainConfig(
+        hidden_home_modules=["telemetry", "audio"],
+        wallpaper_path="wallpapers/bg.png",
+    )
+    dumped = dm.model_dump()
+    assert dumped["hidden_home_modules"] == ["telemetry", "audio"]
+    assert dumped["wallpaper_path"] == "wallpapers/bg.png"
+    restored = DuckMainConfig.model_validate(dumped)
+    assert restored == dm
+
+    with pytest.raises(ValidationError):
+        DuckMainConfig(dock_size_preset="invalid")  # type: ignore[arg-type]
+
+
+@pytest.mark.unit
+def test_resolve_resource_config_and_wallpaper_paths(tmp_path, monkeypatch):
+    import sys
+    from core.config_schema import resolve_config_dir, resolve_wallpaper_path
+    from core.module_registry import resolve_resource_path
+
+    # Dev-режим: resolve_resource_path
+    assert resolve_resource_path(None) is None
+    assert resolve_resource_path("") is None
+    rel_res = resolve_resource_path("resources/icons/apple/music.svg")
+    assert rel_res is not None
+    assert Path(rel_res).is_absolute()
+    assert Path(rel_res).name == "music.svg"
+    abs_target = str(tmp_path / "custom.svg")
+    assert resolve_resource_path(abs_target) == abs_target
+
+    # Dev-режим: resolve_config_dir & resolve_wallpaper_path
+    cfg_file = tmp_path / "cfg" / "config.json"
+    assert resolve_config_dir(cfg_file) == cfg_file.parent
+    assert resolve_wallpaper_path(None, cfg_file) is None
+    assert resolve_wallpaper_path("   ", cfg_file) is None
+    assert resolve_wallpaper_path("wallpapers/img.png", cfg_file) == cfg_file.parent / "wallpapers" / "img.png"
+    abs_wp = tmp_path / "abs_wp.jpg"
+    assert resolve_wallpaper_path(str(abs_wp), cfg_file) == abs_wp
+
+    # Frozen-режим: sys._MEIPASS и APPDATA fallback
+    meipass_dir = tmp_path / "meipass"
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "_MEIPASS", str(meipass_dir), raising=False)
+    frozen_res = resolve_resource_path("resources/icons/apple/youtube.svg")
+    assert frozen_res == str(meipass_dir / "resources/icons/apple/youtube.svg")
+
+    exe_dir = tmp_path / "readonly_exe"
+    exe_dir.mkdir()
+    monkeypatch.setattr(sys, "executable", str(exe_dir / "DuckDock.exe"), raising=False)
+    appdata_dir = tmp_path / "appdata"
+    monkeypatch.setenv("APPDATA", str(appdata_dir))
+    monkeypatch.setattr("os.access", lambda path, mode: False)
+    resolved_dir = resolve_config_dir(None)
+    assert resolved_dir == appdata_dir / "DuckDock"
+    assert resolve_wallpaper_path("wallpapers/test.png", None) == appdata_dir / "DuckDock" / "wallpapers" / "test.png"

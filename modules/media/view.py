@@ -4,37 +4,30 @@
 инжекцией тач-стилей, обходом детекции авторизации Google Accounts
 и двунаправленным обменом состояния с MiniMediaBar.
 """
-import base64
 import warnings
 from PySide6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QSlider, QFrame,
-    QStackedWidget, QWidget, QScrollArea,
+    QWidget,
 )
 from PySide6.QtCore import Qt, QUrl, QTimer
-from PySide6.QtGui import QPixmap
 
 from core.event_bus import bus
 from core.i18n import t
 from core.theme import (
     ACCENT_BLUE,
     ACCENT_BLUE_GLOW,
-    ACCENT_BLUE_HOVER,
     ACCENT_BLUE_LIGHT,
     ACCENT_BLUE_PRESSED,
-    ACCENT_CYAN,
     BORDER_HOVER,
     BORDER_SURFACE_2,
     RADIUS_LG,
     RADIUS_MD,
     SURFACE_0_CANVAS,
-    SURFACE_1_PANEL,
     SURFACE_2_CARD,
-    SURFACE_3_HOVER,
     TEXT_MUTED_SUBTLE,
     TEXT_PRIMARY_HIGH,
     TEXT_SECONDARY_MED,
     TOUCH_MIN_SIZE,
-    apply_touch_scroll,
 )
 from core.ui_base import TouchModuleView
 from modules.media.coordinator import MediaCoordinator
@@ -59,42 +52,6 @@ QLabel#media_header_title {{
     color: {TEXT_PRIMARY_HIGH};
     font-size: 14px;
     font-weight: bold;
-    background: transparent;
-}}
-
-QLabel#media_np_cover {{
-    background-color: {SURFACE_1_PANEL};
-    color: {ACCENT_CYAN};
-    border: 1px solid {BORDER_SURFACE_2};
-    border-radius: {RADIUS_LG}px;
-    font-size: 48px;
-}}
-
-QLabel#media_np_title {{
-    color: {TEXT_PRIMARY_HIGH};
-    font-size: 20px;
-    font-weight: bold;
-    background: transparent;
-}}
-
-QLabel#media_np_artist {{
-    color: {TEXT_SECONDARY_MED};
-    font-size: 14px;
-    background: transparent;
-}}
-
-QLabel#media_smtc_sessions_title {{
-    color: {TEXT_SECONDARY_MED};
-    font-size: 12px;
-    font-weight: bold;
-    letter-spacing: 0.5px;
-    background: transparent;
-}}
-
-QLabel#media_no_sessions {{
-    color: {TEXT_MUTED_SUBTLE};
-    font-size: 13px;
-    padding: 8px 0;
     background: transparent;
 }}
 
@@ -197,93 +154,6 @@ QSlider::handle:horizontal {{
     margin-bottom: -6px;
     border-radius: 10px;
 }}
-
-QPushButton.hub-tab-btn {{
-    background-color: {SURFACE_2_CARD};
-    color: {TEXT_SECONDARY_MED};
-    border: 1px solid {BORDER_HOVER};
-    border-radius: {RADIUS_MD}px;
-    padding: 8px 14px;
-    font-size: 13px;
-    font-weight: bold;
-    min-height: {TOUCH_MIN_SIZE}px;
-    min-width: {TOUCH_MIN_SIZE}px;
-}}
-
-QPushButton.hub-tab-btn:pressed {{
-    background-color: {SURFACE_3_HOVER};
-    color: {TEXT_PRIMARY_HIGH};
-}}
-
-QPushButton.hub-tab-btn:checked,
-QPushButton.hub-tab-btn[active="true"] {{
-    background-color: {ACCENT_BLUE};
-    color: #ffffff;
-    border-color: {ACCENT_BLUE_GLOW};
-}}
-
-QPushButton.np-ctrl-btn {{
-    background-color: {SURFACE_2_CARD};
-    color: {TEXT_PRIMARY_HIGH};
-    border: 1px solid {BORDER_HOVER};
-    border-radius: 28px;
-    font-size: 22px;
-    min-width: 64px;
-    min-height: 56px;
-}}
-
-QPushButton.np-ctrl-btn:pressed {{
-    background-color: {ACCENT_BLUE};
-    border-color: {ACCENT_BLUE_GLOW};
-}}
-
-QPushButton.np-play-btn {{
-    background-color: {ACCENT_BLUE};
-    color: #ffffff;
-    border: 1px solid {ACCENT_BLUE_GLOW};
-    border-radius: 28px;
-    font-size: 24px;
-    min-width: 72px;
-    min-height: 56px;
-}}
-
-QPushButton.np-play-btn:pressed {{
-    background-color: {ACCENT_BLUE_PRESSED};
-}}
-
-QPushButton.source-chip-btn {{
-    background-color: {SURFACE_2_CARD};
-    color: {TEXT_PRIMARY_HIGH};
-    border: 1px solid {BORDER_HOVER};
-    border-radius: {RADIUS_MD}px;
-    padding: 8px 14px;
-    font-size: 13px;
-    font-weight: bold;
-    min-height: {TOUCH_MIN_SIZE}px;
-    min-width: {TOUCH_MIN_SIZE}px;
-    text-align: left;
-}}
-
-QPushButton.source-chip-btn:pressed {{
-    background-color: {SURFACE_3_HOVER};
-}}
-
-QPushButton.source-chip-btn:checked,
-QPushButton.source-chip-btn[active="true"] {{
-    background-color: {ACCENT_BLUE_HOVER};
-    color: #ffffff;
-    border-color: {ACCENT_BLUE_GLOW};
-}}
-
-QLabel.source-badge {{
-    background-color: {SURFACE_2_CARD};
-    color: {ACCENT_CYAN};
-    border: 1px solid {BORDER_HOVER};
-    border-radius: {RADIUS_MD}px;
-    padding: 4px 10px;
-    font-size: 12px;
-    font-weight: bold;
-}}
 """
 
 if HAS_WEBENGINE:
@@ -315,15 +185,12 @@ class MediaHubView(TouchModuleView):
             "is_playing": False,
         }
         self._hub_state: dict = {}
-        self._smtc_sessions: list = []
-        self._selected_source: str = "auto"
 
         try:
             self._media_config = load_config().media
         except Exception:
             self._media_config = MediaConfig()
         self._service_buttons: list[QPushButton] = []
-        self._session_buttons: list[QPushButton] = []
 
         self._owns_smtc_bridge = smtc_bridge is None
         self._owns_coordinator = coordinator is None
@@ -341,18 +208,15 @@ class MediaHubView(TouchModuleView):
         self._init_ui()
         self._apply_profile_settings(self._media_config)
 
-        # Подписка на горячее обновление конфигурации медиа и состояния хаба
+        # Подписка на горячее обновление конфигурации медиа и запросы обновления состояния
         # Подключаемся ДО запуска SmtcBridge, чтобы не пропустить первичный снимок сессий
         bus.media_config_updated.connect(self._on_media_config_updated)
         bus.media_auth_updated.connect(self.reload_page)
         bus.media_state_changed.connect(self._on_hub_state_changed)
-        bus.media_sessions_updated.connect(self._on_sessions_updated)
+        bus.media_refresh_requested.connect(self._on_media_refresh_requested)
 
         if self._owns_smtc_bridge:
             self._smtc_bridge.start()
-            existing_sessions = self._smtc_bridge.get_sessions()
-            if existing_sessions:
-                self._on_sessions_updated(existing_sessions)
 
         # Таймер периодического опроса состояния плеера (1000 мс)
         self._state_poll_timer = QTimer(self)
@@ -398,29 +262,9 @@ class MediaHubView(TouchModuleView):
         self.btn_reload.clicked.connect(self.reload_page)
         quick_bar.addWidget(self.btn_reload)
 
-        # Переключатель режимов Web | Now Playing
-        self.btn_tab_web = QPushButton(t("media.hub.tab_web"))
-        self.btn_tab_web.setProperty("class", "hub-tab-btn")
-        self.btn_tab_web.setFocusPolicy(Qt.NoFocus)
-        self.btn_tab_web.setCheckable(True)
-        self.btn_tab_web.setChecked(True)
-        self.btn_tab_web.setMinimumHeight(44)
-        self.btn_tab_web.clicked.connect(lambda: self.switch_hub_tab(0))
-        quick_bar.addWidget(self.btn_tab_web)
-
-        self.btn_tab_now_playing = QPushButton(t("media.hub.tab_now_playing"))
-        self.btn_tab_now_playing.setProperty("class", "hub-tab-btn")
-        self.btn_tab_now_playing.setFocusPolicy(Qt.NoFocus)
-        self.btn_tab_now_playing.setCheckable(True)
-        self.btn_tab_now_playing.setMinimumHeight(44)
-        self.btn_tab_now_playing.clicked.connect(lambda: self.switch_hub_tab(1))
-        quick_bar.addWidget(self.btn_tab_now_playing)
-
         layout.addLayout(quick_bar)
 
-        # Стек страниц: 0 — Web/Fallback, 1 — Now Playing (SMTC)
-        self.content_stack = QStackedWidget(self)
-        self.content_stack.setFocusPolicy(Qt.NoFocus)
+        # Контейнер Web / Fallback-плеера (чистый Web-хаб без вкладки Now Playing)
         self.web_page_container = QWidget(self)
         self.web_page_container.setFocusPolicy(Qt.NoFocus)
         web_layout = QVBoxLayout(self.web_page_container)
@@ -447,258 +291,25 @@ class MediaHubView(TouchModuleView):
         else:
             self._create_fallback_player(web_layout)
 
-        self.content_stack.addWidget(self.web_page_container)
-
-        self.now_playing_page = self._create_now_playing_page()
-        self.content_stack.addWidget(self.now_playing_page)
-        self.content_stack.setCurrentIndex(0)
-        layout.addWidget(self.content_stack)
+        layout.addWidget(self.web_page_container)
 
         self.retranslate_ui()
 
-    def _create_now_playing_page(self) -> QWidget:
-        """Создаёт экран Now Playing с обложкой, источником, крупными кнопками и SMTC-сессиями."""
-        page = QWidget(self)
-        root_layout = QVBoxLayout(page)
-        root_layout.setContentsMargins(0, 0, 0, 0)
-        root_layout.setSpacing(12)
-
-        # Верхняя карточка трека
-        hero_card = QFrame(page)
-        hero_card.setProperty("class", "media-card")
-        hero_layout = QHBoxLayout(hero_card)
-        hero_layout.setContentsMargins(16, 16, 16, 16)
-        hero_layout.setSpacing(18)
-
-        self.lbl_np_cover = QLabel("🎵", hero_card)
-        self.lbl_np_cover.setObjectName("media_np_cover")
-        self.lbl_np_cover.setFixedSize(160, 160)
-        self.lbl_np_cover.setAlignment(Qt.AlignCenter)
-        self.lbl_np_cover.setFocusPolicy(Qt.NoFocus)
-        hero_layout.addWidget(self.lbl_np_cover)
-
-        info_col = QVBoxLayout()
-        info_col.setSpacing(8)
-
-        badge_row = QHBoxLayout()
-        self.lbl_np_source_badge = QLabel(t("media.hub.source_embedded"), hero_card)
-        self.lbl_np_source_badge.setProperty("class", "source-badge")
-        self.lbl_np_source_badge.setFocusPolicy(Qt.NoFocus)
-        badge_row.addWidget(self.lbl_np_source_badge)
-        badge_row.addStretch()
-        info_col.addLayout(badge_row)
-
-        self.lbl_np_title = QLabel(t("media.hub.no_track"), hero_card)
-        self.lbl_np_title.setObjectName("media_np_title")
-        self.lbl_np_title.setWordWrap(True)
-        self.lbl_np_title.setFocusPolicy(Qt.NoFocus)
-        info_col.addWidget(self.lbl_np_title)
-
-        self.lbl_np_artist = QLabel("", hero_card)
-        self.lbl_np_artist.setObjectName("media_np_artist")
-        self.lbl_np_artist.setWordWrap(True)
-        self.lbl_np_artist.setFocusPolicy(Qt.NoFocus)
-        info_col.addWidget(self.lbl_np_artist)
-
-        info_col.addStretch()
-
-        ctrl_row = QHBoxLayout()
-        ctrl_row.setSpacing(14)
-
-        self.btn_np_prev = QPushButton("⏮", hero_card)
-        self.btn_np_prev.setProperty("class", "np-ctrl-btn")
-        self.btn_np_prev.setFocusPolicy(Qt.NoFocus)
-        self.btn_np_prev.setMinimumSize(64, 56)
-        self.btn_np_prev.clicked.connect(lambda: bus.media_action_requested.emit("prev"))
-        ctrl_row.addWidget(self.btn_np_prev)
-
-        self.btn_np_play = QPushButton("▶", hero_card)
-        self.btn_np_play.setProperty("class", "np-play-btn")
-        self.btn_np_play.setFocusPolicy(Qt.NoFocus)
-        self.btn_np_play.setMinimumSize(72, 56)
-        self.btn_np_play.clicked.connect(lambda: bus.media_action_requested.emit("toggle_play"))
-        ctrl_row.addWidget(self.btn_np_play)
-
-        self.btn_np_next = QPushButton("⏭", hero_card)
-        self.btn_np_next.setProperty("class", "np-ctrl-btn")
-        self.btn_np_next.setFocusPolicy(Qt.NoFocus)
-        self.btn_np_next.setMinimumSize(64, 56)
-        self.btn_np_next.clicked.connect(lambda: bus.media_action_requested.emit("next"))
-        ctrl_row.addWidget(self.btn_np_next)
-
-        ctrl_row.addStretch()
-        info_col.addLayout(ctrl_row)
-        hero_layout.addLayout(info_col, stretch=1)
-        root_layout.addWidget(hero_card)
-
-        # Нижняя карточка: выбор источника и список активных SMTC-сессий
-        sessions_card = QFrame(page)
-        sessions_card.setProperty("class", "media-card")
-        sessions_layout = QVBoxLayout(sessions_card)
-        sessions_layout.setContentsMargins(16, 12, 16, 12)
-        sessions_layout.setSpacing(10)
-
-        header_row = QHBoxLayout()
-        self.lbl_smtc_sessions_title = QLabel(t("media.smtc.sessions_title"), sessions_card)
-        self.lbl_smtc_sessions_title.setObjectName("media_smtc_sessions_title")
-        self.lbl_smtc_sessions_title.setFocusPolicy(Qt.NoFocus)
-        header_row.addWidget(self.lbl_smtc_sessions_title)
-        header_row.addStretch()
-
-        self.btn_source_auto = QPushButton(t("media.hub.auto_source"), sessions_card)
-        self.btn_source_auto.setProperty("class", "source-chip-btn")
-        self.btn_source_auto.setFocusPolicy(Qt.NoFocus)
-        self.btn_source_auto.setCheckable(True)
-        self.btn_source_auto.setChecked(True)
-        self.btn_source_auto.setMinimumHeight(44)
-        self.btn_source_auto.clicked.connect(lambda: self._select_media_source("auto"))
-        header_row.addWidget(self.btn_source_auto)
-
-        self.btn_source_embedded = QPushButton(t("media.hub.source_embedded"), sessions_card)
-        self.btn_source_embedded.setProperty("class", "source-chip-btn")
-        self.btn_source_embedded.setFocusPolicy(Qt.NoFocus)
-        self.btn_source_embedded.setCheckable(True)
-        self.btn_source_embedded.setMinimumHeight(44)
-        self.btn_source_embedded.clicked.connect(lambda: self._select_media_source("embedded"))
-        header_row.addWidget(self.btn_source_embedded)
-
-        sessions_layout.addLayout(header_row)
-
-        self.lbl_no_sessions = QLabel(t("media.smtc.no_sessions"), sessions_card)
-        self.lbl_no_sessions.setObjectName("media_no_sessions")
-        self.lbl_no_sessions.setFocusPolicy(Qt.NoFocus)
-        sessions_layout.addWidget(self.lbl_no_sessions)
-
-        scroll = QScrollArea(sessions_card)
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.NoFrame)
-        scroll.setStyleSheet("background: transparent;")
-        apply_touch_scroll(scroll)
-
-        sessions_container = QWidget(scroll)
-        sessions_container.setStyleSheet("background: transparent;")
-        self._smtc_sessions_layout = QVBoxLayout(sessions_container)
-        self._smtc_sessions_layout.setContentsMargins(0, 0, 0, 0)
-        self._smtc_sessions_layout.setSpacing(6)
-        self._smtc_sessions_layout.addStretch()
-
-        scroll.setWidget(sessions_container)
-        sessions_layout.addWidget(scroll, stretch=1)
-
-        root_layout.addWidget(sessions_card, stretch=1)
-        return page
-
-    def switch_hub_tab(self, index: int) -> None:
-        """Переключает вкладки хаба: 0 = Web, 1 = Now Playing."""
-        target = 1 if index == 1 else 0
-        self.content_stack.setCurrentIndex(target)
-        self.btn_tab_web.setChecked(target == 0)
-        self.btn_tab_now_playing.setChecked(target == 1)
-        if target == 1 and self._smtc_bridge is not None and hasattr(self._smtc_bridge, "get_sessions"):
-            sessions = self._smtc_bridge.get_sessions()
-            if sessions and not self._smtc_sessions:
-                self._on_sessions_updated(sessions)
-
-    def _select_media_source(self, source_id: str) -> None:
-        """Выбирает активный источник медиа через EventBus."""
-        self._selected_source = source_id
-        self._update_source_buttons_checked()
-        bus.media_source_selected.emit(source_id)
-
-    def _update_source_buttons_checked(self) -> None:
-        if hasattr(self, "btn_source_auto"):
-            self.btn_source_auto.setChecked(self._selected_source == "auto")
-        if hasattr(self, "btn_source_embedded"):
-            self.btn_source_embedded.setChecked(self._selected_source == "embedded")
-        for btn in self._session_buttons:
-            sid = btn.property("session_id")
-            btn.setChecked(self._selected_source == f"smtc:{sid}")
-
     def _on_hub_state_changed(self, state: dict) -> None:
-        """Обновляет экран Now Playing по унифицированному событию MediaCoordinator."""
-        if not isinstance(state, dict):
-            return
-        self._hub_state = dict(state)
-        self._render_now_playing()
+        """Кэширует последнее состояние трека для ответа на media_refresh_requested."""
+        if isinstance(state, dict):
+            self._hub_state = dict(state)
 
-    def _render_now_playing(self) -> None:
-        if not hasattr(self, "lbl_np_title"):
-            return
-        state = self._hub_state
-        title = state.get("title", "")
-        artist = state.get("artist", "")
-        album = state.get("album", "")
-        source_app = state.get("source_app", "")
-        source_kind = state.get("source_kind", "")
-        is_playing = bool(state.get("is_playing", False))
-        thumb_b64 = state.get("thumbnail_b64")
-
-        self.lbl_np_title.setText(title or t("media.hub.no_track"))
-        artist_text = f"{artist} · {album}" if artist and album else (artist or album)
-        self.lbl_np_artist.setText(artist_text)
-
-        if source_app:
-            self.lbl_np_source_badge.setText(source_app)
-        elif source_kind == "embedded":
-            self.lbl_np_source_badge.setText(t("media.hub.source_embedded"))
-        else:
-            self.lbl_np_source_badge.setText(t("media.hub.auto_source"))
-
-        self.btn_np_play.setText("⏸" if is_playing else "▶")
-        self.btn_np_play.setToolTip(t("media.player.pause") if is_playing else t("media.player.play"))
-
-        pixmap = QPixmap()
-        if thumb_b64:
+    def _on_media_refresh_requested(self) -> None:
+        """Публикует актуальное состояние трека и список SMTC-сессий в EventBus."""
+        if self._hub_state:
+            bus.media_state_changed.emit(dict(self._hub_state))
+        if self._smtc_bridge is not None and hasattr(self._smtc_bridge, "get_sessions"):
             try:
-                raw = base64.b64decode(thumb_b64)
-                pixmap.loadFromData(raw)
+                sessions = self._smtc_bridge.get_sessions() or []
             except Exception:
-                pixmap = QPixmap()
-
-        if not pixmap.isNull():
-            scaled = pixmap.scaled(
-                self.lbl_np_cover.size(),
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-            self.lbl_np_cover.setPixmap(scaled)
-        else:
-            self.lbl_np_cover.setPixmap(QPixmap())
-            self.lbl_np_cover.setText("🎵")
-
-    def _on_sessions_updated(self, sessions: list) -> None:
-        """Обновляет список активных SMTC-сессий на экране Now Playing."""
-        self._smtc_sessions = list(sessions) if sessions else []
-        self._rebuild_sessions_list()
-
-    def _rebuild_sessions_list(self) -> None:
-        if not hasattr(self, "_smtc_sessions_layout"):
-            return
-        while self._smtc_sessions_layout.count():
-            item = self._smtc_sessions_layout.takeAt(0)
-            widget = item.widget()
-            if widget is not None:
-                widget.deleteLater()
-        self._session_buttons.clear()
-
-        has_sessions = len(self._smtc_sessions) > 0
-        self.lbl_no_sessions.setVisible(not has_sessions)
-
-        for sess in self._smtc_sessions:
-            status_label = t("media.smtc.playing") if sess.is_playing else t("media.smtc.paused")
-            btn = QPushButton(f"{sess.display_name}  •  {status_label}", self)
-            btn.setProperty("class", "source-chip-btn")
-            btn.setProperty("session_id", sess.session_id)
-            btn.setFocusPolicy(Qt.NoFocus)
-            btn.setCheckable(True)
-            btn.setMinimumHeight(44)
-            btn.setChecked(self._selected_source == f"smtc:{sess.session_id}")
-            sid = sess.session_id
-            btn.clicked.connect(lambda _checked=False, s=sid: self._select_media_source(f"smtc:{s}"))
-            self._smtc_sessions_layout.addWidget(btn)
-            self._session_buttons.append(btn)
-
-        self._smtc_sessions_layout.addStretch()
+                sessions = []
+            bus.media_sessions_updated.emit(list(sessions))
 
     def _create_fallback_player(self, parent_layout: QVBoxLayout):
         """Fallback плеер для окружений без установленного QtWebEngine."""
@@ -788,24 +399,6 @@ class MediaHubView(TouchModuleView):
         if hasattr(self, "btn_play_fallback"):
             is_playing = self._current_media_state.get("is_playing", False)
             self.btn_play_fallback.setToolTip(t("media.player.pause") if is_playing else t("media.player.play"))
-        if hasattr(self, "btn_tab_web"):
-            self.btn_tab_web.setText(t("media.hub.tab_web"))
-        if hasattr(self, "btn_tab_now_playing"):
-            self.btn_tab_now_playing.setText(t("media.hub.tab_now_playing"))
-        if hasattr(self, "btn_np_prev"):
-            self.btn_np_prev.setToolTip(t("media.player.prev"))
-        if hasattr(self, "btn_np_next"):
-            self.btn_np_next.setToolTip(t("media.player.next"))
-        if hasattr(self, "lbl_smtc_sessions_title"):
-            self.lbl_smtc_sessions_title.setText(t("media.smtc.sessions_title"))
-        if hasattr(self, "btn_source_auto"):
-            self.btn_source_auto.setText(t("media.hub.auto_source"))
-        if hasattr(self, "btn_source_embedded"):
-            self.btn_source_embedded.setText(t("media.hub.source_embedded"))
-        if hasattr(self, "lbl_no_sessions"):
-            self.lbl_no_sessions.setText(t("media.smtc.no_sessions"))
-        self._render_now_playing()
-        self._rebuild_sessions_list()
 
     def navigate(self, url: str):
         """Переход по URL."""
@@ -924,7 +517,7 @@ class MediaHubView(TouchModuleView):
                 (bus.media_config_updated, self._on_media_config_updated),
                 (bus.media_auth_updated, self.reload_page),
                 (bus.media_state_changed, self._on_hub_state_changed),
-                (bus.media_sessions_updated, self._on_sessions_updated),
+                (bus.media_refresh_requested, self._on_media_refresh_requested),
             ):
                 try:
                     sig.disconnect(slot)

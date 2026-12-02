@@ -145,3 +145,64 @@ def test_main_window_hide_all_tracked_apps_includes_home_only_apps(qapp):
         mock_hide.assert_called_with("spotify.exe")
 
     win.close()
+
+
+@pytest.mark.unit
+def test_main_window_duckmain_general_and_music_routing(qapp):
+    """Проверка открытия 'general' (без MRU/смены хоста) и 'music' (page_music, MRU, refresh, cleanup)."""
+    from core.event_bus import bus
+
+    config = AppConfig(
+        ui_shell_mode="duckmain",
+        ui_theme="duckmain",
+        tracked_apps=[
+            TrackedAppConfig(name="Happ", process_name="happ.exe", tab_index=5, auto_tile=True)
+        ],
+    )
+    with patch("core.window_manager.WindowManager.find_window_by_process_name", return_value=None):
+        win = MainWindow(config)
+
+    settings_calls = []
+    refresh_hits = []
+    def _on_settings(mid: str, ctx: dict) -> None:
+        settings_calls.append((mid, ctx))
+    def _on_refresh() -> None:
+        refresh_hits.append(True)
+
+    bus.open_settings_requested.connect(_on_settings)
+    bus.media_refresh_requested.connect(_on_refresh)
+
+    try:
+        assert win.focusPolicy() == Qt.NoFocus
+        assert win.page_music.focusPolicy() == Qt.NoFocus
+        assert win.workspace_host.currentWidget() is win.page_home
+        initial_mru = list(win.duckmain_dock._mru_apps)
+
+        # 1. Клик по 'general' открывает настройки без добавления в MRU и без смены workspace_host
+        bus.open_app_requested.emit("general")
+        assert settings_calls == [("general", {})]
+        assert win.workspace_host.currentWidget() is win.page_home
+        assert "general" not in win.duckmain_dock._mru_apps
+        assert list(win.duckmain_dock._mru_apps) == initial_mru
+
+        # 2. Клик по 'music' скрывает затайленные окна, открывает page_music, обновляет MRU и эмитит refresh
+        with patch.object(win, "_hide_all_tracked_apps") as mock_hide_all:
+            bus.open_app_requested.emit("music")
+            mock_hide_all.assert_called_once()
+        assert win.workspace_host.currentWidget() is win.page_music
+        assert "music" in win.duckmain_dock._mru_apps
+        assert win.duckmain_dock._active_app_id == "music"
+        assert len(refresh_hits) == 1
+
+        # 3. Повторный клик по 'music' из MRU-слота идемпотентен
+        mru_idx = win.duckmain_dock._slot_app_ids.index("music")
+        with patch.object(win, "_hide_all_tracked_apps") as mock_hide_all:
+            win.duckmain_dock._slot_buttons[mru_idx].click()
+            mock_hide_all.assert_called_once()
+        assert win.workspace_host.currentWidget() is win.page_music
+        assert len(refresh_hits) == 2
+    finally:
+        bus.open_settings_requested.disconnect(_on_settings)
+        bus.media_refresh_requested.disconnect(_on_refresh)
+        win.close()
+        assert win.page_music._is_cleaned_up is True

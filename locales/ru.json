@@ -66,11 +66,12 @@
   },
   "sidebar": {
     "tabs": {
-      "media": "YouTube и медиа",
-      "sensors": "Датчики AIDA64",
-      "deck": "DuckDeck (Макро-панель и управление)",
+      "media": "YouTube",
+      "sensors": "Monitoring",
+      "deck": "DuckDeck",
       "audio": "Аудиомикшер",
       "showcase": "Диагностика системы",
+      "music": "Музыка",
       "settings": "Настройки"
     },
     "lock": {
@@ -978,7 +979,18 @@
         "select_exe_title": "Выбор исполняемого файла (.exe)",
         "select_icon_title": "Выбор иконки приложения",
         "move_up": "Переместить выше",
-        "move_down": "Переместить ниже"
+        "move_down": "Переместить ниже",
+        "home_modules_section": "Модули на главном экране",
+        "wallpaper_section": "Обои рабочего стола",
+        "wallpaper_label": "Изображение:",
+        "wallpaper_placeholder": "Стандартный градиент темы",
+        "browse_wallpaper": "Обзор…",
+        "reset_wallpaper": "Сбросить",
+        "select_wallpaper_title": "Выбор обоев рабочего стола",
+        "home_icon_size": "Размер иконок (Home):",
+        "home_icon_size_compact": "Компактный (96 px / 52 px)",
+        "home_icon_size_medium": "Средний (96 px / 68 px)",
+        "home_icon_size_large": "Крупный (124 px / 84 px)"
       }
     }
   },
@@ -1087,6 +1099,9 @@
     "home": {
       "empty": "Нет приложений для отображения",
       "badge_mute": "MUTE"
+    },
+    "music": {
+      "title": "Музыка"
     },
     "dashboard": {
       "now_playing_title": "Сейчас играет",

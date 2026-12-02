@@ -4,11 +4,13 @@ MRU-стеком последних приложений (3-4 слота) и к�
 """
 from __future__ import annotations
 
+import os
 import warnings
 from datetime import datetime
 from typing import Dict, List, Optional
 
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QFrame,
     QLabel,
@@ -20,7 +22,7 @@ from PySide6.QtWidgets import (
 
 from core.event_bus import bus
 from core.i18n import t
-from core.module_registry import MODULES_BY_ID
+from core.module_registry import MODULES_BY_ID, resolve_resource_path
 from core.theme import TOUCH_MIN_SIZE, build_dock_qss
 
 __all__ = ["DuckMainDock"]
@@ -154,9 +156,15 @@ class DuckMainDock(QFrame):
         status_size = QSize(88, 86) if is_large else QSize(64, 68)
         slot_size = QSize(76, 72) if is_large else QSize(56, 56)
         self.btn_status.setFixedSize(status_size)
+        icon_size = self._dock_icon_size()
         for btn in self._slot_buttons:
             btn.setFixedSize(slot_size)
+            btn.setIconSize(icon_size)
         self.btn_home.setFixedSize(slot_size)
+        self.btn_home.setIconSize(icon_size)
+
+    def _dock_icon_size(self) -> QSize:
+        return QSize(42, 42) if self._dock_width >= 104 else QSize(34, 34)
 
     def _on_destroyed(self, *args) -> None:
         self.cleanup()
@@ -237,11 +245,11 @@ class DuckMainDock(QFrame):
         self._input_locked = bool(locked)
         self._update_indicators()
 
-    def _resolve_app_visual(self, app_id: str) -> tuple[str, str]:
-        """Вернуть (icon_text, display_title) для module_id или 'app:<process>'."""
+    def _resolve_app_visual(self, app_id: str) -> tuple[str, str, Optional[str]]:
+        """Вернуть (icon_text, display_title, icon_path) для module_id или 'app:<process>'."""
         desc = MODULES_BY_ID.get(app_id)
         if desc is not None:
-            return desc.icon, t(desc.sidebar_title_key)
+            return desc.icon, t(desc.sidebar_title_key), resolve_resource_path(desc.icon_path)
 
         custom = self._custom_titles.get(app_id)
         if app_id.startswith("app:"):
@@ -249,11 +257,11 @@ class DuckMainDock(QFrame):
             title = custom or proc or app_id
             base = proc.removesuffix(".exe").strip()
             icon = base[:2].upper() if base else "🖥"
-            return icon, title
+            return icon, title, None
 
         title = custom or app_id
         icon = title[:2].upper() if title else "•"
-        return icon, title
+        return icon, title, None
 
     def _touch_mru_order(self, app_id: str) -> None:
         if app_id in self._mru_order:
@@ -319,18 +327,26 @@ class DuckMainDock(QFrame):
             self._update_home_button()
 
     def _refresh_mru_slots(self) -> None:
+        icon_size = self._dock_icon_size()
         for idx, btn in enumerate(self._slot_buttons):
             if idx < len(self._mru_apps):
                 app_id = self._mru_apps[idx]
-                icon, title = self._resolve_app_visual(app_id)
+                icon_text, title, icon_path = self._resolve_app_visual(app_id)
                 is_active = app_id == self._active_app_id
                 self._slot_app_ids[idx] = app_id
-                btn.setText(icon)
+                if icon_path and os.path.isfile(icon_path):
+                    btn.setText("")
+                    btn.setIcon(QIcon(icon_path))
+                    btn.setIconSize(icon_size)
+                else:
+                    btn.setIcon(QIcon())
+                    btn.setText(icon_text)
                 btn.setToolTip(t("duckmain.dock.app_tooltip", name=title))
                 btn.setVisible(True)
                 btn.setProperty("active", "true" if is_active else "false")
             else:
                 self._slot_app_ids[idx] = None
+                btn.setIcon(QIcon())
                 btn.setText("")
                 btn.setToolTip("")
                 btn.setVisible(False)
@@ -347,11 +363,23 @@ class DuckMainDock(QFrame):
 
     def _update_home_button(self) -> None:
         if self._workspace_mode == "home":
-            self.btn_home.setText("◫")
-            self.btn_home.setToolTip(t("duckmain.dock.dashboard_tooltip"))
+            rel_icon = "resources/icons/apple/dashboard.svg"
+            fallback_text = "◫"
+            tooltip_key = "duckmain.dock.dashboard_tooltip"
         else:
-            self.btn_home.setText("⊞")
-            self.btn_home.setToolTip(t("duckmain.dock.home_tooltip"))
+            rel_icon = "resources/icons/apple/home.svg"
+            fallback_text = "⊞"
+            tooltip_key = "duckmain.dock.home_tooltip"
+
+        icon_path = resolve_resource_path(rel_icon)
+        if icon_path and os.path.isfile(icon_path):
+            self.btn_home.setText("")
+            self.btn_home.setIcon(QIcon(icon_path))
+            self.btn_home.setIconSize(self._dock_icon_size())
+        else:
+            self.btn_home.setIcon(QIcon())
+            self.btn_home.setText(fallback_text)
+        self.btn_home.setToolTip(t(tooltip_key))
 
     def _on_home_clicked(self) -> None:
         if self._workspace_mode == "app":

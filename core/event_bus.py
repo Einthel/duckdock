@@ -50,6 +50,7 @@ class EventBus(QObject):
     media_action_requested = Signal(str)     # "toggle_play", "next", "prev"
     media_sessions_updated = Signal(list)    # list[SmtcSessionInfo]
     media_source_selected = Signal(str)      # "auto" | "embedded" | "smtc:<session_id>"
+    media_refresh_requested = Signal()       # запрос актуального состояния трека и списка SMTC-сессий
     media_auth_updated = Signal()            # обновление сессии/cookies в WebProfileManager
 
     # Макро-колодка DuckDeck (Спринт 6)

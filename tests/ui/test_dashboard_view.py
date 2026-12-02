@@ -124,7 +124,7 @@ def test_dashboard_now_playing_signals_and_actions(qapp):
         assert audio_cmds[0]["command"] == "toggle_device"
 
         view.now_playing_card.btn_open_media.click()
-        assert open_apps == ["media"]
+        assert open_apps == ["music"]
     finally:
         bus.media_action_requested.disconnect(on_media)
         bus.audio_command_requested.disconnect(on_audio)

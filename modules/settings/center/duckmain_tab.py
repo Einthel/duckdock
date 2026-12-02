@@ -3,8 +3,11 @@
 """
 from __future__ import annotations
 
+import hashlib
+import logging
+import shutil
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -12,6 +15,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
     QFormLayout,
+    QGridLayout,
     QGroupBox,
     QHBoxLayout,
     QHeaderView,
@@ -27,14 +31,17 @@ from PySide6.QtWidgets import (
 
 from core.config_schema import (
     AppConfig,
-    DuckMainConfig,
     TrackedAppConfig,
     load_config,
+    resolve_config_dir,
     save_config,
 )
 from core.event_bus import bus
 from core.i18n import t
+from core.module_registry import HOME_MODULES
 from core.settings_base import BaseSettingsTab, disable_wheel_on_inputs
+
+logger = logging.getLogger(__name__)
 
 
 class DuckMainSettingsTab(BaseSettingsTab):
@@ -51,6 +58,9 @@ class DuckMainSettingsTab(BaseSettingsTab):
         self._config = config if config is not None else load_config(config_path)
         self._dirty: bool = False
         self._is_loading: bool = False
+        self._home_module_checks: Dict[str, QCheckBox] = {}
+        self._wallpaper_path: Optional[str] = None
+        self._pending_wallpaper_source: Optional[Path] = None
 
         self._init_ui()
         self._load_from_config(self._config)
@@ -93,6 +103,14 @@ class DuckMainSettingsTab(BaseSettingsTab):
         self.cmb_ui_theme.currentIndexChanged.connect(self._mark_dirty)
         shell_left.addRow(self.lbl_ui_theme, self.cmb_ui_theme)
 
+        self.lbl_home_icon_size = QLabel(self.grp_shell)
+        self.cmb_home_icon_size = QComboBox(self.grp_shell)
+        self.cmb_home_icon_size.addItem("Compact (96 px / 52 px)", "compact")
+        self.cmb_home_icon_size.addItem("Medium (96 px / 68 px)", "medium")
+        self.cmb_home_icon_size.addItem("Large (124 px / 84 px)", "large")
+        self.cmb_home_icon_size.currentIndexChanged.connect(self._mark_dirty)
+        shell_left.addRow(self.lbl_home_icon_size, self.cmb_home_icon_size)
+
         shell_right = QFormLayout()
         shell_right.setSpacing(8)
 
@@ -133,6 +151,40 @@ class DuckMainSettingsTab(BaseSettingsTab):
         win_vbox.addWidget(self.chk_strip_decorations)
 
         self._main_layout.addWidget(self.grp_windows)
+
+        # 2.1. Модули на главном экране
+        self.grp_home_modules = QGroupBox(container)
+        modules_grid = QGridLayout(self.grp_home_modules)
+        modules_grid.setSpacing(8)
+        for idx, desc in enumerate(HOME_MODULES):
+            chk = QCheckBox(self.grp_home_modules)
+            chk.toggled.connect(self._mark_dirty)
+            self._home_module_checks[desc.module_id] = chk
+            modules_grid.addWidget(chk, idx // 3, idx % 3)
+        self._main_layout.addWidget(self.grp_home_modules)
+
+        # 2.2. Обои рабочего стола
+        self.grp_wallpaper = QGroupBox(container)
+        wallpaper_row = QHBoxLayout(self.grp_wallpaper)
+        wallpaper_row.setSpacing(8)
+
+        self.lbl_wallpaper = QLabel(self.grp_wallpaper)
+        self.txt_wallpaper = QLineEdit(self.grp_wallpaper)
+        self.txt_wallpaper.setReadOnly(True)
+
+        self.btn_browse_wallpaper = QPushButton(self.grp_wallpaper)
+        self.btn_browse_wallpaper.setProperty("class", "center-action-btn")
+        self.btn_browse_wallpaper.clicked.connect(self._browse_wallpaper)
+
+        self.btn_reset_wallpaper = QPushButton(self.grp_wallpaper)
+        self.btn_reset_wallpaper.setProperty("class", "center-action-btn")
+        self.btn_reset_wallpaper.clicked.connect(self._reset_wallpaper)
+
+        wallpaper_row.addWidget(self.lbl_wallpaper)
+        wallpaper_row.addWidget(self.txt_wallpaper, 1)
+        wallpaper_row.addWidget(self.btn_browse_wallpaper)
+        wallpaper_row.addWidget(self.btn_reset_wallpaper)
+        self._main_layout.addWidget(self.grp_wallpaper)
 
         # 3. Отслеживаемые приложения (TrackedApps)
         self.grp_tracked = QGroupBox(container)
@@ -201,6 +253,10 @@ class DuckMainSettingsTab(BaseSettingsTab):
             if size_idx >= 0:
                 self.cmb_dock_size.setCurrentIndex(size_idx)
 
+            icon_size_idx = self.cmb_home_icon_size.findData(dm.home_icon_size)
+            if icon_size_idx >= 0:
+                self.cmb_home_icon_size.setCurrentIndex(icon_size_idx)
+
             view_idx = self.cmb_start_view.findData(dm.default_start_view)
             if view_idx >= 0:
                 self.cmb_start_view.setCurrentIndex(view_idx)
@@ -208,6 +264,16 @@ class DuckMainSettingsTab(BaseSettingsTab):
             self.txt_pinned_apps.setText(", ".join(dm.pinned_dock_apps))
             self.chk_auto_hide_inactive.setChecked(bool(dm.auto_hide_inactive_windows))
             self.chk_strip_decorations.setChecked(bool(dm.strip_window_decorations))
+
+            hidden_modules = set(dm.hidden_home_modules)
+            for desc in HOME_MODULES:
+                chk = self._home_module_checks.get(desc.module_id)
+                if chk is not None:
+                    chk.setChecked(desc.module_id not in hidden_modules)
+
+            self._wallpaper_path = dm.wallpaper_path
+            self._pending_wallpaper_source = None
+            self.txt_wallpaper.setText(dm.wallpaper_path or "")
 
             self.tbl_tracked.setRowCount(0)
             for app in cfg.tracked_apps:
@@ -355,6 +421,33 @@ class DuckMainSettingsTab(BaseSettingsTab):
             self._is_loading = False
         self._mark_dirty()
 
+    def _browse_wallpaper(self) -> None:
+        file_path, _ = QFileDialog.getOpenFileName(
+            self,
+            t("settings.center.duckmain.select_wallpaper_title"),
+            "",
+            "Images (*.png *.jpg *.jpeg *.webp *.bmp);;All Files (*.*)",
+        )
+        if not file_path:
+            return
+        self._pending_wallpaper_source = Path(file_path)
+        self._is_loading = True
+        try:
+            self.txt_wallpaper.setText(file_path)
+        finally:
+            self._is_loading = False
+        self._mark_dirty()
+
+    def _reset_wallpaper(self) -> None:
+        self._pending_wallpaper_source = None
+        self._wallpaper_path = None
+        self._is_loading = True
+        try:
+            self.txt_wallpaper.clear()
+        finally:
+            self._is_loading = False
+        self._mark_dirty()
+
     def _on_tracked_item_changed(self, _item: QTableWidgetItem) -> None:
         self._mark_dirty()
 
@@ -424,12 +517,23 @@ class DuckMainSettingsTab(BaseSettingsTab):
         )
 
         pinned_raw = [p.strip() for p in self.txt_pinned_apps.text().split(",") if p.strip()]
-        duckmain_cfg = DuckMainConfig(
-            dock_size_preset=dock_size_preset,
-            default_start_view=self.cmb_start_view.currentData() or "home",
-            pinned_dock_apps=pinned_raw,
-            auto_hide_inactive_windows=self.chk_auto_hide_inactive.isChecked(),
-            strip_window_decorations=self.chk_strip_decorations.isChecked(),
+        hidden_home_modules = [
+            desc.module_id
+            for desc in HOME_MODULES
+            if desc.module_id in self._home_module_checks
+            and not self._home_module_checks[desc.module_id].isChecked()
+        ]
+        duckmain_cfg = base.duckmain.model_copy(
+            update={
+                "dock_size_preset": dock_size_preset,
+                "default_start_view": self.cmb_start_view.currentData() or "home",
+                "pinned_dock_apps": pinned_raw,
+                "auto_hide_inactive_windows": self.chk_auto_hide_inactive.isChecked(),
+                "strip_window_decorations": self.chk_strip_decorations.isChecked(),
+                "hidden_home_modules": hidden_home_modules,
+                "wallpaper_path": self._wallpaper_path,
+                "home_icon_size": self.cmb_home_icon_size.currentData() or "large",
+            }
         )
 
         return base.model_copy(
@@ -447,12 +551,33 @@ class DuckMainSettingsTab(BaseSettingsTab):
         prev_shell_mode = self._config.ui_shell_mode
         prev_theme = self._config.ui_theme
 
+        if self._pending_wallpaper_source is not None:
+            src_path = self._pending_wallpaper_source
+            try:
+                digest = hashlib.sha256(src_path.read_bytes()).hexdigest()[:8]
+                wallpapers_dir = resolve_config_dir(self._config_path) / "wallpapers"
+                wallpapers_dir.mkdir(parents=True, exist_ok=True)
+                dest_name = f"{src_path.stem}_{digest}{src_path.suffix.lower()}"
+                dest_path = wallpapers_dir / dest_name
+                if src_path.resolve() != dest_path.resolve():
+                    shutil.copy2(src_path, dest_path)
+                self._wallpaper_path = f"wallpapers/{dest_name}"
+            except OSError as exc:
+                logger.exception("Failed to copy wallpaper %s: %s", src_path, exc)
+                return False
+
         latest_cfg = load_config(self._config_path)
         new_cfg = self.build_config(base_config=latest_cfg)
         if not save_config(new_cfg, self._config_path):
             return False
 
         self._config = new_cfg
+        self._pending_wallpaper_source = None
+        self._is_loading = True
+        try:
+            self.txt_wallpaper.setText(self._wallpaper_path or "")
+        finally:
+            self._is_loading = False
         self._set_dirty(False)
 
         bus.app_config_updated.emit(new_cfg.model_dump())
@@ -474,6 +599,11 @@ class DuckMainSettingsTab(BaseSettingsTab):
         self.cmb_ui_theme.setItemText(0, t("settings.center.general.ui_theme_obsidian"))
         self.cmb_ui_theme.setItemText(1, t("settings.center.general.ui_theme_duckmain"))
 
+        self.lbl_home_icon_size.setText(t("settings.center.duckmain.home_icon_size"))
+        self.cmb_home_icon_size.setItemText(0, t("settings.center.duckmain.home_icon_size_compact"))
+        self.cmb_home_icon_size.setItemText(1, t("settings.center.duckmain.home_icon_size_medium"))
+        self.cmb_home_icon_size.setItemText(2, t("settings.center.duckmain.home_icon_size_large"))
+
         self.lbl_dock_size.setText(t("settings.center.duckmain.dock_size"))
         self.cmb_dock_size.setItemText(0, t("settings.center.duckmain.dock_size_large"))
         self.cmb_dock_size.setItemText(1, t("settings.center.duckmain.dock_size_compact"))
@@ -488,6 +618,18 @@ class DuckMainSettingsTab(BaseSettingsTab):
         self.grp_windows.setTitle(t("settings.center.duckmain.windows_section"))
         self.chk_auto_hide_inactive.setText(t("settings.center.duckmain.auto_hide_inactive"))
         self.chk_strip_decorations.setText(t("settings.center.duckmain.strip_decorations"))
+
+        self.grp_home_modules.setTitle(t("settings.center.duckmain.home_modules_section"))
+        for desc in HOME_MODULES:
+            chk = self._home_module_checks.get(desc.module_id)
+            if chk is not None:
+                chk.setText(t(desc.sidebar_title_key))
+
+        self.grp_wallpaper.setTitle(t("settings.center.duckmain.wallpaper_section"))
+        self.lbl_wallpaper.setText(t("settings.center.duckmain.wallpaper_label"))
+        self.txt_wallpaper.setPlaceholderText(t("settings.center.duckmain.wallpaper_placeholder"))
+        self.btn_browse_wallpaper.setText(t("settings.center.duckmain.browse_wallpaper"))
+        self.btn_reset_wallpaper.setText(t("settings.center.duckmain.reset_wallpaper"))
 
         self.grp_tracked.setTitle(t("settings.center.general.tracked_apps_title"))
         self.tbl_tracked.setHorizontalHeaderLabels([
