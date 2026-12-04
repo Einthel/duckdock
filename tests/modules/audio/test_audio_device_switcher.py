@@ -199,3 +199,55 @@ def test_get_capture_devices_filtering():
         assert mics[0].is_default is True
         assert mics[1].id == "{0.0.1.00000000}.{3333}"
         assert mics[1].is_default is False
+
+
+@pytest.mark.unit
+@patch("modules.audio.platform.device_switcher.switch_default_device", return_value=True)
+@patch("modules.audio.platform.device_switcher.get_playback_devices")
+def test_toggle_audio_device_matches_bilingual_aliases(mock_get_devices, mock_switch):
+    """Регрессия: ['Наушники', 'Динамики'] должны матчить англоязычные Headset/Earphone в обе стороны."""
+    dev_head = AudioDeviceInfo(
+        id="{0.0.0.00000000}.{6075f3b6}",
+        name="Headset Earphone (G435 Wireless Gaming Headset)",
+        is_default=False,
+    )
+    dev_spk = AudioDeviceInfo(
+        id="{0.0.0.00000000}.{8a6dd649}",
+        name="Динамики (Creative Stage SE)",
+        is_default=True,
+    )
+    dev_hdmi = AudioDeviceInfo(
+        id="{0.0.0.00000000}.{ad4ac1f1}",
+        name="EL_GUI_COMRADO3 (AMD High Definition Audio Device)",
+        is_default=False,
+    )
+    mock_get_devices.return_value = [dev_head, dev_spk, dev_hdmi]
+
+    # С колонок должно переключить обратно на Headset Earphone, а не залипнуть на Динамиках
+    res1 = toggle_audio_device(targets=["Наушники", "Динамики"])
+    assert res1 is not None
+    assert res1.id == dev_head.id
+    mock_switch.assert_called_with(dev_head.id)
+
+    # С Headset Earphone должно переключить на Динамики
+    dev_head.is_default = True
+    dev_spk.is_default = False
+    res2 = toggle_audio_device(targets=["Наушники", "Динамики"])
+    assert res2 is not None
+    assert res2.id == dev_spk.id
+    mock_switch.assert_called_with(dev_spk.id)
+
+
+@pytest.mark.unit
+@patch("modules.audio.platform.device_switcher.switch_default_device", return_value=True)
+@patch("modules.audio.platform.device_switcher.get_playback_devices")
+def test_toggle_audio_device_does_not_stick_when_single_target_matches_current(mock_get_devices, mock_switch):
+    """Регрессия: если по targets совпал только текущий активный выход, не залипать на нём."""
+    dev_spk = AudioDeviceInfo(id="{0.0.0.00000000}.{spk}", name="Динамики Creative", is_default=True)
+    dev_dac = AudioDeviceInfo(id="{0.0.0.00000000}.{dac}", name="USB DAC", is_default=False)
+    mock_get_devices.return_value = [dev_spk, dev_dac]
+
+    res = toggle_audio_device(targets=["NonExistent", "Динамики"])
+    assert res is not None
+    assert res.id == dev_dac.id
+    mock_switch.assert_called_once_with(dev_dac.id)

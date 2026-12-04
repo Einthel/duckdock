@@ -531,6 +531,11 @@ QFrame[dashboardCard="true"] {{
     border: 1px solid {pal.border_2};
     border-radius: {RADIUS_SQUIRCLE}px;
 }}
+QFrame#dash_now_playing_card {{
+    background: transparent;
+    border: none;
+    border-radius: {RADIUS_SQUIRCLE}px;
+}}
 QFrame[dashboardCard="true"]:pressed {{
     border-color: {pal.border_focus_neon};
 }}

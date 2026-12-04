@@ -6,6 +6,7 @@
 import asyncio
 import base64
 from collections import OrderedDict
+import datetime
 import logging
 import os
 import threading
@@ -40,6 +41,11 @@ except ImportError:
     InputStreamOptions = None
     HAS_WINRT = False
 
+try:
+    from winrt.windows.media import MediaPlaybackAutoRepeatMode
+except ImportError:
+    MediaPlaybackAutoRepeatMode = None
+
 
 ECHO_APP_MARKERS: tuple[str, ...] = (
     "duckdock",
@@ -47,10 +53,16 @@ ECHO_APP_MARKERS: tuple[str, ...] = (
     "python.exe",
     "pythonw.exe",
 )
-MAX_THUMBNAIL_SIZE = 128
+MAX_THUMBNAIL_SIZE = 512
 THUMBNAIL_CACHE_LIMIT = 32
 WINRT_CALL_TIMEOUT = 2.0
-VALID_ACTIONS: tuple[str, ...] = ("toggle_play", "next", "prev")
+VALID_ACTIONS: tuple[str, ...] = (
+    "toggle_play",
+    "next",
+    "prev",
+    "toggle_shuffle",
+    "cycle_repeat",
+)
 
 
 class SmtcBridge(QObject):
@@ -65,7 +77,7 @@ class SmtcBridge(QObject):
         self._thread: Optional[threading.Thread] = None
         self._manager: Any = None
         self._manager_token: Any = None
-        self._session_tokens: dict[str, tuple[Any, Any, Any]] = {}
+        self._session_tokens: dict[str, tuple[Any, Any, Any, Any]] = {}
         self._session_objects: dict[str, Any] = {}
 
         self._sessions_lock = threading.Lock()
@@ -114,7 +126,10 @@ class SmtcBridge(QObject):
             self._selected_session_id = None if normalized in ("", "auto") else normalized
         self._schedule_coro(self._refresh_sessions_and_state())
 
-    def send_action(self, action: Literal["toggle_play", "next", "prev"]) -> None:
+    def send_action(
+        self,
+        action: Literal["toggle_play", "next", "prev", "toggle_shuffle", "cycle_repeat"],
+    ) -> None:
         """Отправляет команду управления воспроизведением активной SMTC-сессии."""
         if not HAS_WINRT:
             return
@@ -122,6 +137,13 @@ class SmtcBridge(QObject):
             logger.warning("SmtcBridge: неизвестное действие %r", action)
             return
         self._schedule_coro(self._async_send_action(action))
+
+    def seek(self, position_ms: int) -> None:
+        """Перематывает активную SMTC-сессию на указанную позицию (в миллисекундах)."""
+        if not HAS_WINRT:
+            return
+        pos = max(0, int(position_ms))
+        self._schedule_coro(self._async_seek(pos))
 
     def cleanup(self) -> None:
         """Корректно останавливает фоновый asyncio loop и освобождает WinRT-подписки."""
@@ -228,6 +250,9 @@ class SmtcBridge(QObject):
         self._schedule_coro(self._refresh_sessions_and_state())
 
     def _on_playback_info_changed(self, sender: Any, args: Any) -> None:
+        self._schedule_coro(self._refresh_sessions_and_state())
+
+    def _on_timeline_properties_changed(self, sender: Any, args: Any) -> None:
         self._schedule_coro(self._refresh_sessions_and_state())
 
     # ------------------------------------------------------------------
@@ -413,8 +438,8 @@ class SmtcBridge(QObject):
 
         for old_id in list(self._session_tokens.keys()):
             if old_id not in active_ids:
-                sess, m_tok, p_tok = self._session_tokens.pop(old_id)
-                self._remove_session_tokens(sess, m_tok, p_tok)
+                sess, m_tok, p_tok, t_tok = self._session_tokens.pop(old_id)
+                self._remove_session_tokens(sess, m_tok, p_tok, t_tok)
 
         for session_id, _, session in filtered:
             if session_id not in self._session_tokens:
@@ -425,12 +450,22 @@ class SmtcBridge(QObject):
                     p_tok = session.add_playback_info_changed(
                         self._on_playback_info_changed
                     )
-                    self._session_tokens[session_id] = (session, m_tok, p_tok)
+                    t_tok = None
+                    if hasattr(session, "add_timeline_properties_changed"):
+                        t_tok = session.add_timeline_properties_changed(
+                            self._on_timeline_properties_changed
+                        )
+                    self._session_tokens[session_id] = (session, m_tok, p_tok, t_tok)
                 except Exception as exc:
                     logger.debug("SmtcBridge: ошибка подписки на сессию %s: %s", session_id, exc)
 
     @staticmethod
-    def _remove_session_tokens(session: Any, media_token: Any, playback_token: Any) -> None:
+    def _remove_session_tokens(
+        session: Any,
+        media_token: Any,
+        playback_token: Any,
+        timeline_token: Any = None,
+    ) -> None:
         try:
             if media_token is not None:
                 session.remove_media_properties_changed(media_token)
@@ -439,6 +474,11 @@ class SmtcBridge(QObject):
         try:
             if playback_token is not None:
                 session.remove_playback_info_changed(playback_token)
+        except Exception:
+            pass
+        try:
+            if timeline_token is not None and hasattr(session, "remove_timeline_properties_changed"):
+                session.remove_timeline_properties_changed(timeline_token)
         except Exception:
             pass
 
@@ -451,9 +491,46 @@ class SmtcBridge(QObject):
                     pass
                 self._manager_token = None
 
-            for sess, m_tok, p_tok in list(self._session_tokens.values()):
-                self._remove_session_tokens(sess, m_tok, p_tok)
+            for sess, m_tok, p_tok, t_tok in list(self._session_tokens.values()):
+                self._remove_session_tokens(sess, m_tok, p_tok, t_tok)
             self._session_tokens.clear()
+
+    @staticmethod
+    def _timespan_to_ms(ts: Any) -> int:
+        """Конвертирует WinRT TimeSpan (timedelta или объект с .duration в 100-нс тиках) в мс."""
+        if ts is None:
+            return 0
+        if isinstance(ts, datetime.timedelta):
+            return int(ts.total_seconds() * 1000)
+        duration = getattr(ts, "duration", None)
+        if isinstance(duration, (int, float)):
+            return int(duration // 10_000)
+        if isinstance(ts, (int, float)):
+            return int(ts)
+        return 0
+
+    @staticmethod
+    def _parse_repeat_mode(raw_mode: Any) -> Literal["none", "track", "list"]:
+        """Преобразует WinRT MediaPlaybackAutoRepeatMode в строковый контракт."""
+        if raw_mode is None:
+            return "none"
+        if isinstance(raw_mode, str):
+            low = raw_mode.lower()
+            if low in ("none", "track", "list"):
+                return low  # type: ignore[return-value]
+        if MediaPlaybackAutoRepeatMode is not None:
+            if raw_mode == MediaPlaybackAutoRepeatMode.TRACK:
+                return "track"
+            if raw_mode == MediaPlaybackAutoRepeatMode.LIST:
+                return "list"
+            if raw_mode == MediaPlaybackAutoRepeatMode.NONE:
+                return "none"
+        if isinstance(raw_mode, int):
+            if raw_mode == 1:
+                return "track"
+            if raw_mode == 2:
+                return "list"
+        return "none"
 
     async def _build_track_state(self, app_id: str, session: Any) -> MediaTrackState:
         is_playing = self._is_session_playing(session)
@@ -478,6 +555,55 @@ class SmtcBridge(QObject):
         except Exception as exc:
             logger.debug("SmtcBridge: ошибка чтения media properties (%s): %s", app_id, exc)
 
+        position_ms = 0
+        duration_ms = 0
+        try:
+            timeline = session.get_timeline_properties()
+            if timeline is not None:
+                start_ms = self._timespan_to_ms(getattr(timeline, "start_time", None))
+                end_ms = self._timespan_to_ms(getattr(timeline, "end_time", None))
+                raw_pos_ms = self._timespan_to_ms(getattr(timeline, "position", None))
+                duration_ms = max(0, end_ms - start_ms)
+                position_ms = max(0, raw_pos_ms - start_ms)
+
+                last_updated = getattr(timeline, "last_updated_time", None)
+                if is_playing and isinstance(last_updated, datetime.datetime) and duration_ms > 0:
+                    now = (
+                        datetime.datetime.now(last_updated.tzinfo)
+                        if last_updated.tzinfo is not None
+                        else datetime.datetime.now()
+                    )
+                    elapsed_ms = int((now - last_updated).total_seconds() * 1000)
+                    if 0 < elapsed_ms < 3_600_000:
+                        position_ms += elapsed_ms
+
+                if duration_ms > 0:
+                    position_ms = min(position_ms, duration_ms)
+        except Exception as exc:
+            logger.debug("SmtcBridge: ошибка чтения timeline properties (%s): %s", app_id, exc)
+
+        shuffle_active: Optional[bool] = None
+        repeat_mode: Literal["none", "track", "list"] = "none"
+        can_seek = False
+        can_shuffle = False
+        can_repeat = False
+        try:
+            playback_info = session.get_playback_info()
+            if playback_info is not None:
+                raw_shuffle = getattr(playback_info, "is_shuffle_active", None)
+                if raw_shuffle is not None:
+                    shuffle_active = bool(raw_shuffle)
+                repeat_mode = self._parse_repeat_mode(
+                    getattr(playback_info, "auto_repeat_mode", None)
+                )
+                controls = getattr(playback_info, "controls", None)
+                if controls is not None:
+                    can_seek = bool(getattr(controls, "is_playback_position_enabled", False))
+                    can_shuffle = bool(getattr(controls, "is_shuffle_enabled", False))
+                    can_repeat = bool(getattr(controls, "is_repeat_enabled", False))
+        except Exception as exc:
+            logger.debug("SmtcBridge: ошибка чтения playback info (%s): %s", app_id, exc)
+
         return MediaTrackState(
             title=title,
             artist=artist,
@@ -486,6 +612,13 @@ class SmtcBridge(QObject):
             source_kind="smtc",
             is_playing=is_playing,
             thumbnail_b64=thumbnail_b64,
+            position_ms=position_ms,
+            duration_ms=duration_ms,
+            shuffle_active=shuffle_active,
+            repeat_mode=repeat_mode,
+            can_seek=can_seek,
+            can_shuffle=can_shuffle,
+            can_repeat=can_repeat,
         )
 
     async def _async_send_action(self, action: str) -> None:
@@ -508,8 +641,50 @@ class SmtcBridge(QObject):
                 await session.try_skip_next_async()
             elif action == "prev":
                 await session.try_skip_previous_async()
+            elif action == "toggle_shuffle":
+                playback_info = session.get_playback_info()
+                current = bool(getattr(playback_info, "is_shuffle_active", False)) if playback_info else False
+                await session.try_change_shuffle_active_async(not current)
+            elif action == "cycle_repeat":
+                playback_info = session.get_playback_info()
+                cur_mode = self._parse_repeat_mode(
+                    getattr(playback_info, "auto_repeat_mode", None) if playback_info else None
+                )
+                # Цикл: none -> list -> track -> none
+                next_map = {"none": 2, "list": 1, "track": 0}
+                next_int = next_map[cur_mode]
+                target_mode: Any = (
+                    MediaPlaybackAutoRepeatMode(next_int)
+                    if MediaPlaybackAutoRepeatMode is not None
+                    else next_int
+                )
+                await session.try_change_auto_repeat_mode_async(target_mode)
         except Exception as exc:
             logger.debug("SmtcBridge: ошибка выполнения команды %s: %s", action, exc)
+
+    async def _async_seek(self, position_ms: int) -> None:
+        with self._sessions_lock:
+            target_id = self._selected_session_id or self._active_session_id
+            session = self._session_objects.get(target_id) if target_id else None
+
+        if session is None:
+            return
+
+        try:
+            start_ticks = 0
+            try:
+                timeline = session.get_timeline_properties()
+                if timeline is not None:
+                    start_ticks = self._timespan_to_ms(getattr(timeline, "start_time", None)) * 10_000
+            except Exception:
+                pass
+            requested_ticks = start_ticks + max(0, int(position_ms)) * 10_000
+            await asyncio.wait_for(
+                session.try_change_playback_position_async(requested_ticks),
+                timeout=WINRT_CALL_TIMEOUT,
+            )
+        except Exception as exc:
+            logger.debug("SmtcBridge: ошибка выполнения seek(%s): %s", position_ms, exc)
 
     # ------------------------------------------------------------------
     # Декодирование и LRU-кэш обложек
@@ -577,7 +752,7 @@ class SmtcBridge(QObject):
 
     @staticmethod
     def _encode_thumbnail(raw_bytes: bytes) -> Optional[str]:
-        """Декодирует изображение в QImage, сжимает до <=128x128 px и кодирует в PNG base64."""
+        """Декодирует изображение в QImage, сжимает до <=512x512 px и кодирует в PNG base64."""
         image = QImage()
         if not image.loadFromData(raw_bytes):
             return None

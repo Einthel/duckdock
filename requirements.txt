@@ -10,3 +10,4 @@ pyinstaller>=6.4.0
 winrt-Windows.Media.Control
 winrt-Windows.Storage.Streams
 winrt-Windows.Foundation
+yandex-music>=2.2.0

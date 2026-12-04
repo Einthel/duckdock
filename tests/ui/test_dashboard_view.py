@@ -11,10 +11,11 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
-from PySide6.QtCore import QEvent, QPointF, Qt
-from PySide6.QtGui import QMouseEvent
-from PySide6.QtWidgets import QPushButton
+from PySide6.QtCore import QBuffer, QByteArray, QEvent, QIODevice, QPointF, QSize, Qt
+from PySide6.QtGui import QColor, QImage, QMouseEvent, QPixmap
+from PySide6.QtWidgets import QGraphicsOpacityEffect, QPushButton
 
+from core.color_utils import default_cover_palette, extract_cover_palette
 from core.config import AppConfig
 from core.event_bus import bus
 from core.i18n import I18nManager
@@ -69,14 +70,14 @@ def test_dashboard_view_invariants_theme_and_retranslate(qapp):
             assert btn.focusPolicy() == Qt.NoFocus
             assert btn.minimumSizeHint().width() >= TOUCH_MIN_SIZE or btn.width() >= TOUCH_MIN_SIZE
 
-        assert "Сейчас играет" in view.now_playing_card.lbl_card_title.text()
+        assert "Авто" in view.now_playing_card.lbl_source.toolTip()
 
         view.apply_theme("obsidian")
         assert view._theme_name == "obsidian"
         assert ":hover" not in view.dashboard_root.styleSheet()
 
         I18nManager().set_language("en")
-        assert "Now Playing" in view.now_playing_card.lbl_card_title.text()
+        assert "Auto" in view.now_playing_card.lbl_source.toolTip()
         assert "System & Peripherals" in view.telemetry_card.lbl_title.text()
     finally:
         view.cleanup()
@@ -106,12 +107,18 @@ def test_dashboard_now_playing_signals_and_actions(qapp):
         })
         assert view.now_playing_card.lbl_title.text() == "Synthwave Night"
         assert view.now_playing_card.lbl_artist.text() == "FM-84"
-        assert view.now_playing_card.btn_play_pause.text() == "⏸"
+        assert view.now_playing_card.btn_play_pause._is_playing is True
+
+        assert view.now_playing_card.lbl_source._source_kind == "spotify"
 
         bus.playback_device_changed.emit("Headphones", "dev-1")
-        bus.master_volume_changed.emit(0.75, False)
-        assert "Headphones" in view.now_playing_card.btn_audio_output.text()
-        assert "75%" in view.now_playing_card.btn_audio_output.text()
+        bus.media_session_volume_changed.emit(0.75, False)
+        assert view.now_playing_card.btn_audio_output._is_headphones is True
+        assert "Headphones" in view.now_playing_card.btn_audio_output.toolTip()
+        assert view.now_playing_card.lbl_vol_percent.text() == "75%"
+
+        bus.playback_device_changed.emit("Realtek Speakers", "dev-2")
+        assert view.now_playing_card.btn_audio_output._is_headphones is False
 
         view.now_playing_card.btn_prev.click()
         view.now_playing_card.btn_play_pause.click()
@@ -119,11 +126,18 @@ def test_dashboard_now_playing_signals_and_actions(qapp):
         assert media_actions == ["prev", "toggle_play", "next"]
 
         view.now_playing_card.btn_audio_output.click()
-        assert len(audio_cmds) == 1
-        assert audio_cmds[0]["target"] == "device"
-        assert audio_cmds[0]["command"] == "toggle_device"
+        assert any(
+            c["target"] == "media_session" and c["command"] == "get_volume" and c["source_app"] == "Spotify"
+            for c in audio_cmds
+        )
+        assert audio_cmds[-1]["target"] == "device"
+        assert audio_cmds[-1]["command"] == "toggle_device"
 
-        view.now_playing_card.btn_open_media.click()
+        # Тап по обложке / карточке открывает плеер
+        tap_p = QMouseEvent(QEvent.MouseButtonPress, QPointF(150, 150), QPointF(150, 150), Qt.LeftButton, Qt.LeftButton, Qt.NoModifier)
+        tap_r = QMouseEvent(QEvent.MouseButtonRelease, QPointF(150, 150), QPointF(150, 150), Qt.LeftButton, Qt.NoButton, Qt.NoModifier)
+        view.now_playing_card.mousePressEvent(tap_p)
+        view.now_playing_card.mouseReleaseEvent(tap_r)
         assert open_apps == ["music"]
     finally:
         bus.media_action_requested.disconnect(on_media)
@@ -244,3 +258,164 @@ def test_main_window_dashboard_toggle_and_cleanup(qapp):
         finally:
             win.close()
             assert win.page_dashboard._is_cleaned_up is True
+
+
+@pytest.mark.unit
+def test_extract_cover_palette_hsv_and_fallback(qapp):
+    # Null pixmap -> fallback
+    null_pal = extract_cover_palette(QPixmap())
+    assert null_pal.is_fallback is True
+    assert null_pal == default_cover_palette()
+
+    # Pure grayscale -> fallback
+    gray_img = QImage(32, 32, QImage.Format_ARGB32)
+    gray_img.fill(QColor(120, 120, 120))
+    gray_pal = extract_cover_palette(QPixmap.fromImage(gray_img))
+    assert gray_pal.is_fallback is True
+
+    # Vivid orange/coral cover -> chromatic palette with dark contrast icon
+    vivid_img = QImage(48, 48, QImage.Format_ARGB32)
+    vivid_img.fill(QColor(255, 190, 40))
+    pal = extract_cover_palette(QPixmap.fromImage(vivid_img))
+    assert pal.is_fallback is False
+    _, s_bg, v_bg, _ = pal.bg_start.getHsvF()
+    assert 0.34 <= s_bg <= 0.56
+    assert 0.15 <= v_bg <= 0.25
+    _, s_acc, v_acc, _ = pal.accent.getHsvF()
+    assert 0.64 <= s_acc <= 0.86
+    assert 0.79 <= v_acc <= 0.93
+    assert pal.accent_icon.name().lower() == "#12141a"
+
+
+@pytest.mark.unit
+def test_now_playing_card_5_buttons_seek_volume_and_cleanup(qapp):
+    import base64
+
+    # Создаём PNG-обложку в base64
+    img = QImage(64, 64, QImage.Format_ARGB32)
+    img.fill(QColor(30, 120, 240))
+    ba = QByteArray()
+    buf = QBuffer(ba)
+    buf.open(QIODevice.WriteOnly)
+    img.save(buf, "PNG")
+    thumb_b64 = base64.b64encode(bytes(ba)).decode("ascii")
+
+    view = DashboardView()
+    card = view.now_playing_card
+    seeks = []
+    audio_cmds = []
+    media_acts = []
+    on_seek = lambda pos: seeks.append(pos)  # noqa: E731
+    on_audio = lambda cmd: audio_cmds.append(cmd)  # noqa: E731
+    on_media = lambda act: media_acts.append(act)  # noqa: E731
+
+    bus.media_seek_requested.connect(on_seek)
+    bus.audio_command_requested.connect(on_audio)
+    bus.media_action_requested.connect(on_media)
+    try:
+        assert card.lbl_cover.size() == QSize(300, 300)
+        assert card.btn_play_pause.size() == QSize(88, 76)
+        assert card.btn_prev.size() == QSize(92, 76)
+        assert card.btn_next.size() == QSize(92, 76)
+        assert card.lbl_source.height() == 36
+        assert card.btn_audio_output.height() == 36
+        assert card.progress_bar.focusPolicy() == Qt.NoFocus
+        assert card.volume_slider.focusPolicy() == Qt.NoFocus
+
+        assert not hasattr(card, "btn_shuffle")
+        assert not hasattr(card, "btn_repeat")
+        assert card.btn_prev.width() >= 88 and card.btn_prev.height() >= 76
+        assert card.btn_play_pause.width() >= 88 and card.btn_play_pause.height() >= 76
+        assert card.btn_next.width() >= 88 and card.btn_next.height() >= 76
+
+        # Проверяем 5 кнопок: при can_like=False -> opacity 0.25
+        bus.media_state_changed.emit({
+            "title": "Blue Horizon",
+            "artist": "Artist",
+            "source_app": "ru.yandex.desktop.music",
+            "is_playing": True,
+            "thumbnail_b64": thumb_b64,
+            "position_ms": 30000,
+            "duration_ms": 120000,
+            "can_seek": True,
+            "can_like": False,
+        })
+        assert not card.lbl_cover.pixmap().isNull()
+        assert card._progress_timer.isActive()
+        for b in (card.btn_dislike, card.btn_like):
+            eff = b.graphicsEffect()
+            assert isinstance(eff, QGraphicsOpacityEffect)
+            assert eff.opacity() == pytest.approx(0.25)
+            assert not b.isEnabled()
+
+        # Включаем like/dislike capabilities
+        bus.media_state_changed.emit({
+            "title": "Blue Horizon",
+            "artist": "Artist",
+            "source_app": "ru.yandex.desktop.music",
+            "is_playing": True,
+            "thumbnail_b64": thumb_b64,
+            "position_ms": 30000,
+            "duration_ms": 120000,
+            "can_seek": True,
+            "can_like": True,
+            "like_state": "like",
+        })
+        for b in (card.btn_dislike, card.btn_like):
+            assert b.graphicsEffect().opacity() == pytest.approx(1.0)
+            assert b.isEnabled()
+        assert card.btn_like._active is True
+
+        card.btn_dislike.click()
+        card.btn_prev.click()
+        card.btn_play_pause.click()
+        card.btn_next.click()
+        card.btn_like.click()
+        assert media_acts == ["dislike", "prev", "toggle_play", "next", "like"]
+
+        # Интерактивный seek на progress_bar + event.accept()
+        card.progress_bar.resize(300, 30)
+        p_ev = QMouseEvent(QEvent.MouseButtonPress, QPointF(150, 15), QPointF(150, 15), Qt.LeftButton, Qt.LeftButton, Qt.NoModifier)
+        card.progress_bar.mousePressEvent(p_ev)
+        assert p_ev.isAccepted()
+        r_ev = QMouseEvent(QEvent.MouseButtonRelease, QPointF(150, 15), QPointF(150, 15), Qt.LeftButton, Qt.NoButton, Qt.NoModifier)
+        card.progress_bar.mouseReleaseEvent(r_ev)
+        assert r_ev.isAccepted()
+        assert len(seeks) == 1
+        assert 55000 <= seeks[0] <= 65000
+
+        # Нижний слайдер громкости: защита от джиттера при драге + media_session команды
+        card.volume_slider.resize(220, 44)
+        vp = QMouseEvent(QEvent.MouseButtonPress, QPointF(110, 22), QPointF(110, 22), Qt.LeftButton, Qt.LeftButton, Qt.NoModifier)
+        card.volume_slider.mousePressEvent(vp)
+        assert vp.isAccepted()
+        assert card.volume_slider._is_dragging is True
+
+        # Входящее обновление во время драга должно игнорироваться
+        prev_level = card.volume_slider._level
+        bus.media_session_volume_changed.emit(0.10, True)
+        assert card.volume_slider._level == pytest.approx(prev_level)
+
+        vr = QMouseEvent(QEvent.MouseButtonRelease, QPointF(110, 22), QPointF(110, 22), Qt.LeftButton, Qt.NoButton, Qt.NoModifier)
+        card.volume_slider.mouseReleaseEvent(vr)
+        assert vr.isAccepted()
+        assert card.volume_slider._is_dragging is False
+
+        card.btn_vol_mute.click()
+        assert any(
+            c.get("target") == "media_session" and c.get("command") == "toggle_mute"
+            for c in audio_cmds
+        )
+        assert any(
+            c.get("target") == "media_session" and c.get("command") == "set_volume"
+            for c in audio_cmds
+        )
+
+        # cleanup останавливает таймер и анимацию
+        view.cleanup()
+        assert not card._progress_timer.isActive()
+    finally:
+        bus.media_seek_requested.disconnect(on_seek)
+        bus.audio_command_requested.disconnect(on_audio)
+        bus.media_action_requested.disconnect(on_media)
+        view.cleanup()

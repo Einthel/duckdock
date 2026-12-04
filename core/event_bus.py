@@ -47,11 +47,14 @@ class EventBus(QObject):
 
     # Медиаплеер и Universal Media / SMTC Hub
     media_state_changed = Signal(dict)       # {"title": str, "artist": str, "is_playing": bool, ...}
-    media_action_requested = Signal(str)     # "toggle_play", "next", "prev"
+    media_action_requested = Signal(str)     # "toggle_play", "next", "prev", "toggle_shuffle", "cycle_repeat"
+    media_seek_requested = Signal(int)       # position_ms
+    media_session_volume_changed = Signal(float, bool)  # level (0.0-1.0), is_muted
     media_sessions_updated = Signal(list)    # list[SmtcSessionInfo]
     media_source_selected = Signal(str)      # "auto" | "embedded" | "smtc:<session_id>"
     media_refresh_requested = Signal()       # запрос актуального состояния трека и списка SMTC-сессий
     media_auth_updated = Signal()            # обновление сессии/cookies в WebProfileManager
+    media_secrets_updated = Signal()         # обновление защищённых токенов (без передачи секрета в payload)
 
     # Макро-колодка DuckDeck (Спринт 6)
     deck_notification = Signal(str)  # трансляция сообщений в тикер панели

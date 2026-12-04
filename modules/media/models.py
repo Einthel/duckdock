@@ -16,6 +16,15 @@ class MediaTrackState(BaseModel):
     source_kind: Literal["embedded", "smtc"] = "smtc"
     is_playing: bool = False
     thumbnail_b64: Optional[str] = None
+    position_ms: int = 0
+    duration_ms: int = 0
+    shuffle_active: Optional[bool] = None
+    repeat_mode: Literal["none", "track", "list"] = "none"
+    like_state: Literal["none", "like", "dislike"] = "none"
+    can_seek: bool = False
+    can_shuffle: bool = False
+    can_repeat: bool = False
+    can_like: bool = False
 
 
 class SmtcSessionInfo(BaseModel):

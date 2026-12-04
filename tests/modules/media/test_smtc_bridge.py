@@ -189,7 +189,7 @@ def test_anti_echo_guard_filters_own_pid_children_and_markers(qapp):
 def test_thumbnail_resize_and_lru_cache(qapp):
     """Обложки сжимаются до <=128x128 px без Pillow и кэшируются с LRU-лимитом 32."""
     bridge = SmtcBridge()
-    big_png = _make_png_bytes(320, 200)
+    big_png = _make_png_bytes(640, 400)
 
     fake_reader_cls = MagicMock()
     fake_reader_cls.from_buffer.side_effect = lambda buf: SimpleNamespace(
@@ -235,13 +235,13 @@ def test_thumbnail_resize_and_lru_cache(qapp):
 
         encoded = asyncio.run(run_cache_test())
 
-    # Проверяем размер сжатого изображения <= 128x128
+    # Проверяем размер сжатого изображения <= 512x512
     decoded_img = QImage()
     assert decoded_img.loadFromData(base64.b64decode(encoded))
     assert decoded_img.width() <= MAX_THUMBNAIL_SIZE
     assert decoded_img.height() <= MAX_THUMBNAIL_SIZE
-    assert decoded_img.width() == 128
-    assert decoded_img.height() == 80  # Сохранена пропорция 320:200
+    assert decoded_img.width() == 512
+    assert decoded_img.height() == 320  # Сохранена пропорция 640:400
 
     # Проверяем LRU-лимит 32 и вытеснение самого старого ключа
     assert len(bridge._thumbnail_cache) == THUMBNAIL_CACHE_LIMIT
@@ -401,3 +401,136 @@ def test_smtc_bridge_duplicate_app_ids_and_session_removal(qapp):
         bridge.cleanup()
         s1.remove_media_properties_changed.assert_called_once_with(101)
         s1.remove_playback_info_changed.assert_called_once_with(102)
+
+
+@pytest.mark.unit
+def test_media_track_state_new_fields_and_max_thumbnail_size():
+    """Проверка новых полей MediaTrackState и увеличения MAX_THUMBNAIL_SIZE до 512."""
+    assert MAX_THUMBNAIL_SIZE == 512
+
+    state = MediaTrackState()
+    assert state.position_ms == 0
+    assert state.duration_ms == 0
+    assert state.shuffle_active is None
+    assert state.repeat_mode == "none"
+    assert state.like_state == "none"
+    assert state.can_seek is False
+    assert state.can_shuffle is False
+    assert state.can_repeat is False
+    assert state.can_like is False
+
+
+@pytest.mark.unit
+def test_smtc_bridge_timeline_playback_info_seek_shuffle_repeat(qapp):
+    """Проверка чтения timeline/playback_info, подписки timeline_properties_changed и команд seek/shuffle/repeat."""
+    import datetime
+
+    session = _make_fake_session("Yandex.Music_abc!App", title="Track X", artist="Artist Y", playing=True)
+    session.add_timeline_properties_changed.return_value = 103
+
+    # Настраиваем timeline_properties (timedelta + недавний last_updated_time для экстраполяции)
+    last_upd = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(seconds=2)
+    timeline = SimpleNamespace(
+        start_time=datetime.timedelta(seconds=0),
+        end_time=datetime.timedelta(seconds=180),
+        position=datetime.timedelta(seconds=30),
+        last_updated_time=last_upd,
+    )
+    session.get_timeline_properties.return_value = timeline
+
+    # Настраиваем playback_info с controls, shuffle и repeat
+    controls = SimpleNamespace(
+        is_playback_position_enabled=True,
+        is_shuffle_enabled=True,
+        is_repeat_enabled=True,
+    )
+    session.get_playback_info.return_value = SimpleNamespace(
+        playback_status=_FakePlaybackStatus.PLAYING,
+        is_shuffle_active=False,
+        auto_repeat_mode=2,  # LIST
+        controls=controls,
+    )
+
+    session.try_change_playback_position_async = AsyncMock(return_value=True)
+    session.try_change_shuffle_active_async = AsyncMock(return_value=True)
+    session.try_change_auto_repeat_mode_async = AsyncMock(return_value=True)
+
+    manager = MagicMock()
+    manager.get_sessions.return_value = [session]
+    manager.get_current_session.return_value = session
+    manager.add_sessions_changed.return_value = 99
+
+    fake_session_manager = MagicMock()
+    fake_session_manager.request_async = AsyncMock(return_value=manager)
+
+    emitted_states: list[MediaTrackState] = []
+
+    with (
+        patch.object(smtc_bridge, "HAS_WINRT", True),
+        patch.object(smtc_bridge, "SessionManager", fake_session_manager),
+        patch.object(smtc_bridge, "PlaybackStatus", _FakePlaybackStatus),
+        patch.object(smtc_bridge, "MediaPlaybackAutoRepeatMode", None),
+    ):
+        bridge = SmtcBridge()
+        bridge.state_updated.connect(emitted_states.append)
+        bridge.start()
+
+        assert _wait_until(lambda: len(emitted_states) >= 1, qapp=qapp)
+        st = emitted_states[-1]
+        assert st.duration_ms == 180_000
+        # 30s + ~2s экстраполяции
+        assert 31_500 <= st.position_ms <= 34_000
+        assert st.shuffle_active is False
+        assert st.repeat_mode == "list"
+        assert st.can_seek is True
+        assert st.can_shuffle is True
+        assert st.can_repeat is True
+
+        # Событие timeline_properties_changed запускает обновление
+        prev_count = len(emitted_states)
+        timeline.position = datetime.timedelta(seconds=60)
+        timeline.last_updated_time = datetime.datetime.now(datetime.timezone.utc)
+        bridge._on_timeline_properties_changed(session, None)
+        assert _wait_until(lambda: len(emitted_states) > prev_count, qapp=qapp)
+        assert 60_000 <= emitted_states[-1].position_ms <= 62_000
+
+        # Команды seek, toggle_shuffle, cycle_repeat
+        bridge.seek(90_000)
+        bridge.send_action("toggle_shuffle")
+        bridge.send_action("cycle_repeat")
+        assert _wait_until(
+            lambda: session.try_change_playback_position_async.await_count == 1
+            and session.try_change_shuffle_active_async.await_count == 1
+            and session.try_change_auto_repeat_mode_async.await_count == 1
+        )
+        # 90_000 мс = 900_000_000 тиков (100 нс)
+        session.try_change_playback_position_async.assert_awaited_once_with(90_000 * 10_000)
+        session.try_change_shuffle_active_async.assert_awaited_once_with(True)
+        # LIST (2) -> TRACK (1)
+        session.try_change_auto_repeat_mode_async.assert_awaited_once_with(1)
+
+        # Проверка _timespan_to_ms для объекта с .duration (100-нс тики)
+        assert SmtcBridge._timespan_to_ms(SimpleNamespace(duration=45_000 * 10_000)) == 45_000
+
+        bridge.cleanup()
+        session.remove_timeline_properties_changed.assert_called_once_with(103)
+
+
+@pytest.mark.unit
+def test_winrt_import_does_not_require_windows_media_package():
+    """Отсутствие winrt.windows.media (MediaPlaybackAutoRepeatMode) не должно сбрасывать HAS_WINRT."""
+    import importlib
+    import sys
+
+    orig_media = sys.modules.get("winrt.windows.media")
+    sys.modules["winrt.windows.media"] = None  # type: ignore[assignment]
+    try:
+        reloaded = importlib.reload(smtc_bridge)
+        assert reloaded.MediaPlaybackAutoRepeatMode is None
+        assert reloaded.HAS_WINRT is True
+    finally:
+        if orig_media is None:
+            sys.modules.pop("winrt.windows.media", None)
+        else:
+            sys.modules["winrt.windows.media"] = orig_media
+        importlib.reload(smtc_bridge)

@@ -41,10 +41,21 @@
       "tab_index": 5,
       "auto_tile": true,
       "exe_path": "C:/Program Files/Hiddify/Hiddify.exe",
-      "icon_path": "D:/Projects_X/duckdock/resources/deck/icons/deck/HiddifyLogo.jpg",
+      "icon_path": "resources/deck/icons/deck/HiddifyLogo.jpg",
       "show_on_home": true,
       "pin_to_dock": false,
       "launch_on_click": true
+    },
+    {
+      "name": "wireguard",
+      "process_name": "wireguard.exe",
+      "tab_index": 6,
+      "auto_tile": true,
+      "exe_path": "C:/Program Files/WireGuard/wireguard.exe",
+      "icon_path": "resources/deck/icons/deck/wireguard.svg",
+      "show_on_home": true,
+      "pin_to_dock": false,
+      "launch_on_click": false
     }
   ],
   "media": {
@@ -52,6 +63,7 @@
     "adblock_enabled": true,
     "zoom_factor": 1.0,
     "user_agent_mode": "chrome",
+    "yandex_music_token": "",
     "services": [
       {
         "id": "youtube_music",
@@ -158,7 +170,7 @@
     "auto_hide_inactive_windows": true,
     "strip_window_decorations": true,
     "hidden_home_modules": [],
-    "wallpaper_path": "wallpapers/photo_2026-11-18_19-45-19_c704d978.jpg",
-    "home_icon_size": "compact"
+    "wallpaper_path": "wallpapers/gta6_wall_0e58ed7d.jpg",
+    "home_icon_size": "large"
   }
 }

@@ -54,8 +54,11 @@ Thumbs.db
 Desktop.ini
 .DS_Store
 
-# Local overrides
+# Local overrides & secrets
 .env
 local_config.json
 .serena/
 wallpapers/
+*.dpapi
+secrets.json
+.secrets/

@@ -14,18 +14,48 @@ from PySide6.QtWidgets import QWidget
 from core.settings_base import BaseSettingsTab
 
 
+def _resource_base_dirs() -> list[Path]:
+    """Возвращает базовые директории поиска относительных ресурсов (dev и frozen)."""
+    if getattr(sys, "frozen", False):
+        dirs: list[Path] = [Path(sys.executable).resolve().parent]
+        if hasattr(sys, "_MEIPASS"):
+            meipass_dir = Path(sys._MEIPASS)  # type: ignore[attr-defined]
+            if meipass_dir not in dirs:
+                dirs.append(meipass_dir)
+        return dirs
+    return [Path(__file__).resolve().parent.parent]
+
+
 def resolve_resource_path(rel_path: Optional[str]) -> Optional[str]:
-    """Разрешить относительный путь ресурса для dev-режима и frozen-сборки (sys._MEIPASS)."""
+    """Разрешить относительный путь ресурса для dev-режима и frozen-сборки."""
     if not rel_path:
         return None
     candidate = Path(rel_path)
     if candidate.is_absolute():
         return str(candidate)
-    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
-        base_dir = Path(sys._MEIPASS)  # type: ignore[attr-defined]
-    else:
-        base_dir = Path(__file__).resolve().parent.parent
-    return str(base_dir / candidate)
+    base_dirs = _resource_base_dirs()
+    for base_dir in base_dirs:
+        resolved = base_dir / candidate
+        if resolved.exists():
+            return str(resolved)
+    return str(base_dirs[-1] / candidate)
+
+
+def to_relative_resource_path(path_str: Optional[str]) -> Optional[str]:
+    """Преобразует путь внутри проекта/папки программы в относительный POSIX-путь."""
+    if not path_str:
+        return None
+    candidate = Path(path_str)
+    if not candidate.is_absolute():
+        return candidate.as_posix()
+    resolved_candidate = candidate.resolve()
+    for base_dir in _resource_base_dirs():
+        try:
+            rel = resolved_candidate.relative_to(base_dir.resolve())
+            return rel.as_posix()
+        except ValueError:
+            continue
+    return path_str
 
 
 @dataclass(frozen=True)

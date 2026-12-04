@@ -21,12 +21,16 @@ class FakeSmtcBridge(QObject):
         super().__init__(parent)
         self.selected_sessions: list[str] = []
         self.sent_actions: list[str] = []
+        self.seek_positions: list[int] = []
 
     def select_session(self, session_id: str) -> None:
         self.selected_sessions.append(session_id)
 
     def send_action(self, action: str) -> None:
         self.sent_actions.append(action)
+
+    def seek(self, position_ms: int) -> None:
+        self.seek_positions.append(position_ms)
 
 
 @pytest.mark.unit
@@ -244,3 +248,89 @@ def test_coordinator_cleanup_disconnects_all_signals(qapp):
                 sig.disconnect(slot)
             except Exception:
                 pass
+
+
+@pytest.mark.unit
+def test_coordinator_routes_seek_and_emits_extended_fields(qapp):
+    """Проверка трансляции новых полей MediaTrackState и маршрутизации media_seek_requested."""
+    bridge = FakeSmtcBridge()
+    coordinator = MediaCoordinator(smtc_bridge=bridge, embedded_action_handler=MagicMock())
+    emitted: list[dict] = []
+    def _on_state(item):
+        emitted.append(item)
+
+    bus.media_state_changed.connect(_on_state)
+
+    try:
+        coordinator.update_smtc_state(
+            MediaTrackState(
+                title="Song",
+                artist="Artist",
+                source_app="Yandex Music",
+                source_kind="smtc",
+                is_playing=True,
+                position_ms=12_000,
+                duration_ms=200_000,
+                shuffle_active=True,
+                repeat_mode="track",
+                like_state="like",
+                can_seek=True,
+                can_shuffle=True,
+                can_repeat=True,
+                can_like=True,
+            )
+        )
+        assert len(emitted) == 1
+        p = emitted[-1]
+        assert p["position_ms"] == 12_000
+        assert p["duration_ms"] == 200_000
+        assert p["shuffle_active"] is True
+        assert p["repeat_mode"] == "track"
+        assert p["like_state"] == "like"
+        assert p["can_seek"] is True
+        assert p["can_shuffle"] is True
+        assert p["can_repeat"] is True
+        assert p["can_like"] is True
+
+        # Изменение позиции вызывает новый emit
+        coordinator.update_smtc_state(
+            MediaTrackState(
+                title="Song",
+                artist="Artist",
+                source_app="Yandex Music",
+                source_kind="smtc",
+                is_playing=True,
+                position_ms=15_000,
+                duration_ms=200_000,
+                shuffle_active=True,
+                repeat_mode="track",
+                like_state="like",
+                can_seek=True,
+                can_shuffle=True,
+                can_repeat=True,
+                can_like=True,
+            )
+        )
+        assert len(emitted) == 2
+        assert emitted[-1]["position_ms"] == 15_000
+
+        # Seek маршрутизируется в SmtcBridge при активном smtc
+        bus.media_seek_requested.emit(45_000)
+        assert bridge.seek_positions == [45_000]
+
+        # При активном embedded seek в SmtcBridge не уходит
+        coordinator.update_embedded_state({"title": "YT", "is_playing": True})
+        bus.media_seek_requested.emit(10_000)
+        assert bridge.seek_positions == [45_000]
+
+        # После cleanup seek больше не маршрутизируется
+        coordinator.select_source("smtc:Yandex")
+        coordinator.cleanup()
+        bus.media_seek_requested.emit(77_000)
+        assert bridge.seek_positions == [45_000]
+    finally:
+        try:
+            bus.media_state_changed.disconnect(_on_state)
+        except Exception:
+            pass
+        coordinator.cleanup()

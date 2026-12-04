@@ -29,6 +29,13 @@ from PySide6.QtWidgets import (
 )
 
 from core.event_bus import bus
+from core.secret_store import (
+    YANDEX_MUSIC_TOKEN_KEY,
+    delete_secret,
+    has_secret,
+    migrate_yandex_token_from_config,
+    save_secret,
+)
 from core.theme import DARK_DIALOG_QSS
 from core.window_theme import apply_immersive_dark_titlebar
 from core.i18n import t
@@ -196,10 +203,12 @@ class MediaSettingsTab(BaseSettingsTab):
         self,
         config: Optional[AppConfig] = None,
         config_path: Optional[Path | str] = None,
+        secrets_path: Optional[Path | str] = None,
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(parent)
         self._config_path = config_path
+        self._secrets_path = secrets_path
         self._config = config if config is not None else load_config(config_path)
         self._dirty: bool = False
         self._is_loading: bool = False
@@ -343,6 +352,34 @@ class MediaSettingsTab(BaseSettingsTab):
         svc_vbox.addLayout(svc_ctrl_row)
         main_layout.addWidget(self.grp_services)
 
+        # 4. Интеграция с Яндекс.Музыкой (write-only OAuth-токен в Windows DPAPI)
+        self.grp_yandex = QGroupBox(container)
+        ym_vbox = QVBoxLayout(self.grp_yandex)
+
+        ym_status_row = QHBoxLayout()
+        self.lbl_yandex_status = QLabel(self.grp_yandex)
+        self.btn_delete_yandex_token = QPushButton(self.grp_yandex)
+        self.btn_delete_yandex_token.setProperty("class", "center-action-btn")
+        self.btn_delete_yandex_token.clicked.connect(self._on_delete_yandex_token)
+        ym_status_row.addWidget(self.lbl_yandex_status, 1)
+        ym_status_row.addWidget(self.btn_delete_yandex_token)
+        ym_vbox.addLayout(ym_status_row)
+
+        ym_row = QHBoxLayout()
+        self.lbl_yandex_token = QLabel(self.grp_yandex)
+        self.edt_yandex_token = QLineEdit(self.grp_yandex)
+        self.edt_yandex_token.setEchoMode(QLineEdit.EchoMode.Password)
+        self.edt_yandex_token.textChanged.connect(self._mark_dirty)
+
+        ym_row.addWidget(self.lbl_yandex_token)
+        ym_row.addWidget(self.edt_yandex_token, 1)
+        ym_vbox.addLayout(ym_row)
+
+        self.lbl_yandex_hint = QLabel(self.grp_yandex)
+        self.lbl_yandex_hint.setWordWrap(True)
+        ym_vbox.addWidget(self.lbl_yandex_hint)
+        main_layout.addWidget(self.grp_yandex)
+
         main_layout.addStretch(1)
         disable_wheel_on_inputs(container)
 
@@ -356,6 +393,10 @@ class MediaSettingsTab(BaseSettingsTab):
             self.sld_zoom.setValue(int(round(cfg.zoom_factor * 100)))
             self.lbl_zoom_val.setText(f"{self.sld_zoom.value()}%")
             self.chk_adblock.setChecked(cfg.adblock_enabled)
+            self.edt_yandex_token.clear()
+            if (cfg.yandex_music_token or "").strip():
+                migrate_yandex_token_from_config(self._config_path, self._secrets_path)
+            self._refresh_yandex_token_status()
 
             self.tbl_services.setRowCount(0)
             for svc in cfg.services:
@@ -465,6 +506,26 @@ class MediaSettingsTab(BaseSettingsTab):
         self.refresh_account_statuses()
         bus.media_auth_updated.emit()
 
+    def _refresh_yandex_token_status(self) -> None:
+        is_set = has_secret(YANDEX_MUSIC_TOKEN_KEY, secrets_path=self._secrets_path)
+        if is_set:
+            self.lbl_yandex_status.setText(t("settings.center.media.yandex_token_status_set"))
+            self.lbl_yandex_status.setStyleSheet("color: #4ade80; font-weight: bold;")
+        else:
+            self.lbl_yandex_status.setText(t("settings.center.media.yandex_token_status_empty"))
+            self.lbl_yandex_status.setStyleSheet("color: #94a3b8;")
+        self.btn_delete_yandex_token.setEnabled(is_set)
+
+    def _on_delete_yandex_token(self) -> None:
+        delete_secret(YANDEX_MUSIC_TOKEN_KEY, secrets_path=self._secrets_path)
+        self._is_loading = True
+        try:
+            self.edt_yandex_token.clear()
+        finally:
+            self._is_loading = False
+        self._refresh_yandex_token_status()
+        bus.media_secrets_updated.emit()
+
     def _on_zoom_changed(self, value: int) -> None:
         self.lbl_zoom_val.setText(f"{value}%")
         self._mark_dirty()
@@ -512,6 +573,7 @@ class MediaSettingsTab(BaseSettingsTab):
         ua_mode = str(self.cmb_user_agent.currentData() or "chrome")
         zoom_factor = round(self.sld_zoom.value() / 100.0, 2)
         adblock_enabled = self.chk_adblock.isChecked()
+        new_yandex_token = self.edt_yandex_token.text().strip()
         services = self._collect_services()
 
         cfg.media = MediaConfig(
@@ -519,11 +581,23 @@ class MediaSettingsTab(BaseSettingsTab):
             adblock_enabled=adblock_enabled,
             zoom_factor=zoom_factor,
             user_agent_mode="firefox" if ua_mode == "firefox" else "chrome",
+            yandex_music_token="",
             services=services or cfg.media.services,
         )
         if not save_config(cfg, self._config_path):
             return False
         self._config = cfg
+
+        if new_yandex_token:
+            if not save_secret(YANDEX_MUSIC_TOKEN_KEY, new_yandex_token, secrets_path=self._secrets_path):
+                return False
+            self._is_loading = True
+            try:
+                self.edt_yandex_token.clear()
+            finally:
+                self._is_loading = False
+            self._refresh_yandex_token_status()
+            bus.media_secrets_updated.emit()
 
         profile_mgr = WebProfileManager.get_instance()
         profile_mgr.set_adblock_enabled(cfg.media.adblock_enabled)
@@ -570,6 +644,13 @@ class MediaSettingsTab(BaseSettingsTab):
         ])
         self.btn_add_service.setText(t("settings.center.media.add_service"))
         self.btn_remove_service.setText(t("settings.center.media.remove_service"))
+
+        self.grp_yandex.setTitle(t("settings.center.media.grp_yandex_music"))
+        self.lbl_yandex_token.setText(t("settings.center.media.yandex_token_label"))
+        self.edt_yandex_token.setPlaceholderText(t("settings.center.media.yandex_token_placeholder"))
+        self.btn_delete_yandex_token.setText(t("settings.center.media.yandex_token_delete"))
+        self._refresh_yandex_token_status()
+        self.lbl_yandex_hint.setText(t("settings.center.media.yandex_token_hint"))
 
 
 __all__ = ["MediaSettingsTab", "MediaOAuthDialog"]

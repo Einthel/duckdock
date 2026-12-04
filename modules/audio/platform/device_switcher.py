@@ -47,6 +47,16 @@ DEVICE_STATE_ACTIVE = 1
 RENDER_DEVICE_PREFIX = "{0.0.0.00000000}."
 CAPTURE_DEVICE_PREFIX = "{0.0.1.00000000}."
 
+# Синонимы целевых ключевых слов (RU/EN) для циклического переключения устройств
+_DEVICE_TARGET_ALIASES: dict[str, tuple[str, ...]] = {
+    "наушники": ("наушники", "headphone", "headphones", "headset", "earphone", "earphones", "airpods"),
+    "headphones": ("headphones", "headphone", "headset", "earphone", "earphones", "наушники", "airpods"),
+    "headset": ("headset", "headphone", "headphones", "earphone", "earphones", "наушники", "airpods"),
+    "динамики": ("динамики", "speaker", "speakers", "колонки"),
+    "speakers": ("speakers", "speaker", "динамики", "колонки"),
+    "колонки": ("колонки", "динамики", "speaker", "speakers"),
+}
+
 
 if PYCAW_AVAILABLE:
     class IPolicyConfig(IUnknown):
@@ -289,13 +299,28 @@ def toggle_audio_device(targets: Optional[List[str]] = None) -> Optional[AudioDe
     candidate_devices: List[AudioDeviceInfo] = []
     if targets:
         for t in targets:
-            t_lower = t.lower()
+            t_lower = (t or "").strip().lower()
+            if not t_lower:
+                continue
             matched = [d for d in devices if t_lower in d.name.lower()]
+            if not matched and t_lower in _DEVICE_TARGET_ALIASES:
+                aliases = _DEVICE_TARGET_ALIASES[t_lower]
+                matched = [
+                    d for d in devices
+                    if any(alias in d.name.lower() for alias in aliases)
+                ]
             for m in matched:
                 if m not in candidate_devices:
                     candidate_devices.append(m)
 
-    if not candidate_devices:
+    # Защита от залипания на одном устройстве: если цели не найдены или совпал только
+    # текущий активный выход (например, из-за локализации имени второго устройства),
+    # переключаемся между всеми активными устройствами.
+    if not candidate_devices or (
+        len(candidate_devices) == 1
+        and candidate_devices[0].id == current_id
+        and len(devices) >= 2
+    ):
         candidate_devices = devices
 
     # Находим индекс текущего устройства среди кандидатов

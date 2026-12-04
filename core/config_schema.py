@@ -108,6 +108,7 @@ class MediaConfig(BaseModel):
     adblock_enabled: bool = Field(default=True, description="Включен ли AdBlockInterceptor")
     zoom_factor: float = Field(default=1.0, ge=0.5, le=2.0, description="Масштаб веб-страниц (0.5 - 2.0)")
     user_agent_mode: Literal["chrome", "firefox"] = Field(default="chrome", description="Режим User-Agent")
+    yandex_music_token: str = Field(default="", description="OAuth-токен Яндекс.Музыки")
     services: List[MediaServiceConfig] = Field(default_factory=_default_media_services)
 
 

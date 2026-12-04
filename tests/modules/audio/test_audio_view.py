@@ -297,3 +297,136 @@ def test_audio_view_filters_hidden_processes_on_config_update(qapp):
     finally:
         tab.cleanup()
         tab.close()
+
+
+@pytest.mark.unit
+def test_audio_view_media_session_commands_and_fallback(qapp):
+    """Проверка target='media_session': нечеткий матчинг source_app, команды и фоллбек на master."""
+    mock_sessions = [
+        AudioSessionInfo(
+            pid=501,
+            name="Yandex Music",
+            process_name="Yandex Music.exe",
+            volume=0.65,
+            is_muted=False,
+        ),
+        AudioSessionInfo(
+            pid=502,
+            name="Spotify",
+            process_name="Spotify.exe",
+            volume=0.40,
+            is_muted=True,
+        ),
+    ]
+
+    emitted_vol: list[tuple[float, bool]] = []
+    bus.media_session_volume_changed.connect(lambda v, m: emitted_vol.append((v, m)))
+
+    with patch("modules.audio.view.AudioManager") as MockManager:
+        mock_mgr = MockManager.return_value
+        mock_mgr.get_master_volume.return_value = 0.85
+        mock_mgr.is_master_muted.return_value = False
+        mock_mgr.get_master_device_name.return_value = "Speakers"
+        mock_mgr.get_sessions.return_value = mock_sessions
+        mock_mgr.toggle_session_mute.return_value = True
+        mock_mgr.toggle_master_mute.return_value = True
+
+        view = AudioMixerView()
+        try:
+            # 1. get_volume с нечетким матчингом кириллицы ("Яндекс Музыка" -> "Yandex Music.exe")
+            res1: dict = {}
+            bus.audio_command_requested.emit(
+                {"target": "media_session", "command": "get_volume", "source_app": "Яндекс Музыка", "result": res1}
+            )
+            assert res1["ok"] is True
+            assert res1["fallback"] is False
+            assert res1["percent"] == 65
+            assert res1["is_muted"] is False
+            assert emitted_vol[-1] == (0.65, False)
+
+            # 2. set_volume без result (как от UI слайдера) для Spotify
+            bus.audio_command_requested.emit(
+                {"target": "media_session", "command": "set_volume", "source_app": "Spotify", "level": 0.5}
+            )
+            mock_mgr.set_session_volume.assert_called_once_with(502, 0.5)
+            assert emitted_vol[-1] == (0.5, True)
+
+            # 3. toggle_mute для найденной сессии
+            res3: dict = {}
+            bus.audio_command_requested.emit(
+                {"target": "media_session", "command": "toggle_mute", "source_app": "Yandex.Music", "result": res3}
+            )
+            mock_mgr.toggle_session_mute.assert_called_once_with(501)
+            assert res3["ok"] is True
+            assert res3["fallback"] is False
+            assert res3["is_muted"] is True
+
+            # 4. Фоллбек на master, если сессия не найдена
+            res4: dict = {}
+            bus.audio_command_requested.emit(
+                {"target": "media_session", "command": "set_volume", "source_app": "UnknownPlayer", "level": 0.3, "result": res4}
+            )
+            mock_mgr.set_master_volume.assert_called_once_with(0.3)
+            assert res4["ok"] is True
+            assert res4["fallback"] is True
+            assert res4["percent"] == 30
+            assert emitted_vol[-1] == (0.3, False)
+
+            # 5. Матчинг AUMID/desktop source_app ("ru.yandex.desktop.music" -> "Yandex Music.exe")
+            res5: dict = {}
+            bus.audio_command_requested.emit(
+                {"target": "media_session", "command": "get_volume", "source_app": "ru.yandex.desktop.music", "result": res5}
+            )
+            assert res5["ok"] is True
+            assert res5["fallback"] is False
+            assert res5["percent"] == 65
+            assert res5["is_muted"] is False
+        finally:
+            view.cleanup()
+            view.deleteLater()
+
+
+@pytest.mark.gui
+def test_audio_view_command_toggle_device_uses_quick_toggle_ids(qapp):
+    """Регрессия: команда toggle_device без devices использует quick_toggle_device_ids в обе стороны."""
+    from modules.audio.models import AudioDeviceInfo
+
+    dev_head = AudioDeviceInfo(id="{head}", name="Headset Earphone (G435)", is_default=False)
+    dev_spk = AudioDeviceInfo(id="{spk}", name="Динамики (Creative Stage SE)", is_default=True)
+    dev_hdmi = AudioDeviceInfo(id="{hdmi}", name="Monitor HDMI", is_default=False)
+
+    with patch("modules.audio.view.AudioManager") as MockManager:
+        mock_mgr = MockManager.return_value
+        mock_mgr.get_master_volume.return_value = 0.5
+        mock_mgr.is_master_muted.return_value = False
+        mock_mgr.get_master_device_name.return_value = dev_spk.name
+        mock_mgr.get_sessions.return_value = []
+        mock_mgr.get_playback_devices.return_value = [dev_head, dev_spk, dev_hdmi]
+        mock_mgr.set_default_playback_device.return_value = True
+
+        view = AudioMixerView()
+        try:
+            view._audio_config.quick_toggle_device_ids = [dev_head.id, dev_spk.id]
+
+            # 1. Текущее устройство Динамики -> переключает на Наушники
+            res1: dict = {}
+            bus.audio_command_requested.emit(
+                {"target": "device", "command": "toggle_device", "result": res1}
+            )
+            mock_mgr.set_default_playback_device.assert_called_with(dev_head.id)
+            assert res1["ok"] is True
+            assert res1["device_name"] == dev_head.name
+
+            # 2. Текущее устройство Наушники -> переключает обратно на Динамики
+            dev_head.is_default = True
+            dev_spk.is_default = False
+            res2: dict = {}
+            bus.audio_command_requested.emit(
+                {"target": "device", "command": "toggle_device", "result": res2}
+            )
+            mock_mgr.set_default_playback_device.assert_called_with(dev_spk.id)
+            assert res2["ok"] is True
+            assert res2["device_name"] == dev_spk.name
+        finally:
+            view.cleanup()
+            view.deleteLater()

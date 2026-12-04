@@ -5,6 +5,32 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.3] - 2026-12-04
+
+### Added
+
+- **Адаптивная музыкальная карточка `NowPlayingCard` и интеграция с Яндекс.Музыкой (`.md/duck_yamu.md`)**:
+  - **Расширение SMTC и шины (`modules/media/models.py`, `modules/media/smtc_bridge.py`, `core/event_bus.py`, `modules/media/coordinator.py`)**:
+    - В `MediaTrackState` добавлены поля `position_ms`, `duration_ms`, `shuffle_active`, `repeat_mode`, `like_state`, `can_seek`, `can_shuffle`, `can_repeat`, `can_like`.
+    - В `SmtcBridge` увеличено разрешение обложек `MAX_THUMBNAIL_SIZE = 512`, добавлены чтение `timeline_properties` и `playback_info`, подписка на `timeline_properties_changed`, команды `seek(position_ms)`, `toggle_shuffle` и `cycle_repeat`.
+    - В `EventBus` добавлены сигналы `media_seek_requested(int)`, `media_session_volume_changed(float, bool)` и `media_secrets_updated()`.
+  - **Per-App громкость музыки (`modules/audio/view.py`)**:
+    - В `AudioMixerView._on_audio_command_requested` добавлена обработка `target == "media_session"` (`set_volume`, `toggle_mute`, `get_volume`) с нечётким матчингом по `source_app` / `app_id` и `_MEDIA_APP_ALIASES` (включая `ruyandexdesktopmusic`), публикацией `bus.media_session_volume_changed` и fallback на `master`.
+  - **Адаптивная палитра и редизайн `NowPlayingCard` (`core/color_utils.py`, `ui/dashboard_view.py`, `core/theme.py`)**:
+    - Создан модуль `core/color_utils.py` (`CoverPalette`, `extract_cover_palette()`, `default_cover_palette()`) для расчёта доминантного тёмного градиента и акцентной кнопки из `QPixmap` (`24×24` в HSV).
+    - Карточка `NowPlayingCard` переработана 1-в-1: плавный градиент через `QVariantAnimation` (`280 ms`), верхняя панель капсул (`_SourceIconBadge`, `_AudioOutputIconButton`, кнопка открытия плеера), обложка `180×180 px`, интерактивный прогресс-бар `_MediaProgressBar` с перемоткой `seek`, 7-кнопочный транспорт (`dislike`, `shuffle`, `prev`, `play/pause`, `next`, `repeat`, `like`), нижний слайдер громкости `_MediaVolumeSlider` и `cleanup()`.
+    - В `locales/ru.json` и `locales/en.json` добавлены RU/EN ключи для новых элементов карточки и настроек Яндекс.Музыки со 100% паритетом.
+  - **Адаптер Яндекс.Музыки и DPAPI-хранилище секретов (`modules/media/yandex_service.py`, `core/secret_store.py`, `modules/media/settings_tab.py`)**:
+    - Создан `YandexMusicService` на базе `QThreadPool` / `QRunnable` с опциональным импортом `yandex-music` (`HAS_YANDEX_MUSIC`), `OrderedDict` LRU-кэшем `track_id`, кэшем лайков, debounce `300 ms` и авто-скипом при `dislike`; пакет `yandex-music>=2.2.0` добавлен в `requirements.txt` и `pyproject.toml`.
+    - Создано защищённое хранилище `core/secret_store.py` на базе Windows DPAPI (`%APPDATA%\DuckDock\secrets.dpapi`) и добавлена секция write-only настройки OAuth-токена в `MediaSettingsTab` с авто-миграцией из `config.json`.
+  - **Тестирование**: добавлены `tests/core/test_secret_store.py` и `tests/modules/media/test_yandex_service.py`, расширены `tests/modules/audio/test_audio_view.py`, `tests/modules/media/test_media_coordinator.py`, `tests/modules/media/test_smtc_bridge.py` и `tests/ui/test_dashboard_view.py` (**692 passed**, `ruff check .` = 0, `test_i18n_linter.py` = 6/6).
+
+### Fixed
+
+- **Залипание переключения аудиовыхода (`modules/audio/platform/device_switcher.py`, `modules/audio/view.py`)**:
+  - В `toggle_audio_device()` добавлен словарь двуязычных алиасов `_DEVICE_TARGET_ALIASES` (RU/EN: `"наушники"` ↔ `headset`/`headphone`/`earphone`, `"динамики"` ↔ `speaker`/`speakers`) и защита от залипания при совпадении только текущего активного устройства.
+  - В `AudioMixerView._on_audio_command_requested` добавлен приоритетный выбор `quick_toggle_device_ids` (через `_toggle_by_quick_ids()`) для команд `toggle_device` без явного фильтра устройств (например, с кнопки `DashboardView`).
+
 ## [0.7.2] - 2026-12-03
 
 ### Added

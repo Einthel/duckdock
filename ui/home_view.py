@@ -408,7 +408,7 @@ class HomeView(TouchModuleView):
                 self._glyph_for_tracked_app(app),
                 grad,
                 grad[0],
-                app.icon_path,
+                resolve_resource_path(app.icon_path),
             ))
         return items
 

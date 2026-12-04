@@ -3,6 +3,7 @@
 Оптимизирован для тач-управления на 7" экране (800x600 / 1024x600).
 Все элементы управления имеют Qt.NoFocus для сохранения фокуса на основном мониторе.
 """
+import re
 from typing import Dict, Optional
 
 from PySide6.QtWidgets import (
@@ -36,7 +37,7 @@ from core.theme import (
     apply_touch_scroll,
 )
 from core.ui_base import TouchModuleView
-from modules.audio.models import AudioSessionInfo
+from modules.audio.models import APP_FRIENDLY_NAMES, AudioSessionInfo
 from modules.audio.service import AudioManager
 from core.config_schema import AudioConfig, load_config
 from core.widgets.touch_slider import TouchSlider
@@ -574,17 +575,25 @@ class AudioMixerView(TouchModuleView):
         for card in self._session_cards.values():
             card.retranslate_ui()
 
+    def _toggle_by_quick_ids(self):
+        """Переключает устройство строго по quick_toggle_device_ids, если активно >= 2 кандидатов."""
+        quick_ids = self._audio_config.quick_toggle_device_ids
+        if not quick_ids:
+            return None
+        devices = self.audio_manager.get_playback_devices()
+        candidates = [d for d in devices if d.id in quick_ids]
+        if len(candidates) < 2:
+            return None
+        curr_idx = next((i for i, d in enumerate(candidates) if d.is_default), -1)
+        next_dev = candidates[(curr_idx + 1) % len(candidates)]
+        if self.audio_manager.set_default_playback_device(next_dev.id):
+            return next_dev
+        return None
+
     def _on_switch_device_clicked(self) -> None:
         """Переключение устройства воспроизведения между целевыми устройствами."""
-        quick_ids = self._audio_config.quick_toggle_device_ids
-        if quick_ids:
-            devices = self.audio_manager.get_playback_devices()
-            candidates = [d for d in devices if d.id in quick_ids]
-            if len(candidates) >= 2:
-                curr_idx = next((i for i, d in enumerate(candidates) if d.is_default), -1)
-                next_dev = candidates[(curr_idx + 1) % len(candidates)]
-                self.audio_manager.set_default_playback_device(next_dev.id)
-                return
+        if self._toggle_by_quick_ids() is not None:
+            return
         self.audio_manager.toggle_playback_device(["Наушники", "Динамики"])
 
     def _on_audio_config_updated(self, audio_data: dict) -> None:
@@ -624,6 +633,10 @@ class AudioMixerView(TouchModuleView):
                     result.update({"handled": True, "ok": False, "error": str(exc)})
             return
 
+        if target == "media_session":
+            self._handle_media_session_command(payload, cmd, result)
+            return
+
         if not isinstance(result, dict):
             return
 
@@ -648,8 +661,13 @@ class AudioMixerView(TouchModuleView):
                     ok = bool(dev_id and self.audio_manager.set_default_playback_device(dev_id))
                     result.update({"handled": True, "ok": ok})
                 else:
-                    devices = payload.get("devices") or ["Наушники", "Динамики"]
-                    dev = self.audio_manager.toggle_playback_device(devices)
+                    explicit_devices = payload.get("devices")
+                    dev = None
+                    if not explicit_devices:
+                        dev = self._toggle_by_quick_ids()
+                    if dev is None:
+                        devices = explicit_devices or ["Наушники", "Динамики"]
+                        dev = self.audio_manager.toggle_playback_device(devices)
                     result.update(
                         {
                             "handled": True,
@@ -683,6 +701,132 @@ class AudioMixerView(TouchModuleView):
                         result.update({"handled": True, "ok": True, "percent": int(round(new_vol * 100))})
         except Exception as exc:
             result.update({"handled": True, "ok": False, "error": str(exc)})
+
+    _MEDIA_APP_ALIASES: Dict[str, tuple[str, ...]] = {
+        "яндексмузыка": ("yandexmusic", "yandex"),
+        "yandexmusic": ("яндексмузыка",),
+        "ruyandexdesktopmusic": ("yandexmusic", "яндексмузыка"),
+        "яндексбраузер": ("yandexbrowser", "browser"),
+        "yandexbrowser": ("яндексбраузер", "browser"),
+    }
+
+    @staticmethod
+    def _normalize_app_token(raw: str) -> str:
+        """Нормализует имя процесса или приложения для нечеткого сопоставления."""
+        s = (raw or "").strip().lower()
+        if s.endswith(".exe"):
+            s = s[:-4]
+        return re.sub(r"[\s._-]+", "", s)
+
+    def _find_media_session(
+        self, source_app: str, app_id: str = ""
+    ) -> Optional[AudioSessionInfo]:
+        """Ищет активную аудиосессию по source_app/app_id с нечетким матчингом."""
+        queries: list[str] = []
+        for raw in (source_app, app_id):
+            if not raw:
+                continue
+            parts = [raw]
+            if "!" in raw:
+                parts.extend(raw.split("!"))
+            for part in parts:
+                norm = self._normalize_app_token(part)
+                if norm and norm not in queries:
+                    queries.append(norm)
+                    for alias in self._MEDIA_APP_ALIASES.get(norm, ()):
+                        if alias not in queries:
+                            queries.append(alias)
+
+        if not queries:
+            return None
+
+        sessions = [s for s in self.audio_manager.get_sessions() if s.pid]
+        if not sessions:
+            return None
+
+        def _session_tokens(s: AudioSessionInfo) -> list[str]:
+            tokens: list[str] = []
+            proc_low = (s.process_name or "").lower()
+            friendly = APP_FRIENDLY_NAMES.get(proc_low, "")
+            for candidate in (s.name, s.process_name, friendly):
+                norm = self._normalize_app_token(candidate)
+                if norm and norm not in tokens:
+                    tokens.append(norm)
+            return tokens
+
+        session_token_map = [(s, _session_tokens(s)) for s in sessions]
+
+        # 1. Точное совпадение нормализованных токенов
+        for q in queries:
+            for s, tokens in session_token_map:
+                if q in tokens:
+                    return s
+
+        # 2. Совпадение по подстроке (длина >= 3)
+        for q in queries:
+            if len(q) < 3:
+                continue
+            for s, tokens in session_token_map:
+                if any(q in tok or tok in q for tok in tokens if len(tok) >= 3):
+                    return s
+
+        return None
+
+    def _handle_media_session_command(
+        self,
+        payload: dict,
+        cmd: Optional[str],
+        result: Optional[dict],
+    ) -> None:
+        """Обрабатывает команды громкости медиа-сессии (set_volume, toggle_mute, get_volume)."""
+        try:
+            source_app = str(payload.get("source_app") or "")
+            app_id = str(payload.get("app_id") or "")
+            matched = self._find_media_session(source_app, app_id)
+            fallback = matched is None
+
+            if cmd == "get_volume":
+                if matched is not None:
+                    vol = float(matched.volume)
+                    is_muted = bool(matched.is_muted)
+                else:
+                    vol = float(self.audio_manager.get_master_volume())
+                    is_muted = bool(self.audio_manager.is_master_muted())
+            elif cmd == "set_volume":
+                vol = max(0.0, min(1.0, float(payload.get("level", 1.0))))
+                if matched is not None:
+                    self.audio_manager.set_session_volume(matched.pid, vol)
+                    is_muted = bool(matched.is_muted)
+                else:
+                    self.audio_manager.set_master_volume(vol)
+                    is_muted = bool(self.audio_manager.is_master_muted())
+            elif cmd == "toggle_mute":
+                if matched is not None:
+                    is_muted = bool(self.audio_manager.toggle_session_mute(matched.pid))
+                    vol = float(matched.volume)
+                else:
+                    is_muted = bool(self.audio_manager.toggle_master_mute())
+                    vol = float(self.audio_manager.get_master_volume())
+            else:
+                if isinstance(result, dict):
+                    result.update({"handled": False, "ok": False, "error": f"Unknown command: {cmd}"})
+                return
+
+            bus.media_session_volume_changed.emit(vol, is_muted)
+            if isinstance(result, dict):
+                result.update(
+                    {
+                        "handled": True,
+                        "ok": True,
+                        "level": vol,
+                        "percent": int(round(vol * 100)),
+                        "is_muted": is_muted,
+                        "fallback": fallback,
+                    }
+                )
+        except Exception as exc:
+            if isinstance(result, dict):
+                result.update({"handled": True, "ok": False, "error": str(exc)})
 
     def _subscribe_eventbus(self) -> None:
         """Безопасная подписка на сигналы EventBus."""

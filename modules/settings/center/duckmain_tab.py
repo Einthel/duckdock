@@ -39,6 +39,7 @@ from core.config_schema import (
 from core.event_bus import bus
 from core.i18n import t
 from core.module_registry import HOME_MODULES
+from core.module_registry import to_relative_resource_path
 from core.settings_base import BaseSettingsTab, disable_wheel_on_inputs
 
 logger = logging.getLogger(__name__)
@@ -391,12 +392,13 @@ class DuckMainSettingsTab(BaseSettingsTab):
         )
         if not file_path:
             return
+        normalized_path = to_relative_resource_path(file_path) or file_path
         self._is_loading = True
         try:
             name_item = self.tbl_tracked.item(row, 0)
             if name_item is not None:
-                name_item.setData(Qt.UserRole, file_path)
-                name_item.setToolTip(file_path)
+                name_item.setData(Qt.UserRole, normalized_path)
+                name_item.setToolTip(normalized_path)
         finally:
             self._is_loading = False
         self._mark_dirty()
