@@ -20,7 +20,7 @@
     <td width="50%" align="center">
       <b>🏠 1. Главный экран (DuckMain Home)</b><br/>
       <sub>Сетка 4×2 с векторными SVG-иконками, кастомными обоями и доком 104 px</sub><br/><br/>
-      <img src="docs/screenshots/07_duckmain_home.jpg" alt="Главный экран DuckMain" width="100%"/>
+      <img src="docs/screenshots/07_duckmain_home_v073.jpg" alt="Главный экран DuckMain" width="100%"/>
     </td>
     <td width="50%" align="center">
       <b>🎵 2. Плеер (MusicView — SMTC Now Playing)</b><br/>
@@ -49,7 +49,7 @@
     <td width="50%" align="center">
       <b>◫ 6. Двойной Сайдбар (Split-дашборд)</b><br/>
       <sub>Адаптивный плеер с градиентом из обложки, перемоткой, лайком Яндекс.Музыки, макросами 2×2 и телеметрией</sub><br/><br/>
-      <img src="docs/screenshots/12_dashboard_split.jpg" alt="Двойной Сайдбар (Split-дашборд)" width="100%"/>
+      <img src="docs/screenshots/12_dashboard_split_v073.jpg" alt="Двойной Сайдбар (Split-дашборд)" width="100%"/>
     </td>
   </tr>
   <tr>
