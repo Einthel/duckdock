@@ -1,6 +1,6 @@
 # План модернизации вкладки «Общие» Единого центра настроек (`GeneralSettingsTab`)
 
-> **Статус:** Утверждённый Actionable Roadmap (после архитектурного аудита)  
+> **Статус:** Завершён и архивирован (v0.7.4)  
 > **Целевой модуль:** `modules/settings/center/general_tab.py`  
 > **Затрагиваемые слои:** `core/` (`config_schema.py`, `autostart.py`, `dpi.py`, `event_bus.py`), `ui/` (`main_window.py`), `modules/settings/center/` (`general_tab.py`, `duckmain_tab.py`, `styles.py`), `modules/settings/widgets/`, `locales/` (`ru.json`, `en.json`), `tests/`  
 > **Компоновка:** Вариант A — «Двухколоночная приборная панель» (1120×800, минимум скролла)
@@ -58,11 +58,11 @@
 
 ### Этап 1. Конфигурация, рантайм-синхронизация и контракты
 
-- [ ] **1.1.** В `core/config_schema.py` добавить `StealthConfig.mouse_barrier_enabled: bool = Field(default=True)`, экспортировать `resolve_config_path` (алиас `_resolve_config_path`) в `__all__`. Поле `DisplayConfig.target_fps` оставить в модели для обратной совместимости старых `config.json`.
-- [ ] **1.2.** В `core/event_bus.py` добавить сигнал `dimmer_preview_requested = Signal(float)`. В `ui/main_window.py` (`__init__`, `_on_app_config_updated`, `_cleanup`) привязать `self.mouse_barrier.enable()` / `disable()` к `config.stealth.mouse_barrier_enabled` и подписать `dimmer_preview_requested` на `self.dimmer.set_dimmer_level(level, animated=True)`.
-- [ ] **1.3.** В `core/dpi.py` добавить helper `get_dpi_awareness_status() -> str` (без побочных эффектов, безопасно на не-Windows).
-- [ ] **1.4.** В `GeneralSettingsTab`: убрать `lbl_target_fps` / `spn_target_fps` (в `build_config()` передавать `target_fps=base.display.target_fps`); синхронизировать `chk_autostart` с `core.autostart.is_windows_autostart_enabled()` (на Windows); перенести редактирование `ui_shell_mode` и `ui_theme` в `GeneralSettingsTab` (с эмитом `bus.shell_mode_changed` / `bus.theme_changed` в `apply_changes()`), а из `DuckMainSettingsTab` убрать дублирующие контролы, сохраняя `base.ui_shell_mode` и `base.ui_theme`.
-- [ ] **1.5.** Обновить `locales/ru.json` и `locales/en.json` со 100% паритетом ключей под `settings.center.general` (не удаляя ключи, используемые в `duckmain_tab.py` и `audio/settings_tab.py`).
+- [x] **1.1.** В `core/config_schema.py` добавить `StealthConfig.mouse_barrier_enabled: bool = Field(default=True)`, экспортировать `resolve_config_path` (алиас `_resolve_config_path`) в `__all__`. Поле `DisplayConfig.target_fps` оставить в модели для обратной совместимости старых `config.json`.
+- [x] **1.2.** В `core/event_bus.py` добавить сигнал `dimmer_preview_requested = Signal(float)`. В `ui/main_window.py` (`__init__`, `_on_app_config_updated`, `_cleanup`) привязать `self.mouse_barrier.enable()` / `disable()` к `config.stealth.mouse_barrier_enabled` и подписать `dimmer_preview_requested` на `self.dimmer.set_dimmer_level(level, animated=True)`.
+- [x] **1.3.** В `core/dpi.py` добавить helper `get_dpi_awareness_status() -> str` (без побочных эффектов, безопасно на не-Windows).
+- [x] **1.4.** В `GeneralSettingsTab`: убрать `lbl_target_fps` / `spn_target_fps` (в `build_config()` передавать `target_fps=base.display.target_fps`); синхронизировать `chk_autostart` с `core.autostart.is_windows_autostart_enabled()` (на Windows); перенести редактирование `ui_shell_mode` и `ui_theme` в `GeneralSettingsTab` (с эмитом `bus.shell_mode_changed` / `bus.theme_changed` в `apply_changes()`), а из `DuckMainSettingsTab` убрать дублирующие контролы, сохраняя `base.ui_shell_mode` и `base.ui_theme`.
+- [x] **1.5.** Обновить `locales/ru.json` и `locales/en.json` со 100% паритетом ключей под `settings.center.general` (не удаляя ключи, используемые в `duckmain_tab.py` и `audio/settings_tab.py`).
 
 #### Запуск этапа 1:
 ```text
@@ -83,14 +83,14 @@
 
 ### Этап 2. Новая компоновка (Вариант A) и модернизация контролов
 
-- [ ] **2.1.** Перестроить `_init_ui()` в `modules/settings/center/general_tab.py` по двухколоночной сетке (Вариант A):
+- [x] **2.1.** Перестроить `_init_ui()` в `modules/settings/center/general_tab.py` по двухколоночной сетке (Вариант A):
   - Верхний ряд (`QHBoxLayout`, 1:1):
     - Левая карточка **`grp_system` («Система и внешний вид»)**: Язык (`cmb_language`), Автозагрузка Windows (`chk_autostart`), Режим оболочки (`cmb_shell_mode`), Тема оформления (`cmb_ui_theme`).
     - Правая карточка **`grp_dimmer` («Диммер экрана»)**: процентные `QSlider` (`0–95%`) + метка текущего `%` для `default_opacity` и `night_mode_opacity` (конвертация `int % <-> float`), шаг регулировки в `%` (`1%–50%`), кнопка `btn_test_dimmer` («Тест затемнения (2с)»).
   - Средний блок **`grp_display` («Целевой дисплей»)**: выбор экрана `cmb_screen_index`, кнопки `btn_fill_from_screen` и `btn_test_screen`, `spn_width` / `spn_height` с суффиксом ` px`, сворачиваемый спойлер (`QToolButton` + контейнер, по умолчанию свёрнут) для `fallback_geometry` (`X/Y/W/H`).
   - Нижний блок **`grp_stealth` («Stealth Focus и защита ввода»)**: панель пресетов, переключатели `chk_stealth_focus`, `chk_anti_warp`, `chk_mouse_barrier`, `chk_lock_input` с helper-текстами и бейджем `⟳ Перезапуск` для `enable_stealth_focus` и `anti_cursor_warp`, задержки `spn_focus_delay` и `spn_cursor_delay` с суффиксом ` мс`.
-- [ ] **2.2.** Вынести QSS-классы новых элементов (спойлер, helper text, бейдж перезапуска, активные кнопки-пресеты) в `modules/settings/center/styles.py` с использованием токенов `core/theme.py` (без inline hex-палитр в `general_tab.py`).
-- [ ] **2.3.** Вызвать `disable_wheel_on_inputs(self)` для всех новых слайдеров/спинбоксов/комбобоксов и обновить `retranslate_ui()`.
+- [x] **2.2.** Вынести QSS-классы новых элементов (спойлер, helper text, бейдж перезапуска, активные кнопки-пресеты) в `modules/settings/center/styles.py` с использованием токенов `core/theme.py` (без inline hex-палитр в `general_tab.py`).
+- [x] **2.3.** Вызвать `disable_wheel_on_inputs(self)` для всех новых слайдеров/спинбоксов/комбобоксов и обновить `retranslate_ui()`.
 
 #### Запуск этапа 2:
 ```text
@@ -110,16 +110,16 @@
 
 ### Этап 3. Интерактивная визуализация (`_DisplayTopologyPreview`, пресеты, тест диммера)
 
-- [ ] **3.1.** Реализовать виджет `_DisplayTopologyPreview` (в `modules/settings/widgets/display_topology.py` или в `general_tab.py`):
+- [x] **3.1.** Реализовать виджет `_DisplayTopologyPreview` (в `modules/settings/widgets/display_topology.py` или в `general_tab.py`):
   - Читает `QGuiApplication.screens()`, корректно обрабатывает пустой список, 1 и 2+ мониторов, а также отрицательные координаты.
   - Отображает `[idx]`, разрешение, `DPR` (`100%/125%/150%`) и пометку `Primary` / `DuckDock`.
   - Клик по экрану выбирает `screen_index` в `cmb_screen_index` и помечает вкладку `dirty`.
   - Подписка на `screenAdded` / `screenRemoved` с обязательной отпиской в `cleanup()`.
-- [ ] **3.2.** Подключить 2 быстрых пресета Stealth Focus:
+- [x] **3.2.** Подключить 2 быстрых пресета Stealth Focus:
   - **«Игры / IDE (Stealth)»**: `enable_stealth_focus=True`, `anti_cursor_warp=True`, `mouse_barrier_enabled=True`, `lock_input_mode=False`, задержки `80 / 25 мс`.
   - **«Ввод текста»**: `lock_input_mode=True`.
   - Динамическая подсветка `[active="true"]` при совпадении текущих значений контролов с пресетом.
-- [ ] **3.3.** Реализовать кнопку **«Тест затемнения (2с)»**:
+- [x] **3.3.** Реализовать кнопку **«Тест затемнения (2с)»**:
   - Эмитит `bus.dimmer_preview_requested.emit(night_opacity)` и запускает одноразовый `QTimer(2000)`, по истечении которого возвращает уровень `default_opacity`.
   - В `cleanup()` останавливает таймер и гарантированно сбрасывает превью-состояние.
 
@@ -140,7 +140,7 @@
 
 ### Этап 4. Блок «Конфигурация, диагностика и сброс»
 
-- [ ] **4.1.** Добавить нижнюю карточку **`grp_diagnostics` («Конфигурация и диагностика»)**:
+- [x] **4.1.** Добавить нижнюю карточку **`grp_diagnostics` («Конфигурация и диагностика»)**:
   - Версия приложения (`importlib.metadata.version("duckdock")` → fallback на чтение `pyproject.toml` → `"dev"`).
   - Статус окружения: `get_dpi_awareness_status()`, `iGPU / CASO` (`QTWEBENGINE_CHROMIUM_FLAGS`), активный целевой `QScreen` и `devicePixelRatio()`.
   - Путь к конфигу (`resolve_config_path(self._config_path)`) + кнопка **«Открыть папку»** (`QDesktopServices.openUrl(QUrl.fromLocalFile(str(cfg_path.parent)))`).
@@ -163,13 +163,13 @@
 
 ### Этап 5. Автоматическое тестирование и контроль качества
 
-- [ ] **5.1.** Обновить и расширить `tests/ui/test_general_settings_tab.py`:
+- [x] **5.1.** Обновить и расширить `tests/ui/test_general_settings_tab.py`:
   - Убрать обращение к `spn_target_fps`, добавить `assert not hasattr(tab, "spn_target_fps")` и тест обратной совместимости старого `config.json` с `target_fps`.
   - Проверка загрузки/сохранения `mouse_barrier_enabled`, `ui_shell_mode`, `ui_theme`, конвертации диммера `% <-> float`.
   - Проверка `_DisplayTopologyPreview` (1 и 2+ экрана, отрицательные координаты, клик), пресетов Stealth, спойлера Fallback, «Теста затемнения (2с)» и `cleanup()`.
   - Проверка диагностики, сброса настроек (через monkeypatch `_confirm_reset_defaults`), `retranslate_ui()` и сохранения с `_config_path=None` (через monkeypatch `_resolve_config_path`).
-- [ ] **5.2.** Актуализировать `tests/ui/test_duckmain_settings_tab.py` (убрать проверки удалённых из `DuckMainSettingsTab` комбобоксов `cmb_shell_mode` / `cmb_ui_theme`).
-- [ ] **5.3.** Запустить полный прогон `pytest tests/`, `pytest tests/core/test_i18n_linter.py` и `ruff check .`.
+- [x] **5.2.** Актуализировать `tests/ui/test_duckmain_settings_tab.py` (убрать проверки удалённых из `DuckMainSettingsTab` комбобоксов `cmb_shell_mode` / `cmb_ui_theme`).
+- [x] **5.3.** Запустить полный прогон `pytest tests/`, `pytest tests/core/test_i18n_linter.py` и `ruff check .`.
 
 #### Запуск этапа 5:
 ```text
@@ -182,10 +182,10 @@
 
 ### Этап 6. Документация и Release DoD
 
-- [ ] **6.1.** Обновить `.md/backend.md` (контракт `StealthConfig.mouse_barrier_enabled`, сигнал `EventBus.dimmer_preview_requested`, `core.dpi.get_dpi_awareness_status`) и `.md/changelog.md`.
-- [ ] **6.2.** При необходимости синхронизировать версию в `pyproject.toml`.
-- [ ] **6.3.** Актуализировать слепок `architecture` в MCP Serena и файлы `activeContext.md` / `progress.md` в Memory Bank проекта `duckdock`.
-- [ ] **6.4.** Провести финальную проверку `pytest tests/`, `tests/core/test_i18n_linter.py` и `ruff check .`, подготовить коммит по Conventional Commits.
+- [x] **6.1.** Обновить `.md/backend.md` (контракт `StealthConfig.mouse_barrier_enabled`, сигнал `EventBus.dimmer_preview_requested`, `core.dpi.get_dpi_awareness_status`) и `.md/changelog.md`.
+- [x] **6.2.** При необходимости синхронизировать версию в `pyproject.toml`.
+- [x] **6.3.** Актуализировать слепок `architecture` в MCP Serena и файлы `activeContext.md` / `progress.md` в Memory Bank проекта `duckdock`.
+- [x] **6.4.** Провести финальную проверку `pytest tests/`, `tests/core/test_i18n_linter.py` и `ruff check .`, подготовить коммит по Conventional Commits.
 
 #### Запуск этапа 6:
 ```text
@@ -200,29 +200,29 @@
 ## 4. Итоговый чеклист приёмки (Verification Checklist)
 
 ### Конфигурация и рантайм
-- [ ] `StealthConfig.mouse_barrier_enabled` добавлен (`default=True`), старые `config.json` загружаются без ошибок.
-- [ ] `MouseBarrier.enable()` / `disable()` корректно переключается и при старте, и в `MainWindow._on_app_config_updated`.
-- [ ] `DisplayConfig.target_fps` сохранён в схеме, но полностью удалён из UI `GeneralSettingsTab`.
-- [ ] `chk_autostart` синхронизируется с реальным состоянием реестра через `is_windows_autostart_enabled()`.
-- [ ] `ui_shell_mode` и `ui_theme` редактируются только в `GeneralSettingsTab` (в `DuckMainSettingsTab` дублирование удалено, гонок сохранения нет).
-- [ ] `EventBus.dimmer_preview_requested` подключён в `MainWindow` и корректно отписывается в `_cleanup()`.
+- [x] `StealthConfig.mouse_barrier_enabled` добавлен (`default=True`), старые `config.json` загружаются без ошибок.
+- [x] `MouseBarrier.enable()` / `disable()` корректно переключается и при старте, и в `MainWindow._on_app_config_updated`.
+- [x] `DisplayConfig.target_fps` сохранён в схеме, но полностью удалён из UI `GeneralSettingsTab`.
+- [x] `chk_autostart` синхронизируется с реальным состоянием реестра через `is_windows_autostart_enabled()`.
+- [x] `ui_shell_mode` и `ui_theme` редактируются только в `GeneralSettingsTab` (в `DuckMainSettingsTab` дублирование удалено, гонок сохранения нет).
+- [x] `EventBus.dimmer_preview_requested` подключён в `MainWindow` и корректно отписывается в `_cleanup()`.
 
 ### Интерфейс, стили и локализация
-- [ ] Компоновка Варианта A корректно отображается при `1040×720` и `1120×800` без лишнего скролла.
-- [ ] Слайдеры диммера работают в `0%–95%` с шагом в `%` и корректной конвертацией `% <-> float`.
-- [ ] `fallback_geometry` скрыта под сворачиваемым спойлером; у спинбоксов есть суффиксы `px` и `мс`.
-- [ ] Для `enable_stealth_focus` и `anti_cursor_warp` отображается бейдж перезапуска, под Stealth-опциями есть helper-тексты.
-- [ ] Все новые стили вынесены в `modules/settings/center/styles.py` через токены `core/theme.py`, вызван `disable_wheel_on_inputs(self)`.
-- [ ] В `locales/ru.json` и `locales/en.json` соблюдён 100% паритет ключей (без поломки `duckmain_tab.py` и `audio/settings_tab.py`), `retranslate_ui()` обновляет все новые элементы.
+- [x] Компоновка Варианта A корректно отображается при `1040×720` и `1120×800` без лишнего скролла.
+- [x] Слайдеры диммера работают в `0%–95%` с шагом в `%` и корректной конвертацией `% <-> float`.
+- [x] `fallback_geometry` скрыта под сворачиваемым спойлером; у спинбоксов есть суффиксы `px` и `мс`.
+- [x] Для `enable_stealth_focus` и `anti_cursor_warp` отображается бейдж перезапуска, под Stealth-опциями есть helper-тексты.
+- [x] Все новые стили вынесены в `modules/settings/center/styles.py` через токены `core/theme.py`, вызван `disable_wheel_on_inputs(self)`.
+- [x] В `locales/ru.json` и `locales/en.json` соблюдён 100% паритет ключей (без поломки `duckmain_tab.py` и `audio/settings_tab.py`), `retranslate_ui()` обновляет все новые элементы.
 
 ### Интерактивность, диагностика и жизненный цикл
-- [ ] `_DisplayTopologyPreview` корректно отрисовывает 1, 2+ экранов, отрицательные координаты и пустой список `screens()`, а клик выбирает `screen_index`.
-- [ ] Пресеты Stealth Focus («Игры / IDE», «Ввод текста») применяют значения и подсвечиваются через `[active="true"]`.
-- [ ] Кнопка «Тест затемнения (2с)» временно затемняет экран и возвращает исходный уровень по таймеру и в `cleanup()`.
-- [ ] Блок «Конфигурация и диагностика» показывает версию, статус `DPI V2`, `iGPU / CASO`, целевой экран, путь к `config.json`, открывает папку и сбрасывает настройки после подтверждения.
+- [x] `_DisplayTopologyPreview` корректно отрисовывает 1, 2+ экранов, отрицательные координаты и пустой список `screens()`, а клик выбирает `screen_index`.
+- [x] Пресеты Stealth Focus («Игры / IDE», «Ввод текста») применяют значения и подсвечиваются через `[active="true"]`.
+- [x] Кнопка «Тест затемнения (2с)» временно затемняет экран и возвращает исходный уровень по таймеру и в `cleanup()`.
+- [x] Блок «Конфигурация и диагностика» показывает версию, статус `DPI V2`, `iGPU / CASO`, целевой экран, путь к `config.json`, открывает папку и сбрасывает настройки после подтверждения.
 
 ### Качество, тесты и Release DoD
-- [ ] `pytest tests/` — 100% `PASS` (включая обновлённые `test_general_settings_tab.py` и `test_duckmain_settings_tab.py`).
-- [ ] `pytest tests/core/test_i18n_linter.py` — `PASS` (0 хардкода, 100% паритет локалей).
-- [ ] `ruff check .` — 0 ошибок.
-- [ ] Обновлены `.md/backend.md`, `.md/changelog.md`, слепок `architecture` в Serena и `activeContext.md` / `progress.md` в Memory Bank.
+- [x] `pytest tests/` — 100% `PASS` (включая обновлённые `test_general_settings_tab.py` и `test_duckmain_settings_tab.py`).
+- [x] `pytest tests/core/test_i18n_linter.py` — `PASS` (0 хардкода, 100% паритет локалей).
+- [x] `ruff check .` — 0 ошибок.
+- [x] Обновлены `.md/backend.md`, `.md/changelog.md`, слепок `architecture` в Serena и `activeContext.md` / `progress.md` в Memory Bank.
