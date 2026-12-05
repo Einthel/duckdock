@@ -1,6 +1,6 @@
 # DuckDock / TouchWM: Архитектурная спецификация модулей
 
-> **Статус:** v0.7.7 (**Релиз 2 CLI `--module <id>` & Dev Hot-Reload**: управляемый `ModuleHost.reload_module()` с синхронным `cleanup()` и защитой `core.*`/`ui.*`/`EventBus`, сигналы `module_reload_requested`/`module_reload_finished`, `SettingsCenterManager.refresh_tab()`, изолированный dev-раннер `ui/dev_module_runner.py` и `python main.py --module <id>`, dev-секция `ShowcaseView`, 100% паритет RU/EN i18n, `ruff check .` = 0, **739 тестов PASS**)  
+> **Статус:** v0.7.9 (**Релиз 4 Чистое ядро & Систематизация EventBus**: удалены все 18 legacy-шимов из `core/`, 100% соблюдение `The Dependency Rule` (`ui -> modules -> core`) без исключений, `EventBus` структурирован по 10 доменам (`SIGNAL_DOMAINS`) с диагностическим трекером подписок `connectNotify`/`disconnectNotify`, `ruff check .` = 0, **744 тестов PASS**)  
 > **Целевая среда:** Windows 10/11 x64, 27" Primary (dGPU) + 7" 1024×600 JRP7813S Touchscreen (iGPU AMD Radeon Graphics).
 
 ---
@@ -394,7 +394,18 @@ flowchart TD
   - `manager.py` (`I18nManager`): Потокобезопасный синглтон с предзагрузкой словарей `locales/*.json` в плоскую хэш-таблицу dot-notation ($O(1)$ поиск), симметричным fallback-каскадом (RU <-> EN -> raw_key) и защищенным форматтером `SafeFormatter`.
   - `plural.py`: Вычисление грамматических форм множественных чисел для RU (`one`, `few`, `many`) и EN (`one`, `other`).
   - Экспорт функций быстрого доступа `t(key, **kwargs)` и `tp(key, count, **kwargs)`.
-- `event_bus.py`: Централизованная шина сигналов Qt `bus` (навигация и DuckMain Shell: `tab_changed`, `shell_mode_changed`, `theme_changed`, `open_app_requested`, `home_requested`, `dashboard_toggle_requested`; диммер: `dimmer_opacity_changed`, `dimmer_preview_requested`; громкость и аудио: `audio_command_requested`, `playback_device_changed`, `master_volume_changed`, `media_session_volume_changed`; телеметрия: `sensors_updated`; медиа: `media_state_changed`, `media_action_requested`, `media_seek_requested`, `media_sessions_updated`, `media_source_selected`, `media_auth_updated`, `media_refresh_requested`, `media_secrets_updated`; периферия: `peripherals_updated`, `peripherals_refresh_requested`, `peripherals_alert_sound_requested`, `peripherals_config_updated`; язык: `language_changed`; DuckDeck: `deck_notification`, `deck_page_changed`, `deck_config_updated`, `deck_action_requested`, `deck_action_started`, `deck_action_finished`, `deck_snapshot_requested`, `deck_snapshot_updated`; настройки: `open_settings_requested`; Dev Hot-Reload: `module_reload_requested`, `module_reload_finished`).
+- `event_bus.py`: Централизованная шина сигналов Qt `bus`, структурированная по 10 доменам (`SIGNAL_DOMAINS`, `get_signal_domain()`) с контрактами «Источник → Подписчики»:
+  - `navigation` (`tab_changed`, `shell_mode_changed`, `theme_changed`, `open_app_requested`, `home_requested`, `dashboard_toggle_requested`, `open_settings_requested`, `external_window_tiled`);
+  - `dimmer` (`dimmer_opacity_changed`, `dimmer_toggle_requested`, `dimmer_preview_requested`);
+  - `focus_input` (`input_lock_toggled`, `touch_detected`, `primary_focus_lost`);
+  - `audio` (`master_volume_changed`, `session_volume_changed`, `playback_device_changed`, `mic_mute_changed`, `audio_command_requested`);
+  - `media` (`media_state_changed`, `media_action_requested`, `media_seek_requested`, `media_session_volume_changed`, `media_sessions_updated`, `embedded_sources_updated`, `media_source_selected`, `media_refresh_requested`, `media_auth_updated`, `media_secrets_updated`);
+  - `telemetry` (`sensors_updated`);
+  - `deck` (`deck_notification`, `deck_page_changed`, `deck_config_updated`, `deck_action_requested`, `deck_action_started`, `deck_action_finished`, `deck_snapshot_requested`, `deck_snapshot_updated`);
+  - `peripherals` (`peripherals_updated`, `peripherals_refresh_requested`, `peripherals_snapshot_requested`, `peripherals_alert_sound_requested`);
+  - `config_i18n` (`language_changed`, `app_config_updated`, `media_config_updated`, `telemetry_config_updated`, `audio_config_updated`, `peripherals_config_updated`);
+  - `lifecycle` (`module_reload_requested`, `module_reload_finished`).
+  - Диагностический трекер подписок (`connectNotify`/`disconnectNotify` + `QObject.receivers(SIGNAL(...))`): `get_receiver_count()`, `snapshot_subscriptions()`, `diff_subscriptions()`, `get_subscription_stats()`, `reset_tracker_stats()`, `enable_tracker()`, интегрированный с `ModuleHost.reload_module()`.
 - `focus_guardian.py`: Защита от перехвата фокуса и восстановление курсора мыши (`WS_EX_NOACTIVATE`, `SetWinEventHook`).
 - `mouse_barrier.py`: Аппаратный барьер курсора мыши (`ClipCursor`) с автоопределением физических границ основного монитора (`MonitorFromPoint` / `GetMonitorInfoW`, защита от искажения DPI-масштабом Qt) и переприменением границ (`set_primary_rect`) для предотвращения случайного вылета на второй экран.
 - `touch_filter.py`: Перехват сенсорных касаний и движок двухпальцевого вертикального свайпа (Swipe Engine).

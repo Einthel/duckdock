@@ -162,6 +162,8 @@
 
 ### РЕЛИЗ 4 — Чистое ядро: удаление legacy-шимов в `core/` и систематизация `EventBus`
 
+> **Статус:** ✅ Выполнен (`v0.7.9`, 2026-12-06 — `744 passed`, `test_i18n_linter.py` = 6/6, `ruff check .` = 0).
+
 **Цель релиза:** устранить последние обратные ссылки из `core/` в `modules/` и сделать шину событий прозрачной для дальнейшего масштабирования.
 
 #### Этап 5. Очистка `core/` и структурирование `EventBus`
@@ -197,8 +199,8 @@
 - [x] Работает изолированный запуск модуля через `python main.py --module <id>`.
 - [x] Работает управляемый Dev Hot-Reload (`reload_module`) без утечек сигналов `EventBus`, таймеров и потоков, и без потери `WS_EX_NOACTIVATE` / `Qt.NoFocus`.
 - [x] `MusicView` перенесён в `modules/media/`, а `ui/dashboard_view.py` декомпозирован в `ui/dashboard/` и не импортирует напрямую `modules.deck.*`.
-- [ ] В `core/` удалены legacy-шимы, импортировавшие `modules.*`; правило зависимостей `ui -> modules -> core` соблюдается на 100%.
-- [ ] `pytest tests/` — 100% `PASS`.
-- [ ] `pytest tests/core/test_i18n_linter.py` — 100% `PASS` (паритет `locales/ru.json` и `locales/en.json`, отсутствие хардкода строк в UI).
-- [ ] `ruff check .` — 0 ошибок.
-- [ ] Обновлены `README.md`, `.md/backend.md`, `.md/changelog.md`, память Serena (`architecture`) и Memory Bank (`activeContext.md`, `progress.md`).
+- [x] В `core/` удалены legacy-шимы, импортировавшие `modules.*`; правило зависимостей `ui -> modules -> core` соблюдается на 100%.
+- [x] `pytest tests/` — 100% `PASS` (`744 passed`).
+- [x] `pytest tests/core/test_i18n_linter.py` — 100% `PASS` (паритет `locales/ru.json` и `locales/en.json`, отсутствие хардкода строк в UI).
+- [x] `ruff check .` — 0 ошибок.
+- [x] Обновлены `README.md`, `.md/backend.md`, `.md/changelog.md`, память Serena (`architecture`) и Memory Bank (`activeContext.md`, `progress.md`).

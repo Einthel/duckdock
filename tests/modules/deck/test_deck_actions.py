@@ -196,8 +196,8 @@ def test_resolve_vk():
     assert resolve_vk("nonexistent_key_xyz") is None
 
 
-@patch("core.deck.actions.hotkey_sender._send_key_event")
-@patch("core.deck.actions.hotkey_sender.time.sleep")
+@patch("modules.deck.actions.hotkey_sender._send_key_event")
+@patch("modules.deck.actions.hotkey_sender.time.sleep")
 def test_send_hotkey_lifo_and_scancodes(mock_sleep, mock_send_key):
     """
     Тест отправки хоткея: прямой порядок нажатия, LIFO отпускание
@@ -236,8 +236,8 @@ def test_send_key_event_internals():
 
 @patch("modules.deck.actions.hotkey_sender.win32gui")
 @patch("modules.deck.actions.hotkey_sender.FocusGuardian")
-@patch("core.deck.actions.hotkey_sender.time.sleep")
-@patch("core.deck.actions.hotkey_sender._send_key_event")
+@patch("modules.deck.actions.hotkey_sender.time.sleep")
+@patch("modules.deck.actions.hotkey_sender._send_key_event")
 def test_send_hotkey_focus_restoration(mock_send_key, mock_sleep, mock_fg_cls, mock_gui):
     """Тест проверки и возврата фокуса в основное окно перед отправкой SendInput."""
     fg_mock = MagicMock()
@@ -325,8 +325,8 @@ def test_execute_http_request_timeout(mock_urlopen):
 # -------------------------------------------------------------
 # 5. Тесты screen_capture.py
 # -------------------------------------------------------------
-@patch("core.deck.actions.screen_capture.copy_pixmap_to_clipboard")
-@patch("core.deck.actions.screen_capture.get_primary_screen")
+@patch("modules.deck.actions.screen_capture.copy_pixmap_to_clipboard")
+@patch("modules.deck.actions.screen_capture.get_primary_screen")
 def test_capture_screen_primary(mock_get_screen, mock_copy, qapp):
     """Тест захвата первичного экрана и отправки в буфер обмена."""
     mock_screen = MagicMock()

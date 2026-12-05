@@ -334,6 +334,14 @@ class ModuleHost:
             old_index = stack_widget.indexOf(old_view)
             was_current = stack_widget.currentWidget() is old_view
 
+        bus_obj = self.context.bus
+        sub_before: dict[str, int] | None = None
+        if hasattr(bus_obj, "snapshot_subscriptions") and callable(bus_obj.snapshot_subscriptions):
+            try:
+                sub_before = bus_obj.snapshot_subscriptions()
+            except Exception:
+                sub_before = None
+
         # 1. Размонтирование и синхронный cleanup() view
         self.unmount(module_id)
         if old_view is not None:
@@ -432,6 +440,22 @@ class ModuleHost:
                         stack_widget.addWidget(new_view)
                     if was_current:
                         stack_widget.setCurrentWidget(new_view)
+
+        if (
+            sub_before is not None
+            and hasattr(bus_obj, "diff_subscriptions")
+            and callable(bus_obj.diff_subscriptions)
+        ):
+            try:
+                leaks = bus_obj.diff_subscriptions(sub_before)
+                if leaks:
+                    logger.warning(
+                        "Potential EventBus subscription growth after reload '%s': %s",
+                        module_id,
+                        leaks,
+                    )
+            except Exception:
+                pass
 
         logger.info(
             "Hot-reloaded module '%s' (purged %d sys.modules entries).",

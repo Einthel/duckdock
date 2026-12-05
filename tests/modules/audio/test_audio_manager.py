@@ -137,7 +137,7 @@ def test_audio_manager_get_sessions_mocked():
     s4.SimpleAudioVolume.GetMasterVolume.return_value = 0.5
     s4.SimpleAudioVolume.GetMute.return_value = 1
 
-    with patch("core.audio_manager.AudioUtilities.GetAllSessions", return_value=[s1, s2, s3, s4]), \
+    with patch("modules.audio.service.AudioUtilities.GetAllSessions", return_value=[s1, s2, s3, s4]), \
          patch.object(mgr, "_resolve_process_exe", return_value=r"C:\Apps\discord.exe"):
 
         sessions = mgr.get_sessions()
@@ -175,7 +175,7 @@ def test_audio_manager_set_session_volume_and_mute():
     s2.Process.pid = 600
     s2.SimpleAudioVolume = MagicMock()
 
-    with patch("core.audio_manager.AudioUtilities.GetAllSessions", return_value=[s1, s2]):
+    with patch("modules.audio.service.AudioUtilities.GetAllSessions", return_value=[s1, s2]):
         # Установка громкости PID 500
         mgr.set_session_volume(500, 0.45)
         s1.SimpleAudioVolume.SetMasterVolume.assert_called_with(0.45, None)

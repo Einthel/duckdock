@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.9] - 2026-12-06
+
+### Added
+
+- **Систематизация `EventBus` и диагностический трекер подписок (`core/event_bus.py`, `core/module_host.py`)**:
+  - Сигналы `EventBus` сгруппированы по 10 доменам (`SIGNAL_DOMAINS`, `get_signal_domain()`) с контрактами «Источник → Подписчики».
+  - Добавлен легковесный трекер подписок на базе `connectNotify` / `disconnectNotify` и `QObject.receivers(SIGNAL(...))`: `get_receiver_count()`, `snapshot_subscriptions()`, `diff_subscriptions()`, `get_subscription_stats()`, `reset_tracker_stats()`, `enable_tracker()`.
+  - В `ModuleHost.reload_module()` добавлена диагностика роста подписок `EventBus` после горячей перезагрузки с предупреждением в лог при обнаружении утечек.
+- **Тесты (`tests/core/test_event_bus_and_architecture.py`)**:
+  - Добавлены AST-проверка отсутствия импортов `ui` / `modules` в `core/`, проверка 100% покрытия сигналов `EventBus` в `SIGNAL_DOMAINS` и тест трекера подписок `diff_subscriptions()` (итого **744 passed** в `pytest tests/`, `test_i18n_linter.py` = 6/6, `ruff check .` = 0).
+
+### Changed
+
+- **Миграция тестов на прямые импорты `modules.*`**:
+  - Переведены оставшиеся ссылки с legacy-шимов `core.*` на `modules.audio.service`, `modules.deck.actions.*`, `modules.media.interceptor` и `modules.media.web_profile` в `tests/modules/`.
+
+### Removed
+
+- **Удаление legacy-шимов из `core/` (Релиз 4 `.md/module_fix.md`)**:
+  - Удалены 18 переходных шимов (`core/audio_manager.py`, `core/hardware_monitor.py`, `core/aida_reader.py`, `core/telemetry_*.py`, `core/web_*.py`, `core/deck/*`); правило зависимостей `ui -> modules -> core` соблюдается на 100%.
+
 ## [0.7.8] - 2026-12-06
 
 ### Added

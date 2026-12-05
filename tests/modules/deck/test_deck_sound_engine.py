@@ -5,8 +5,7 @@
 2. Управление громкостью (0.0..1.0) и флагом enabled из SoundSettings.
 3. Воспроизведение звуков клика (с поддержкой sound_override), смены страницы, ошибок.
 4. Интеграцию DeckSoundEngine с DeckView (клик, свайп/пагинация, ошибка экшена).
-5. Работу Re-export Shim core.deck.sound_engine.
-6. Безопасность при отсутствии файлов и корректность cleanup().
+5. Безопасность при отсутствии файлов и корректность cleanup().
 """
 import os
 from unittest.mock import MagicMock, patch
@@ -169,14 +168,6 @@ def test_deck_sound_engine_safe_fallback_for_missing_files(qapp):
         assert engine.resolve_sound_path(None) is None
     finally:
         engine.cleanup()
-
-
-def test_deck_sound_engine_reexport_shim():
-    """Проверка доступности DeckSoundEngine через Re-export Shim core.deck.sound_engine."""
-    from core.deck.sound_engine import DeckSoundEngine as ShimEngine
-    from modules.deck.sound_engine import DeckSoundEngine as DirectEngine
-
-    assert ShimEngine is DirectEngine
 
 
 def test_deck_view_sound_engine_integration(qapp, sample_two_page_deck_config_path):

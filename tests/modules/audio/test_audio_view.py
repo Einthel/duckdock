@@ -92,11 +92,11 @@ def test_audio_mixer_view_integration(qapp):
         AudioSessionInfo(pid=102, name="Discord", process_name="discord.exe", volume=0.7, is_muted=True),
     ]
 
-    with patch("core.audio_manager.AudioManager.get_master_volume", return_value=0.75), \
-         patch("core.audio_manager.AudioManager.is_master_muted", return_value=False), \
-         patch("core.audio_manager.AudioManager.get_sessions", return_value=mock_sessions), \
-         patch("core.audio_manager.AudioManager.set_master_volume") as mock_set_master_vol, \
-         patch("core.audio_manager.AudioManager.toggle_master_mute", return_value=True) as mock_toggle_mute:
+    with patch("modules.audio.service.AudioManager.get_master_volume", return_value=0.75), \
+         patch("modules.audio.service.AudioManager.is_master_muted", return_value=False), \
+         patch("modules.audio.service.AudioManager.get_sessions", return_value=mock_sessions), \
+         patch("modules.audio.service.AudioManager.set_master_volume") as mock_set_master_vol, \
+         patch("modules.audio.service.AudioManager.toggle_master_mute", return_value=True) as mock_toggle_mute:
 
         view = AudioMixerView()
         assert view is not None

@@ -6,8 +6,8 @@ from pathlib import Path
 from unittest.mock import MagicMock
 from PySide6.QtCore import QUrl
 
-from core.web_interceptor import AdBlockInterceptor
-from core.web_profile import WebProfileManager, DESKTOP_CHROME_UA, MAX_DISK_CACHE_BYTES
+from modules.media.interceptor import AdBlockInterceptor
+from modules.media.web_profile import WebProfileManager, DESKTOP_CHROME_UA, MAX_DISK_CACHE_BYTES
 
 try:
     from PySide6.QtWebEngineCore import (
@@ -68,7 +68,7 @@ def test_adblock_interceptor_request_blocking():
 @pytest.mark.unit
 def test_adblock_interceptor_auth_spoofing():
     """Проверка подмены User-Agent на Firefox для доменов Google Accounts."""
-    from core.web_interceptor import FIREFOX_UA
+    from modules.media.interceptor import FIREFOX_UA
     interceptor = AdBlockInterceptor()
 
     assert interceptor.is_auth_url("https://accounts.google.com/v3/signin/identifier")

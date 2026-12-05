@@ -143,8 +143,8 @@ def test_youtube_view_initialization(qapp):
             assert media_states[-1]["title"] == "One More Time"
 
             if HAS_WEBENGINE:
-                from core.web_interceptor import DESKTOP_CHROME_UA, FIREFOX_UA
-                from core.web_profile import WebProfileManager
+                from modules.media.interceptor import DESKTOP_CHROME_UA, FIREFOX_UA
+                from modules.media.web_profile import WebProfileManager
                 profile = WebProfileManager.get_instance().get_profile()
 
                 # Редирект на Google Accounts -> переключение на Firefox UA
