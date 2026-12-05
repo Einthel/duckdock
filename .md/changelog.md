@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.7] - 2026-12-06
+
+### Added
+
+- **Изолированный dev-раннер `--module <id>` и управляемый Dev Hot-Reload (Релиз 2 `.md/module_fix.md`)**:
+  - **Управляемый `ModuleHost.reload_module()` (`core/module_host.py`)**:
+    - Реализована горячая перезагрузка pure-Python модулей с проверкой `supports_hot_reload` (`False` для `media`, `youtube`, `youtube_music`, `twitch`, `telemetry`; `True` для `audio`, `deck`, `peripherals`, `duckmain`), синхронным вызовом `cleanup()`, удалением старого виджета из `QStackedWidget` и очисткой `sys.modules` строго для пакета `modules.<pkg>.*` с жёсткой защитой `core.*`, `ui.*`, `EventBus` и `modules.bootstrap`.
+    - После повторного импорта и `bootstrap_fn` выполняется обновление открытой вкладки настроек через `SettingsCenterManager.refresh_tab()`, повторное монтирование с гарантией `Qt.NoFocus`, вызов `retranslate_ui()` и `apply_theme()`.
+  - **Изолированный dev-раннер `ui/dev_module_runner.py` и CLI `main.py --module <module_id>`**:
+    - Добавлен CLI-флаг `--module <module_id>` в `main.py` для запуска облегчённого окна `DevModuleRunnerWindow` (`944×600`, `Qt.WA_ShowWithoutActivating`, `Qt.NoFocus`) с панелью быстрого релоада одного модуля.
+  - **Сигналы `EventBus` и dev-секция `ShowcaseView` (`core/event_bus.py`, `ui/showcase_view.py`, `locales/ru.json`, `locales/en.json`)**:
+    - В `EventBus` добавлены сигналы `module_reload_requested(str)` и `module_reload_finished(str, bool, str)`.
+    - В `ShowcaseView` добавлена карточка Dev Hot-Reload модулей (`cmb_reload_module`, `btn_reload_module`, `lbl_reload_status`) с `Qt.NoFocus` и 100% двуязычной локализацией RU/EN.
+  - **Тестирование**: добавлен набор `tests/core/test_module_hot_reload.py` (**7 новых тестов**; итого **739 passed** в `pytest tests/`, `ruff check .` = 0, `test_i18n_linter.py` = 6/6).
+
+### Changed
+
+- **Поддержка живого обновления вкладок и интеграция релоада в `MainWindow` (`modules/settings/center/manager.py`, `ui/main_window.py`)**:
+  - В `SettingsCenterManager` добавлен метод `refresh_tab(tab_index, factory)` для безопасного пересоздания открытой вкладки настроек после `reload_module()`.
+  - `MainWindow` подключён к `bus.module_reload_requested` и транслирует результат в `bus.module_reload_finished`.
+
 ## [0.7.6] - 2026-12-06
 
 ### Added

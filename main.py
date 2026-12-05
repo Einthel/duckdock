@@ -52,6 +52,12 @@ def parse_args(args: list[str] | None = None) -> argparse.Namespace:
         dest="editor",
         help="Launch DuckDeck Button & Touchbar Editor on the primary display",
     )
+    parser.add_argument(
+        "--module",
+        dest="module_id",
+        default=None,
+        help="Launch isolated dev runner for a single module_id",
+    )
     return parser.parse_args(args)
 
 
@@ -77,6 +83,23 @@ def main(argv: list[str] | None = None) -> int:
         editor_window.show()
 
         print("[+] DuckDeck Editor успешно открыт на основном экране!")
+        return app.exec()
+
+    if cli_args.module_id:
+        from ui.dev_module_runner import create_dev_module_runner, get_available_dev_module_ids
+
+        config = load_config()
+        try:
+            dev_window = create_dev_module_runner(cli_args.module_id, config=config)
+        except ValueError as exc:
+            available = ", ".join(get_available_dev_module_ids(config))
+            print(f"[!] {exc}")
+            print(f"[*] Available modules: {available}")
+            return 2
+
+        dev_window.center_on_primary_screen()
+        dev_window.show()
+        print(f"[+] Dev runner opened for module '{cli_args.module_id}'")
         return app.exec()
 
     print("[*] Запуск DuckDock / TouchWM v0.6.6...")

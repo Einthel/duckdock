@@ -1184,6 +1184,21 @@
       "disable_btn": "☀️ Disable Dimmer ({percent}%)",
       "active_status": "Active ({percent}%)",
       "inactive_status": "Disabled (0%)"
+    },
+    "dev_reload": {
+      "title": "DEV MODULE HOT-RELOAD",
+      "btn": "↻ Reload Module",
+      "idle": "Ready to reload",
+      "success": "OK: {module_id} reloaded",
+      "failed": "Denied ({module_id}): {reason}"
+    },
+    "dev_runner": {
+      "title": "DuckDock Dev Runner — {module_id}",
+      "reload_btn": "↻ Reload",
+      "badge": "DEV: {module_id}",
+      "status_ready": "Mounted: {module_id}",
+      "status_reloaded": "Reloaded: {module_id}",
+      "status_denied": "Denied: {reason}"
     }
   },
   "peripherals": {

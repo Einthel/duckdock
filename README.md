@@ -1,10 +1,10 @@
 # DuckDock / TouchWM
 
-[![Version](https://img.shields.io/badge/version-0.7.5-38bdf8.svg)](.md/changelog.md)
+[![Version](https://img.shields.io/badge/version-0.7.7-38bdf8.svg)](.md/changelog.md)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/)
 [![PySide6](https://img.shields.io/badge/GUI-PySide6%20Qt6-green.svg)](https://wiki.qt.io/Qt_for_Python)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-lightgrey.svg)](https://microsoft.com/windows)
-[![Tests](https://img.shields.io/badge/tests-726%20passed-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/tests-739%20passed-brightgreen.svg)]()
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 Легковесный сенсорный оконный менеджер и панель управления (**Touch Dashboard & Macro Deck**) для вспомогательного 7-дюймового IPS-дисплея (1024×600 JRP7813S) под управлением Windows 10/11 x64.
@@ -154,7 +154,7 @@
 duckdock/
 ├── main.py                     # Точка входа: DPI Awareness V2, Chromium Flags, запуск
 ├── config.json                 # Пользовательские настройки (дисплей, тайминги, DuckMain)
-├── pyproject.toml              # Метаданные проекта (v0.7.5), зависимости, pytest и ruff
+├── pyproject.toml              # Метаданные проекта (v0.7.7), зависимости, pytest и ruff
 ├── DuckDock.spec               # Конфигурация PyInstaller (--onedir, QtSvg, WinRT, locales)
 ├── requirements.txt            # Зафиксированные версии библиотек
 │
@@ -192,12 +192,13 @@ duckdock/
 │   ├── dashboard_view.py       # Split View дашборд 55% / 45% и NowPlayingCard
 │   ├── music_view.py           # Изолированный экран «Музыка» (SMTC Now Playing)
 │   ├── dimmer_overlay.py       # Сквозной слой плавного затемнения
-│   └── showcase_view.py        # Витрина подсистем и переключатель языка
+│   ├── dev_module_runner.py    # Изолированный dev-раннер (--module <id>)
+│   └── showcase_view.py        # Витрина подсистем, язык и Dev Hot-Reload
 │
 ├── locales/                    # Словари локализации (ru.json, en.json — 100% паритет)
 ├── resources/icons/apple/      # Векторный набор SVG-иконок для DuckMain
 │
-└── tests/                      # Набор тестов (726 тестов: core, modules, ui, unit, integration)
+└── tests/                      # Набор тестов (739 тестов: core, modules, ui, unit, integration)
     ├── core/                   # Тесты фундамента и AST-линтер локализации
     ├── modules/                # Тесты функциональных модулей
     ├── ui/                     # Тесты оболочки, виджетов и DuckMain
@@ -238,6 +239,14 @@ dev.bat
 run.bat
 ```
 
+```powershell
+# Изолированный dev-запуск одного модуля (быстрая отладка и Hot-Reload)
+python main.py --module <module_id>
+
+# Запуск визуального редактора DuckDeck
+python main.py --editor
+```
+
 ### Сборка автономного исполняемого файла (PyInstaller)
 
 Сборка компилирует оптимизированную автономную директорию `--onedir` (`dist/DuckDock/`) со временем холодного старта менее 300 мс:
@@ -250,7 +259,7 @@ build.bat
 
 ## 🧪 Тестирование и линтинг
 
-Полный набор автоматических тестов включает **726** модульных, компонентных и интеграционных теста:
+Полный набор автоматических тестов включает **739** модульных, компонентных и интеграционных теста:
 
 ```powershell
 pytest tests/

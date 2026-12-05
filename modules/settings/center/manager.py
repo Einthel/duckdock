@@ -65,6 +65,27 @@ class SettingsCenterManager:
         with cls._lock:
             register_settings_tab_factory(tab_index, factory)
 
+    @classmethod
+    def refresh_tab(
+        cls,
+        tab_index: int | str,
+        factory: Callable[[], BaseSettingsTab],
+    ) -> bool:
+        """
+        Обновить фабрику вкладки и, если SettingsCenterWindow сейчас открыто,
+        безопасно пересоздать вкладку в нём. Возвращает True, если окно было открыто.
+        """
+        with cls._lock:
+            register_settings_tab_factory(tab_index, factory)
+            window = cls.get_instance()
+            if window is not None and hasattr(window, "register_tab"):
+                try:
+                    window.register_tab(tab_index, factory())
+                    return True
+                except Exception as exc:
+                    logger.warning("Failed to refresh open settings tab '%s': %s", tab_index, exc)
+            return False
+
     def __new__(cls, *args, **kwargs) -> SettingsCenterManager:
         if cls._instance is None:
             with cls._lock:

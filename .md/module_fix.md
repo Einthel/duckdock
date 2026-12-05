@@ -88,6 +88,8 @@
 
 ### РЕЛИЗ 2 — Dev Experience: Изолированный раннер `--module <id>` и управляемый Dev Hot-Reload
 
+> **Статус:** ✅ Выполнен (`v0.7.7`, 2026-12-06 — `739 passed`, `7` новых тестов `tests/core/test_module_hot_reload.py`, `ruff check .` = 0).
+
 **Цель релиза:** ускорить разработку и отладку модулей в 5–10 раз за счёт изолированного запуска одного модуля и безопасного горячего перезапуска pure-Python модулей.
 
 #### Этап 3. `--module <id>` и `ModuleHost.reload_module()`
@@ -182,11 +184,11 @@
 
 ## 4. Итоговый чеклист приёмки (Verification Checklist)
 
-- [ ] `core/module_host.py` реализует единый контракт `ModulePlugin` / `ModuleHost` (`mount_view`, `unmount`, `reload_module`, `cleanup_all`). *(Релиз 1: `mount_view`, `unmount`, `cleanup_all` — ✅ выполнено; `reload_module` — Релиз 2)*
+- [x] `core/module_host.py` реализует единый контракт `ModulePlugin` / `ModuleHost` (`mount_view`, `unmount`, `reload_module`, `cleanup_all`). *(Релиз 1–2: ✅ выполнено)*
 - [x] `modules/bootstrap.py` регистрирует встроенные модули без нарушения Dependency Rule (`core/` не импортирует `modules/` и `ui/`).
 - [x] `ui/main_window.py` больше не содержит прямых импортов view/settings-табов конкретных модулей и делегирует жизненный цикл `ModuleHost`.
-- [ ] Работает изолированный запуск модуля через `python main.py --module <id>`.
-- [ ] Работает управляемый Dev Hot-Reload (`reload_module`) без утечек сигналов `EventBus`, таймеров и потоков, и без потери `WS_EX_NOACTIVATE` / `Qt.NoFocus`.
+- [x] Работает изолированный запуск модуля через `python main.py --module <id>`.
+- [x] Работает управляемый Dev Hot-Reload (`reload_module`) без утечек сигналов `EventBus`, таймеров и потоков, и без потери `WS_EX_NOACTIVATE` / `Qt.NoFocus`.
 - [ ] `MusicView` перенесён в `modules/media/`, а `ui/dashboard_view.py` декомпозирован в `ui/dashboard/` и не импортирует напрямую `modules.deck.*`.
 - [ ] В `core/` удалены legacy-шимы, импортировавшие `modules.*`; правило зависимостей `ui -> modules -> core` соблюдается на 100%.
 - [ ] `pytest tests/` — 100% `PASS`.

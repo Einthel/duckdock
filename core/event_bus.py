@@ -83,6 +83,10 @@ class EventBus(QObject):
     touch_detected = Signal(int, int)  # x, y на 2-м экране
     primary_focus_lost = Signal(int)   # hwnd потерявшего фокус окна на основном экране
 
+    # Dev Hot-Reload модулей
+    module_reload_requested = Signal(str)             # module_id
+    module_reload_finished = Signal(str, bool, str)   # module_id, success, message
+
     def __new__(cls, *args, **kwargs):
         if cls._instance is None:
             cls._instance = super(EventBus, cls).__new__(cls)

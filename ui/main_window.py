@@ -205,16 +205,9 @@ class MainWindow(QMainWindow):
         # Единый контейнер жизненного цикла модулей (ModuleHost + bootstrap)
         context = ModuleContext(config=self.config, bus=bus)
         self.module_host = ModuleHost(context)
-        bootstrap_builtin_modules(self.module_host, parent=self)
-        self.module_host.register_plugin(
-            ModulePlugin(
-                module_id="showcase",
-                view_factory=lambda ctx: ShowcaseView(ctx.config, self),
-                supports_hot_reload=True,
-                settings_tab_id="general",
-            ),
-            replace=True,
-        )
+        self.module_host.set_bootstrap_fn(self._bootstrap_modules_for_host)
+        self.module_host.set_settings_tab_updater(SettingsCenterManager.refresh_tab)
+        self._bootstrap_modules_for_host(self.module_host, init_services=True)
         self.media_service = self.module_host.context.get_service("media_service")
 
         # Страницы рабочей области (индексы синхронизированы с SIDEBAR_MODULES 0..6):
@@ -392,6 +385,61 @@ class MainWindow(QMainWindow):
         bus.open_app_requested.connect(self._on_open_app_requested)
         bus.home_requested.connect(self._on_home_requested)
         bus.dashboard_toggle_requested.connect(self._on_dashboard_toggle_requested)
+        bus.module_reload_requested.connect(self._on_module_reload_requested)
+
+    def _bootstrap_modules_for_host(
+        self,
+        host: ModuleHost,
+        *,
+        init_services: bool = False,
+    ) -> ModuleHost:
+        """Регистрирует встроенные модули и showcase в ModuleHost."""
+        import importlib
+        import sys as _sys
+
+        if "modules.bootstrap" in _sys.modules:
+            reloaded_bs = importlib.reload(_sys.modules["modules.bootstrap"])
+            bs_fn = getattr(reloaded_bs, "bootstrap_builtin_modules", bootstrap_builtin_modules)
+        else:
+            bs_fn = bootstrap_builtin_modules
+        bs_fn(host, parent=self, init_services=init_services)
+        host.register_plugin(
+            ModulePlugin(
+                module_id="showcase",
+                view_factory=lambda ctx: ShowcaseView(ctx.config, self),
+                supports_hot_reload=True,
+                settings_tab_id="general",
+            ),
+            replace=True,
+        )
+        return host
+
+    def reload_module(self, module_id: str) -> tuple[bool, str]:
+        """Горячая перезагрузка модуля через ModuleHost с сохранением позиции в workspace."""
+        ok, message = self.module_host.reload_module(
+            module_id,
+            stack_widget=getattr(self, "workspace", None),
+            bootstrap_fn=self._bootstrap_modules_for_host,
+            settings_tab_updater=SettingsCenterManager.refresh_tab,
+        )
+        attr_map = {
+            "youtube": "page_youtube",
+            "youtube_music": "page_youtube_music",
+            "twitch": "page_twitch",
+            "telemetry": "page_sensors",
+            "deck": "page_deck",
+            "audio": "page_audio",
+            "showcase": "page_showcase",
+        }
+        if ok and module_id in attr_map:
+            setattr(self, attr_map[module_id], self.module_host.get_view(module_id))
+            if module_id == "youtube":
+                self.page_yt = self.page_youtube
+        bus.module_reload_finished.emit(module_id, ok, message)
+        return ok, message
+
+    def _on_module_reload_requested(self, module_id: str) -> None:
+        self.reload_module(module_id)
 
     def switch_tab_by_offset(self, offset: int):
         """Переключение активной вкладки со смещением (+1: следующая, -1: предыдущая)."""
@@ -960,6 +1008,10 @@ class MainWindow(QMainWindow):
                 pass
             try:
                 bus.dashboard_toggle_requested.disconnect(self._on_dashboard_toggle_requested)
+            except Exception:
+                pass
+            try:
+                bus.module_reload_requested.disconnect(self._on_module_reload_requested)
             except Exception:
                 pass
 

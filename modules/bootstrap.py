@@ -110,6 +110,7 @@ def bootstrap_builtin_modules(
             settings_tab_factory=lambda ctx: MediaSettingsTab(),
             settings_tab_id="media",
             supports_hot_reload=False,
+            reload_package="modules.media",
         ),
         replace=True,
     )
@@ -129,6 +130,7 @@ def bootstrap_builtin_modules(
             ),
             settings_tab_id="media",
             supports_hot_reload=False,
+            reload_package="modules.media",
         ),
         replace=True,
     )
@@ -148,6 +150,7 @@ def bootstrap_builtin_modules(
             ),
             settings_tab_id="media",
             supports_hot_reload=False,
+            reload_package="modules.media",
         ),
         replace=True,
     )
@@ -167,6 +170,7 @@ def bootstrap_builtin_modules(
             ),
             settings_tab_id="media",
             supports_hot_reload=False,
+            reload_package="modules.media",
         ),
         replace=True,
     )
@@ -179,6 +183,7 @@ def bootstrap_builtin_modules(
             settings_tab_factory=lambda ctx: TelemetrySettingsTab(),
             settings_tab_id="telemetry",
             supports_hot_reload=False,
+            reload_package="modules.telemetry",
         ),
         replace=True,
     )
@@ -196,6 +201,7 @@ def bootstrap_builtin_modules(
             settings_tab_factory=lambda ctx: AudioSettingsTab(),
             settings_tab_id="audio",
             supports_hot_reload=True,
+            reload_package="modules.audio",
         ),
         replace=True,
     )
@@ -214,6 +220,7 @@ def bootstrap_builtin_modules(
             ),
             settings_tab_id="deck",
             supports_hot_reload=True,
+            reload_package="modules.deck",
         ),
         replace=True,
     )
@@ -227,6 +234,7 @@ def bootstrap_builtin_modules(
             settings_tab_factory=lambda ctx: PeripheralsSettingsTab(),
             settings_tab_id="peripherals",
             supports_hot_reload=True,
+            reload_package="modules.peripherals",
         ),
         replace=True,
     )
@@ -238,6 +246,7 @@ def bootstrap_builtin_modules(
             settings_tab_factory=lambda ctx: DuckMainSettingsTab(),
             settings_tab_id="duckmain",
             supports_hot_reload=True,
+            reload_package="modules.settings.center.duckmain_tab",
         ),
         replace=True,
     )

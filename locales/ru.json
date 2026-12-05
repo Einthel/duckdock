@@ -1186,6 +1186,21 @@
       "disable_btn": "☀️ Выключить затемнение ({percent}%)",
       "active_status": "Активен ({percent}%)",
       "inactive_status": "Выключен (0%)"
+    },
+    "dev_reload": {
+      "title": "DEV HOT-RELOAD МОДУЛЕЙ",
+      "btn": "↻ Перезагрузить модуль",
+      "idle": "Готов к перезагрузке",
+      "success": "OK: {module_id} перезагружен",
+      "failed": "Отказ ({module_id}): {reason}"
+    },
+    "dev_runner": {
+      "title": "DuckDock Dev Runner — {module_id}",
+      "reload_btn": "↻ Перезагрузить",
+      "badge": "DEV: {module_id}",
+      "status_ready": "Смонтирован: {module_id}",
+      "status_reloaded": "Перезагружен: {module_id}",
+      "status_denied": "Отказ: {reason}"
     }
   },
   "peripherals": {

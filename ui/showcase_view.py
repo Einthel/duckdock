@@ -6,12 +6,19 @@
 """
 from typing import Tuple
 from PySide6.QtWidgets import (
-    QVBoxLayout, QHBoxLayout, QLabel, QFrame, QPushButton, QGridLayout
+    QComboBox,
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
 )
 from PySide6.QtCore import Qt
 
 from core.event_bus import bus
 from core.i18n import I18nManager, t
+from core.module_registry import SIDEBAR_MODULES
 from core.ui_base import TouchModuleView
 from core.theme import (
     ACCENT_BLUE,
@@ -130,10 +137,12 @@ class ShowcaseView(TouchModuleView):
         super().__init__(parent)
         self.config = config if config is not None else load_config()
         self._current_opacity = 0.0
+        self._last_reload_result: tuple[str, bool, str] | None = None
         self.lbl_dimmer_status: QLabel = None
         self.setStyleSheet(SHOWCASE_QSS)
         self._init_ui()
         bus.dimmer_opacity_changed.connect(self._on_dimmer_opacity_changed)
+        bus.module_reload_finished.connect(self._on_module_reload_finished)
 
     def _on_dimmer_opacity_changed(self, opacity: float):
         self._current_opacity = opacity
@@ -207,9 +216,69 @@ class ShowcaseView(TouchModuleView):
         # Карточка 6: Выбор языка интерфейса
         card_lang = self._create_language_card()
         layout.addWidget(card_lang)
+
+        # Карточка 7: Dev Hot-Reload модулей
+        card_dev_reload = self._create_dev_reload_card()
+        layout.addWidget(card_dev_reload)
         layout.addStretch()
 
         self.retranslate_ui()
+
+    def _create_dev_reload_card(self) -> QFrame:
+        card = QFrame()
+        card.setProperty("class", "diag-card")
+        layout = QVBoxLayout(card)
+        layout.setSpacing(8)
+
+        self.lbl_dev_reload_head = QLabel()
+        self.lbl_dev_reload_head.setProperty("class", "diag-head")
+        self.lbl_dev_reload_head.setFocusPolicy(Qt.NoFocus)
+        layout.addWidget(self.lbl_dev_reload_head)
+
+        row = QHBoxLayout()
+        row.setSpacing(10)
+
+        self.cmb_reload_module = QComboBox()
+        self.cmb_reload_module.setFocusPolicy(Qt.NoFocus)
+        self.cmb_reload_module.setMinimumHeight(TOUCH_MIN_SIZE)
+        for desc in SIDEBAR_MODULES:
+            self.cmb_reload_module.addItem(desc.module_id, desc.module_id)
+        row.addWidget(self.cmb_reload_module)
+
+        self.btn_reload_module = QPushButton()
+        self.btn_reload_module.setProperty("class", "test-btn")
+        self.btn_reload_module.setFocusPolicy(Qt.NoFocus)
+        self.btn_reload_module.clicked.connect(self._on_reload_module_clicked)
+        row.addWidget(self.btn_reload_module)
+
+        self.lbl_reload_status = QLabel()
+        self.lbl_reload_status.setProperty("class", "diag-value")
+        self.lbl_reload_status.setFocusPolicy(Qt.NoFocus)
+        row.addWidget(self.lbl_reload_status, 1)
+
+        layout.addLayout(row)
+        return card
+
+    def _on_reload_module_clicked(self) -> None:
+        module_id = self.cmb_reload_module.currentData() or self.cmb_reload_module.currentText()
+        if module_id:
+            bus.module_reload_requested.emit(str(module_id))
+
+    def _on_module_reload_finished(self, module_id: str, success: bool, message: str) -> None:
+        self._last_reload_result = (module_id, success, message)
+        if not hasattr(self, "lbl_reload_status"):
+            return
+        if success:
+            self.lbl_reload_status.setText(t("showcase.dev_reload.success", module_id=module_id))
+            self.lbl_reload_status.setProperty("active", "false")
+        else:
+            self.lbl_reload_status.setText(
+                t("showcase.dev_reload.failed", module_id=module_id, reason=message)
+            )
+            self.lbl_reload_status.setProperty("active", "true")
+        if self.lbl_reload_status.style():
+            self.lbl_reload_status.style().unpolish(self.lbl_reload_status)
+            self.lbl_reload_status.style().polish(self.lbl_reload_status)
 
     def _create_language_card(self) -> QFrame:
         card = QFrame()
@@ -388,6 +457,17 @@ class ShowcaseView(TouchModuleView):
         if hasattr(self, "btn_lang_en"):
             self.btn_lang_en.setText(t("settings.language.en"))
         self._update_language_buttons()
+        # Dev Hot-Reload card
+        if hasattr(self, "lbl_dev_reload_head"):
+            self.lbl_dev_reload_head.setText(t("showcase.dev_reload.title"))
+        if hasattr(self, "btn_reload_module"):
+            self.btn_reload_module.setText(t("showcase.dev_reload.btn"))
+        if hasattr(self, "lbl_reload_status"):
+            if self._last_reload_result is None:
+                self.lbl_reload_status.setText(t("showcase.dev_reload.idle"))
+            else:
+                mod_id, ok, msg = self._last_reload_result
+                self._on_module_reload_finished(mod_id, ok, msg)
 
     def cleanup(self) -> None:
         if getattr(self, "_cleaned_up", False):
@@ -398,6 +478,10 @@ class ShowcaseView(TouchModuleView):
             warnings.simplefilter("ignore", category=RuntimeWarning)
             try:
                 bus.dimmer_opacity_changed.disconnect(self._on_dimmer_opacity_changed)
+            except Exception:
+                pass
+            try:
+                bus.module_reload_finished.disconnect(self._on_module_reload_finished)
             except Exception:
                 pass
         if hasattr(self, "peripherals_card") and self.peripherals_card is not None:
