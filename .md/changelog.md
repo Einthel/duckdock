@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.8] - 2026-12-06
+
+### Added
+
+- **Декомпозиция `DashboardView` и перенос `MusicView` (Релиз 3 `.md/module_fix.md`)**:
+  - **Пакет `ui/dashboard/` (`styles.py`, `now_playing_card.py`, `quick_deck_card.py`, `telemetry_card.py`)**:
+    - Карточки `NowPlayingCard`, `QuickDeckCard`, `TelemetryPeripheralsCard` и общие QSS/утилиты вынесены из монолитного `ui/dashboard_view.py` (1769 → 195 строк).
+  - **Сигналы `EventBus` для `QuickDeckCard` (`core/event_bus.py`, `modules/deck/view.py`)**:
+    - Добавлены сигналы `deck_action_requested(dict)`, `deck_action_started(str)`, `deck_action_finished(str, bool, str)`, `deck_snapshot_requested()`, `deck_snapshot_updated(dict)`.
+    - `DeckView` подключён к `deck_action_requested` и `deck_snapshot_requested`, публикует снимки и статусы исполнения макросов в шину.
+  - **Тестирование**: добавлены AST-проверка отсутствия прямых импортов `modules.*` в `ui/dashboard*`, интеграционный тест `QuickDeckCard` ↔ `DeckView` через `EventBus` и проверка `cleanup()` `QuickDeckCard` (итого **742 passed** в `pytest tests/`, `ruff check .` = 0, `test_i18n_linter.py` = 6/6).
+
+### Changed
+
+- **Перенос `MusicView` (`modules/media/music_view.py`, `ui/music_view.py`)**:
+  - Реализация `MusicView` и `build_music_qss` перенесена в `modules/media/music_view.py` (и реэкспортирована в `modules/media/__init__.py`); в `ui/music_view.py` оставлен тонкий re-export shim.
+- **Изоляция `DashboardView` (`ui/dashboard_view.py`, `ui/main_window.py`)**:
+  - Убраны все прямые импорты `modules.deck.*` из `ui/dashboard_view.py` и `ui/dashboard/`; взаимодействие `QuickDeckCard` переведено на `EventBus` и опциональный `deck_provider` из `ModuleContext`.
+
+### Fixed
+
+- Изолирован `SmtcBridge.start` в `tests/integration/test_deck_integration.py` для исключения влияния живых медиа-сессий ОС на последующий `test_i18n_hot_reload_end_to_end`.
+
 ## [0.7.7] - 2026-12-06
 
 ### Added

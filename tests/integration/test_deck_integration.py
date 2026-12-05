@@ -34,7 +34,10 @@ def test_main_window_deck_view_tab_initialization(qapp):
     - При закрытии окна вызывается cleanup() страницы колоды.
     """
     config = AppConfig()
-    with patch("core.window_manager.WindowManager.find_window_by_process_name", return_value=None):
+    with (
+        patch("core.window_manager.WindowManager.find_window_by_process_name", return_value=None),
+        patch("modules.media.smtc_bridge.SmtcBridge.start"),
+    ):
         win = MainWindow(config)
 
     try:

@@ -238,6 +238,7 @@ class MainWindow(QMainWindow):
         self.page_dashboard = DashboardView(
             config=self.config,
             theme_name=self.config.ui_theme,
+            context=self.module_host.context,
             parent=self.workspace_host,
         )
         self.workspace_host.addWidget(self.page_dashboard)

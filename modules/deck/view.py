@@ -263,6 +263,8 @@ class DeckView(TouchModuleView):
             bus.peripherals_alert_sound_requested.connect(self._on_peripherals_alert_sound_requested)
             bus.deck_page_changed.connect(self._on_deck_page_changed)
             bus.deck_config_updated.connect(self._on_deck_config_updated)
+            bus.deck_action_requested.connect(self._on_deck_action_requested)
+            bus.deck_snapshot_requested.connect(self._on_deck_snapshot_requested)
             bus.app_config_updated.connect(self._on_app_config_updated)
             bus.audio_config_updated.connect(self._on_audio_config_updated)
             self._eventbus_connected = True
@@ -300,6 +302,14 @@ class DeckView(TouchModuleView):
                 pass
             try:
                 bus.deck_config_updated.disconnect(self._on_deck_config_updated)
+            except Exception:
+                pass
+            try:
+                bus.deck_action_requested.disconnect(self._on_deck_action_requested)
+            except Exception:
+                pass
+            try:
+                bus.deck_snapshot_requested.disconnect(self._on_deck_snapshot_requested)
             except Exception:
                 pass
             try:
@@ -387,6 +397,65 @@ class DeckView(TouchModuleView):
                 if hasattr(self.root_config, "sound_settings"):
                     self.sound_engine.apply_settings(self.root_config.sound_settings)
                 self._apply_panel_sound_device_from_config()
+
+        bus.deck_snapshot_updated.emit(self._build_snapshot())
+
+    def _build_snapshot(self) -> dict:
+        """Сформировать сериализованный снимок страниц и кнопок для внешних виджетов (Dashboard)."""
+        if self.root_config is None:
+            return {"active_profile": self.active_page_id, "pages": []}
+        pages_data = []
+        for page in self.root_config.pages:
+            buttons_data = [
+                {
+                    "id": btn.id,
+                    "slot_index": btn.slot_index,
+                    "name": btn.name,
+                    "title": btn.title,
+                    "icon": btn.icon,
+                }
+                for btn in sorted(page.buttons, key=lambda b: b.slot_index)
+            ]
+            pages_data.append(
+                {
+                    "id": page.id,
+                    "name": page.name,
+                    "buttons": buttons_data,
+                }
+            )
+        return {
+            "active_profile": self.root_config.active_profile or self.active_page_id,
+            "pages": pages_data,
+        }
+
+    def _on_deck_snapshot_requested(self) -> None:
+        """Отдать актуальный снимок страниц и кнопок DuckDeck по запросу из EventBus."""
+        if self.root_config is not None:
+            bus.deck_snapshot_updated.emit(self._build_snapshot())
+
+    def _on_deck_action_requested(self, payload: dict) -> None:
+        """Выполнить макрос DuckDeck по запросу из EventBus (например, из QuickDeckCard)."""
+        if not isinstance(payload, dict) or self.root_config is None:
+            return
+        button_id = str(payload.get("button_id") or "")
+        page_id = str(payload.get("page_id") or self.active_page_id)
+        slot_index = payload.get("slot_index")
+
+        target_page = next((p for p in self.root_config.pages if p.id == page_id), None)
+        if target_page is None:
+            target_page = next((p for p in self.root_config.pages if p.id == self.active_page_id), None)
+        if target_page is None:
+            return
+
+        target_btn = None
+        if button_id:
+            target_btn = next((b for b in target_page.buttons if b.id == button_id), None)
+        if target_btn is None and slot_index is not None:
+            sorted_btns = sorted(target_page.buttons, key=lambda b: b.slot_index)
+            if isinstance(slot_index, int) and 0 <= slot_index < len(sorted_btns):
+                target_btn = sorted_btns[slot_index]
+        if target_btn is not None:
+            self._on_button_triggered(target_btn)
 
     def reload_config(self) -> None:
         """Горячая перезагрузка конфигурации с обновлением статуса."""
@@ -550,6 +619,7 @@ class DeckView(TouchModuleView):
 
             self._sync_live_tiles()
             self.set_status(t("deck.interactive.config_reloaded"))
+            bus.deck_snapshot_updated.emit(self._build_snapshot())
         except Exception as exc:
             logger.error("Error in _on_deck_config_updated: %s", exc)
 
@@ -617,12 +687,15 @@ class DeckView(TouchModuleView):
         btn = self.grid.get_button(button_id)
         if btn:
             btn.set_state("executing")
+        bus.deck_action_started.emit(button_id)
 
     def _on_action_finished(self, button_id: str, success: bool, message: str) -> None:
         """Индикация завершения действия."""
         btn = self.grid.get_button(button_id)
         if btn:
             btn.set_state("success" if success else "error")
+
+        bus.deck_action_finished.emit(button_id, success, message)
 
         # Звуковой отклик при ошибке выполнения действия
         if not success and hasattr(self, "sound_engine") and self.sound_engine is not None:

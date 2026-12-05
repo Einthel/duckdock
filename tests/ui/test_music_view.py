@@ -4,7 +4,8 @@
 - Реактивное обновление через EventBus (media_state_changed, media_sessions_updated, media_source_selected);
 - Транспорт (prev / toggle_play / next) и выбор источника (Auto / Web / SMTC);
 - retranslate_ui() (RU/EN), apply_theme() ("obsidian" | "duckmain"), идемпотентный cleanup();
-- Sibling Isolation: отсутствие прямых импортов из modules.media в ui/music_view.py.
+- Sibling Isolation: отсутствие прямых импортов из ui/ и других modules.* в modules/media/music_view.py;
+- Совместимый re-export shim в ui/music_view.py.
 """
 import ast
 import base64
@@ -18,7 +19,8 @@ from PySide6.QtWidgets import QPushButton, QScrollArea
 from core.event_bus import bus
 from core.i18n import I18nManager
 from core.theme import TOUCH_MIN_SIZE
-from ui.music_view import MusicView, build_music_qss
+from modules.media.music_view import MusicView, build_music_qss
+from ui.music_view import MusicView as ShimMusicView, build_music_qss as shim_build_music_qss
 
 
 def _make_png_b64() -> str:
@@ -170,18 +172,25 @@ def test_music_view_retranslate_theme_and_idempotent_cleanup(qapp):
 
 
 @pytest.mark.unit
-def test_music_view_sibling_isolation_no_modules_media_import():
-    """Sibling Isolation: ui/music_view.py не должен импортировать modules.media напрямую."""
-    src_path = Path(__file__).resolve().parents[2] / "ui" / "music_view.py"
+def test_music_view_sibling_isolation_and_shim_compatibility():
+    """Sibling Isolation: modules/media/music_view.py не импортирует ui/ или другие modules.*; ui/music_view.py совместим."""
+    assert ShimMusicView is MusicView
+    assert shim_build_music_qss is build_music_qss
+
+    src_path = Path(__file__).resolve().parents[2] / "modules" / "media" / "music_view.py"
     tree = ast.parse(src_path.read_text(encoding="utf-8"))
     forbidden_imports = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
-                if alias.name.startswith("modules."):
+                if alias.name.startswith("ui.") or (
+                    alias.name.startswith("modules.") and not alias.name.startswith("modules.media")
+                ):
                     forbidden_imports.append(alias.name)
         elif isinstance(node, ast.ImportFrom):
             mod = node.module or ""
-            if mod.startswith("modules."):
+            if mod.startswith("ui.") or (
+                mod.startswith("modules.") and not mod.startswith("modules.media")
+            ):
                 forbidden_imports.append(mod)
-    assert forbidden_imports == [], f"Запрещённый импорт модулей в ui/music_view.py: {forbidden_imports}"
+    assert forbidden_imports == [], f"Запрещённый импорт в modules/media/music_view.py: {forbidden_imports}"

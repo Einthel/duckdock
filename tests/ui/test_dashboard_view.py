@@ -2,7 +2,7 @@
 Тесты для DuckMain Dashboard Split View (ui/dashboard_view.py) и интеграции в MainWindow:
 - инварианты Qt.NoFocus, TOUCH_MIN_SIZE >= 44, отсутствие :hover, Dual-Theme и retranslate_ui()
 - NowPlayingCard (media_state_changed, playback_device_changed, master_volume_changed, транспорт и аудиовыход)
-- QuickDeckCard (2x2 макросы, deck_page_changed, DeckActionDispatcher)
+- QuickDeckCard (2x2 макросы, deck_page_changed, EventBus/ModuleContext без прямого импорта modules.deck.*)
 - TelemetryPeripheralsCard (sensors_updated, peripherals_updated)
 - горизонтальный свайп влево -> bus.home_requested
 - отсутствие утечек сигналов после cleanup()
@@ -148,23 +148,30 @@ def test_dashboard_now_playing_signals_and_actions(qapp):
 
 @pytest.mark.unit
 def test_dashboard_quick_deck_and_telemetry_widgets(qapp):
-    mock_dispatcher = MagicMock()
-    mock_dispatcher.action_started = MagicMock()
-    mock_dispatcher.action_finished = MagicMock()
-    mock_dispatcher.dispatch.return_value = True
-
-    with patch("ui.dashboard_view.DeckConfigLoader.load_from_file", return_value=_make_deck_config()):
-        view = DashboardView(dispatcher=mock_dispatcher)
+    snapshot = _make_deck_config().model_dump()
+    view = DashboardView(deck_provider=lambda: snapshot)
 
     open_apps = []
+    deck_actions = []
     on_open = lambda app_id: open_apps.append(app_id)  # noqa: E731
+    on_deck_action = lambda payload: deck_actions.append(payload)  # noqa: E731
     bus.open_app_requested.connect(on_open)
+    bus.deck_action_requested.connect(on_deck_action)
     try:
         assert "Macro 1" in view.quick_deck_card._slot_buttons[0].text()
         assert "Macro 4" in view.quick_deck_card._slot_buttons[3].text()
 
         view.quick_deck_card._slot_buttons[0].click()
-        mock_dispatcher.dispatch.assert_called_once()
+        assert len(deck_actions) == 1
+        assert deck_actions[0]["button_id"] == "btn_0"
+        assert deck_actions[0]["page_id"] == "default"
+        assert deck_actions[0]["slot_index"] == 0
+
+        # Индикация выполнения и завершения через EventBus
+        bus.deck_action_started.emit("btn_0")
+        assert view.quick_deck_card._slot_buttons[0].property("state") == "executing"
+        bus.deck_action_finished.emit("btn_0", True, "OK")
+        assert view.quick_deck_card._slot_buttons[0].property("state") == "success"
 
         # Переключение страницы DuckDeck по EventBus
         bus.deck_page_changed.emit("stream")
@@ -191,7 +198,71 @@ def test_dashboard_quick_deck_and_telemetry_widgets(qapp):
         assert open_apps == ["deck", "telemetry"]
     finally:
         bus.open_app_requested.disconnect(on_open)
+        bus.deck_action_requested.disconnect(on_deck_action)
         view.cleanup()
+
+
+@pytest.mark.unit
+def test_dashboard_no_direct_modules_deck_imports():
+    """ui/dashboard_view.py и ui/dashboard/*.py не должны импортировать modules.* напрямую."""
+    import ast
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    targets = [root / "ui" / "dashboard_view.py", *sorted((root / "ui" / "dashboard").glob("*.py"))]
+    forbidden = []
+    for path in targets:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name.startswith("modules."):
+                        forbidden.append(f"{path.name}: {alias.name}")
+            elif isinstance(node, ast.ImportFrom):
+                mod = node.module or ""
+                if mod.startswith("modules."):
+                    forbidden.append(f"{path.name}: {mod}")
+    assert forbidden == [], f"Запрещённые импорты modules.* в Dashboard: {forbidden}"
+
+
+@pytest.mark.unit
+def test_quick_deck_card_and_deck_view_eventbus_integration(qapp, tmp_path):
+    """Интеграция QuickDeckCard <-> DeckView через EventBus без прямых импортов."""
+    from PySide6.QtCore import QObject, Signal
+    from modules.deck.view import DeckView
+
+    class _StubDispatcher(QObject):
+        action_started = Signal(str)
+        action_finished = Signal(str, bool, str)
+
+        def __init__(self):
+            super().__init__()
+            self.simulation_mode = True
+            self.calls = []
+
+        def dispatch(self, button_id, action, button_title=""):
+            self.calls.append((button_id, button_title))
+            self.action_started.emit(button_id)
+            self.action_finished.emit(button_id, True, "Done")
+            return True
+
+    cfg_path = tmp_path / "deck_config.json"
+    cfg_path.write_text(_make_deck_config().model_dump_json(), encoding="utf-8")
+
+    stub_dispatcher = _StubDispatcher()
+    deck_view = DeckView(config_path=str(cfg_path), dispatcher=stub_dispatcher)
+    dash_view = DashboardView(deck_config_path="")
+    try:
+        # Снимок получен через bus.deck_snapshot_requested -> DeckView -> bus.deck_snapshot_updated
+        assert "Macro 1" in dash_view.quick_deck_card._slot_buttons[0].text()
+
+        # Клик в QuickDeckCard -> bus.deck_action_requested -> DeckView._on_deck_action_requested -> dispatcher
+        dash_view.quick_deck_card._slot_buttons[0].click()
+        assert stub_dispatcher.calls == [("btn_0", "Macro 1")]
+        assert dash_view.quick_deck_card._slot_buttons[0].property("state") == "success"
+    finally:
+        dash_view.cleanup()
+        deck_view.cleanup()
 
 
 @pytest.mark.unit
@@ -228,8 +299,16 @@ def test_dashboard_swipe_left_and_cleanup_no_leaks(qapp):
         bus.media_state_changed.emit({"title": "After Cleanup", "is_playing": True})
         bus.sensors_updated.emit({"cpu_temp": 99.0})
         bus.theme_changed.emit("duckmain")
+        bus.deck_snapshot_updated.emit({
+            "active_profile": "default",
+            "pages": [{"id": "default", "name": "New", "buttons": [{"id": "x", "slot_index": 0, "title": "Leaked"}]}],
+        })
+        bus.deck_action_started.emit("btn_0")
+        bus.deck_action_finished.emit("btn_0", True, "OK")
+        view.quick_deck_card._reset_slot_state(view.quick_deck_card._slot_buttons[0])
         assert view.now_playing_card.lbl_title.text() != "After Cleanup"
         assert view.telemetry_card.lbl_cpu_val.text() != "99°C"
+        assert "Leaked" not in view.quick_deck_card._slot_buttons[0].text()
     finally:
         bus.home_requested.disconnect(on_home)
         view.cleanup()

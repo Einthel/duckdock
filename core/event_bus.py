@@ -62,6 +62,11 @@ class EventBus(QObject):
     deck_notification = Signal(str)  # трансляция сообщений в тикер панели
     deck_page_changed = Signal(str)  # синхронизация смены активного профиля / страницы
     deck_config_updated = Signal()   # горячая перезагрузка конфигурации макро-панели DuckDeck
+    deck_action_requested = Signal(dict)  # {"button_id": str, "page_id": str, "slot_index": int, "title": str}
+    deck_action_started = Signal(str)  # button_id
+    deck_action_finished = Signal(str, bool, str)  # button_id, success, message
+    deck_snapshot_requested = Signal()  # запрос снимка страниц и кнопок Deck (Dashboard -> Deck)
+    deck_snapshot_updated = Signal(dict)  # {"active_profile": str, "pages": [...]}
 
     # Локализация и интернационализация (i18n)
     language_changed = Signal(str)  # код активного языка ("ru", "en")
