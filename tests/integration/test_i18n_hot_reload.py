@@ -66,8 +66,8 @@ def test_i18n_hot_reload_end_to_end(qapp, monkeypatch):
         assert win.page_sensors.lbl_ram_sub.text() == "Высокоскоростной канал"
         assert win.page_sensors.lbl_cooling_status.text() == "● ОБДУВ В НОРМЕ"
 
-        # Медиаплеер
-        assert win.page_yt.lbl_header.text() == "▶ MEDIA & YOUTUBE"
+        # Медиаплеер (WebAppView YouTube)
+        assert win.page_yt.lbl_header.text() == "▶ YOUTUBE"
         assert win.page_yt.btn_login.text() == "🔑 Войти"
 
         # Витрина диагностики

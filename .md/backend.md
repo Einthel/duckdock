@@ -1,6 +1,6 @@
 # DuckDock / TouchWM: Архитектурная спецификация модулей
 
-> **Статус:** v0.7.4 (**GeneralSettingsTab Modernization & Diagnostics**: двухколоночная приборная панель `GeneralSettingsTab`, `_DisplayTopologyPreview`, процентные слайдеры диммера и `bus.dimmer_preview_requested`, `StealthConfig.mouse_barrier_enabled`, `core.dpi.get_dpi_awareness_status()`, блок диагностики и сброса настроек, перенос `ui_shell_mode`/`ui_theme` из `DuckMainSettingsTab`, 100% паритет RU/EN i18n, `ruff check .` = 0, **711 тестов PASS**)  
+> **Статус:** v0.7.5 (**WebMediaHub — разделение веб-модулей & `MediaService`**: единый `MediaService`, параметризованный `WebAppView` с ленивой инициализацией `QWebEngineView`, 7 модулей `SIDEBAR_MODULES` (`youtube`/`youtube_music`/`twitch`/…), 9 `HOME_MODULES`, `AppConfig.disabled_modules`, миграция `tracked_apps`, пользовательские веб-модули `web:<id>` через `MediaServiceDialog`, 100% паритет RU/EN i18n, `ruff check .` = 0, **726 тестов PASS**)  
 > **Целевая среда:** Windows 10/11 x64, 27" Primary (dGPU) + 7" 1024×600 JRP7813S Touchscreen (iGPU AMD Radeon Graphics).
 
 ---
@@ -65,10 +65,13 @@ flowchart TD
             SMTC["smtc_bridge.SmtcBridge (WinRT asyncio)"]
             YMSvc["yandex_service.YandexMusicService (QThreadPool)"]
             MCoord["coordinator.MediaCoordinator"]
+            MSvc["service.MediaService (Single Bridge Owner)"]
             MBar["widgets.mini_media_bar.MiniMediaBar"]
-            MView["view.YouTubeMediaView (TouchModuleView, Web Hub)"]
+            MView["view.WebAppView (TouchModuleView, Lazy WebEngine)"]
             WP --> ABI
-            MView --> MCoord
+            MSvc --> MCoord
+            MSvc --> SMTC
+            MView --> MSvc
             MCoord --> SMTC
             MCoord --> YMSvc
         end
@@ -248,15 +251,16 @@ flowchart TD
 
 ### `modules.media` — Универсальный медиа-хаб (`Web` + WinRT SMTC `Now Playing`)
 
-- `models.py`: Pydantic v2 DTO `MediaTrackState` (включая `position_ms`, `duration_ms`, `shuffle_active`, `repeat_mode`, `like_state`, `can_seek`, `can_shuffle`, `can_repeat`, `can_like`) и `SmtcSessionInfo`.
+- `models.py`: Pydantic v2 DTO `MediaTrackState` (включая `module_id`, `position_ms`, `duration_ms`, `shuffle_active`, `repeat_mode`, `like_state`, `can_seek`, `can_shuffle`, `can_repeat`, `can_like`), `SmtcSessionInfo` и `WebAppSpec`.
+- `service.py` (`MediaService`): Единый владелец `SmtcBridge` и `MediaCoordinator` на уровне `MainWindow`; реестр нескольких встроенных источников (`register_embedded_source`, `unregister_embedded_source`) и централизованный `cleanup()`.
 - `smtc_bridge.SmtcBridge`: Асинхронный WinRT SMTC-мост в выделенном `asyncio`-потоке с `HAS_WINRT` fallback, Anti-Echo Guard (фильтрация собственного PID и `QtWebEngineProcess`), сжатием обложек через `QImage` (`<= 512×512 px`), LRU-кэшем (32 записи), чтением `timeline_properties` и `playback_info`, подпиской на `timeline_properties_changed`, поддержкой `seek(position_ms)`, `toggle_shuffle`, `cycle_repeat` и fallback `try_pause_async()`/`try_play_async()`.
 - `yandex_service.YandexMusicService`: Фоновый клиент на базе `QThreadPool` / `QRunnable` с опциональным импортом `yandex-music` (`HAS_YANDEX_MUSIC`), определением клиента (`is_yandex_music_app`), `OrderedDict` LRU-кэшем `track_id` (`MAX_TRACK_CACHE_SIZE = 256`), кэшированием лайков, `DEFAULT_DEBOUNCE_MS = 300`, обработкой `like` / `dislike` (с авто-скипом `next` при дизлайке) и изоляцией токена от логов.
-- `coordinator.MediaCoordinator`: Единая точка арбитража (`embedded` vs `smtc`), обогащение `MediaTrackState` статусом Яндекс.Музыки (`like_state`, `can_like`), дифф-эмиссии `bus.media_state_changed` и маршрутизация `bus.media_action_requested`, `bus.media_seek_requested`, `bus.media_source_selected`, `bus.media_secrets_updated`.
-- `settings_tab.py` (`MediaSettingsTab`): Вкладка настроек медиа-хаба с write-only вводом OAuth-токена Яндекс.Музыки (`EchoMode.Password`), сохранением в Windows DPAPI (`core/secret_store.py`), кнопкой удаления секрета и авто-миграцией legacy-токена из `config.json`.
-- `web_profile.WebProfileManager`: Изолированный постоянный профиль Chromium `%LOCALAPPDATA%/DuckDock/web_profile` с инжекцией скриптов блокировки рекламы, стилей и отслеживанием авторизации (`youtube`, `twitch`).
+- `coordinator.MediaCoordinator`: Единая точка арбитража (`embedded` с учётом активного `module_id` vs `smtc`), обогащение `MediaTrackState` статусом Яндекс.Музыки (`like_state`, `can_like`), дифф-эмиссии `bus.media_state_changed` и маршрутизация `bus.media_action_requested`, `bus.media_seek_requested`, `bus.media_source_selected`, `bus.media_secrets_updated`.
+- `settings_tab.py` (`MediaSettingsTab`, `MediaServiceDialog`): Вкладка настроек медиа-хаба с переключателями модулей (`disabled_modules`), управлением сервисами и диалогом добавления пользовательских веб-модулей (`web:<id>`, URL/ID-валидация, иконка, `accent_color`, `register_as_module`), проверкой cookies домена и write-only вводом OAuth-токена Яндекс.Музыки в Windows DPAPI (`core/secret_store.py`).
+- `web_profile.WebProfileManager`: Изолированный постоянный профиль Chromium `%LOCALAPPDATA%/DuckDock/web_profile` с инжекцией `resources/js/media_bridge.js` и скриптов блокировки рекламы, проверкой статуса cookies по домену и отслеживанием авторизации.
 - `interceptor.AdBlockInterceptor`: Сетевой фильтр (`QWebEngineUrlRequestInterceptor`), блокирующий трекеры и рекламу.
 - `widgets.mini_media_bar.MiniMediaBar`: Сенсорный виджет управления медиа в сайдбаре (64×54px) с бегущей строкой `MarqueeLabel` и кнопками ⏮ ⏯ ⏭.
-- `view.YouTubeMediaView(TouchModuleView)` (алиас `MediaHubView` / `YouTubeView`): Чистый полноэкранный Web-хаб (`YouTube` / `Twitch`) с автоперезагрузкой по `bus.media_auth_updated` и ответом на `bus.media_refresh_requested` (экран `Now Playing` вынесен в `ui.music_view.MusicView`).
+- `view.WebAppView(TouchModuleView)` (алиасы `YouTubeMediaView` / `MediaHubView` / `YouTubeView`): Параметризованный `WebAppSpec`-контейнер с ленивым созданием `QWebEngineView` при первом `showEvent()` / `ensure_loaded()`, автоперезагрузкой по `bus.media_auth_updated`, ответом на `bus.media_refresh_requested` и поддержкой динамических модулей `web:<id>`.
 
 ### `modules.deck` — Сенсорная макро-панель DuckDeck v0.6.4
 
@@ -361,8 +365,8 @@ flowchart TD
 - `theme.py`: Единая дизайн-система и Dual-Theme (`THEME_OBSIDIAN`, `THEME_DUCKMAIN`, `ThemePalette`, `get_theme()`), токены `SURFACE_0_CANVAS..3_HOVER`, `BORDER_*`, `TEXT_*`, `RADIUS_SQUIRCLE = 22`, `RADIUS_SQUIRCLE_SM = 13`, `TOUCH_MIN_SIZE = 44`, `apply_touch_scroll(scroll_area)` и QSS-генераторы `build_dock_qss` (`#duckmain_dock`), `build_popover_qss`, `build_dashboard_card_qss`, `build_home_qss` (`#duckmain_home_view`).
 - `color_utils.py`: Извлечение адаптивной тёмной палитры из `QPixmap` (`CoverPalette`, `extract_cover_palette()`, `default_cover_palette()`) через уменьшение до `24×24 QImage` в HSV с fallback на токены `core/theme.py`.
 - `secret_store.py`: Защищённое локальное хранилище секретов на базе Windows DPAPI (`CryptProtectData`/`CryptUnprotectData` в `%APPDATA%\DuckDock\secrets.dpapi`) для `YANDEX_MUSIC_TOKEN_KEY`, с авто-миграцией `migrate_yandex_token_from_config()`.
-- `module_registry.py`: Декларативный реестр модулей (`MODULE_REGISTRY`, `ModuleDescriptor` с `icon_path`, `SIDEBAR_MODULES`, `HOME_MODULES`, `SETTINGS_MODULES`, `SETTINGS_TAB_ORDER`) по строковым `module_id` (`media`, `telemetry`, `deck`, `audio`, `showcase`, `general`, `peripherals`, `duckmain`, `music`), хелперы `resolve_resource_path()` и `to_relative_resource_path()` (dev + `sys._MEIPASS`) и реестр слотов расширений (`register_extension_widget` / `create_extension_widget`).
-- `config_schema.py` & `settings_base.py`: Базовые схемы `AppConfig` (`ui_shell_mode`, `ui_theme`, `StealthConfig.mouse_barrier_enabled`, `DuckMainConfig` с `hidden_home_modules` и `wallpaper_path`, `TrackedAppConfig` с `exe_path`/`icon_path`/`show_on_home`/`pin_to_dock`/`launch_on_click`), хелперы `resolve_config_path()`, `resolve_config_dir()` и `resolve_wallpaper_path()`, `@model_validator(mode="before")` для обратной совместимости старых `config.json` (`dockplay`/`carplay` → `duckmain`) и контракт вкладок `BaseSettingsTab`.
+- `module_registry.py`: Декларативный реестр модулей (`MODULE_REGISTRY`, `ModuleDescriptor` с `icon_path`, `SIDEBAR_MODULES` (7 вкладок `0..6`: `youtube`, `youtube_music`, `twitch`, `telemetry`, `deck`, `audio`, `showcase`), `HOME_MODULES` (9 элементов), `SETTINGS_MODULES`, `SETTINGS_TAB_ORDER`), хелперы `is_module_enabled()`, `resolve_resource_path()` и `to_relative_resource_path()` (dev + `sys._MEIPASS`) и реестр слотов расширений (`register_extension_widget` / `create_extension_widget`).
+- `config_schema.py` & `settings_base.py`: Базовые схемы `AppConfig` (`ui_shell_mode`, `ui_theme`, `disabled_modules`, `StealthConfig.mouse_barrier_enabled`, `DuckMainConfig` с `hidden_home_modules` и `wallpaper_path`, `MediaServiceConfig` с `icon_path`/`accent_color`/`register_as_module`, `TrackedAppConfig` с `exe_path`/`icon_path`/`show_on_home`/`pin_to_dock`/`launch_on_click` и миграцией `tab_index in (5, 6) -> 7, 8`), хелперы `resolve_config_path()`, `resolve_config_dir()` и `resolve_wallpaper_path()`, `@model_validator(mode="before")` для обратной совместимости старых `config.json` (`dockplay`/`carplay` → `duckmain`) и контракт вкладок `BaseSettingsTab`.
 - `widgets/` (`core/widgets/`): Переиспользуемые тач-примитивы `SparklineWidget`, `TouchSlider`, `MarqueeLabel` (в `ui/widgets/` сохранены re-export шимы).
 - `dpi.py`: Инициализация Per-Monitor DPI Awareness V2 (`SetProcessDpiAwarenessContext(-4)`) и диагностика `get_dpi_awareness_status() -> str`.
 - `i18n/`: Полнофункциональный движок интернационализации и локализации (I18n):

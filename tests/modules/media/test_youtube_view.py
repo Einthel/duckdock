@@ -108,14 +108,17 @@ def test_sidebar_contains_settings_and_stealth_focus(qapp):
 
 @pytest.mark.unit
 def test_youtube_view_initialization(qapp):
-    """Проверка создания YouTubeView, Stealth Focus на кнопках и навигации."""
+    """Проверка создания YouTubeView (WebAppView), ленивой инициализации, Stealth Focus и навигации."""
     with patch("modules.media.smtc_bridge.SmtcBridge.start"):
         view = YouTubeView()
         try:
             assert view is not None
+            # Ленивая инициализация: до show()/ensure_loaded() QWebEngineView ещё не создан
+            assert view.web_view is None
 
             if HAS_WEBENGINE:
-                assert hasattr(view, "web_view")
+                view.ensure_loaded()
+                assert view.web_view is not None
                 assert view.web_view.page() is not None
                 # Проверка флага воспроизведения без жеста пользователя
                 from PySide6.QtWebEngineCore import QWebEngineSettings
@@ -177,7 +180,6 @@ def test_youtube_view_retranslate_ui(qapp):
         try:
             # 1. Русский язык
             assert view.lbl_header.text() == "▶ MEDIA & YOUTUBE"
-            assert view.btn_ytm.text() == "YouTube Music"
             assert view.btn_login.text() == "🔑 Войти"
             assert view.btn_login.toolTip() == "Авторизация в аккаунте Google / YouTube Music"
             assert view.btn_reload.toolTip() == "Перезагрузить страницу"

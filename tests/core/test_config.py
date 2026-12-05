@@ -146,8 +146,9 @@ def test_duckmain_shell_config_and_tracked_app_defaults():
 
     assert MODULES_BY_ID["general"].show_on_home is True
     assert MODULES_BY_ID["music"].show_on_home is True
+    assert MODULES_BY_ID["youtube"].show_on_home is True
     assert MODULES_BY_ID["peripherals"].show_on_home is False
-    assert MODULES_BY_ID["media"].show_on_home is True
+    assert MODULES_BY_ID["media"].show_on_home is False
     assert len(MODULES_BY_ID["media"].icon_bg_gradient) == 2
     assert all(m.show_on_home for m in HOME_MODULES)
 

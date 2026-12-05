@@ -31,15 +31,16 @@
     "lock_input_mode": false
   },
   "dimmer": {
-    "default_opacity": 0.79,
+    "default_opacity": 0.0,
     "night_mode_opacity": 0.5,
     "step": 0.05
   },
+  "disabled_modules": [],
   "tracked_apps": [
     {
       "name": "Hiddify",
       "process_name": "Hiddify.exe",
-      "tab_index": 5,
+      "tab_index": 7,
       "auto_tile": true,
       "exe_path": "C:/Program Files/Hiddify/Hiddify.exe",
       "icon_path": "resources/deck/icons/deck/HiddifyLogo.jpg",
@@ -50,7 +51,7 @@
     {
       "name": "wireguard",
       "process_name": "wireguard.exe",
-      "tab_index": 6,
+      "tab_index": 8,
       "auto_tile": true,
       "exe_path": "C:/Program Files/WireGuard/wireguard.exe",
       "icon_path": "resources/deck/icons/deck/wireguard.svg",
@@ -70,19 +71,37 @@
         "id": "youtube_music",
         "label": "YouTube Music",
         "url": "https://music.youtube.com",
-        "enabled": true
+        "enabled": true,
+        "icon_path": null,
+        "accent_color": "#38bdf8",
+        "register_as_module": false
       },
       {
         "id": "youtube",
         "label": "YouTube",
         "url": "https://www.youtube.com",
-        "enabled": true
+        "enabled": true,
+        "icon_path": null,
+        "accent_color": "#38bdf8",
+        "register_as_module": false
       },
       {
         "id": "twitch",
         "label": "Twitch",
         "url": "https://www.twitch.tv",
-        "enabled": true
+        "enabled": true,
+        "icon_path": null,
+        "accent_color": "#38bdf8",
+        "register_as_module": false
+      },
+      {
+        "id": "vk_video",
+        "label": "VK Video",
+        "url": "https://vkvideo.ru/",
+        "enabled": false,
+        "icon_path": "C:/Users/nexus/Downloads/images.png",
+        "accent_color": "#38bdf8",
+        "register_as_module": false
       }
     ]
   },
@@ -147,6 +166,7 @@
       "{0.0.0.00000000}.{ad4ac1f1-7ec6-47de-8ad2-5f07bafe2042}"
     ],
     "quick_toggle_device_ids": [
+      "{0.0.0.00000000}.{00e4391d-6174-4afa-bcec-7d087b5481c1}",
       "{0.0.0.00000000}.{6075f3b6-604b-4154-869d-336bf5d2b7ce}",
       "{0.0.0.00000000}.{8a6dd649-87cc-4525-ae45-b0b97a785c0f}"
     ],
@@ -155,7 +175,7 @@
       "mstsc.exe"
     ],
     "panel_sound_device_id": "{0.0.0.00000000}.{ad4ac1f1-7ec6-47de-8ad2-5f07bafe2042}",
-    "panel_sound_volume": 22
+    "panel_sound_volume": 78
   },
   "peripherals": {
     "enabled": true,
@@ -172,7 +192,9 @@
     "pinned_dock_apps": [],
     "auto_hide_inactive_windows": true,
     "strip_window_decorations": true,
-    "hidden_home_modules": [],
+    "hidden_home_modules": [
+      "twitch"
+    ],
     "wallpaper_path": "wallpapers/gta6_wall_0e58ed7d.jpg",
     "home_icon_size": "large"
   }

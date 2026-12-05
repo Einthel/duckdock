@@ -1,10 +1,10 @@
 # DuckDock / TouchWM
 
-[![Version](https://img.shields.io/badge/version-0.7.3-38bdf8.svg)](.md/changelog.md)
+[![Version](https://img.shields.io/badge/version-0.7.5-38bdf8.svg)](.md/changelog.md)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/)
 [![PySide6](https://img.shields.io/badge/GUI-PySide6%20Qt6-green.svg)](https://wiki.qt.io/Qt_for_Python)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-lightgrey.svg)](https://microsoft.com/windows)
-[![Tests](https://img.shields.io/badge/tests-692%20passed-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/tests-726%20passed-brightgreen.svg)]()
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 Легковесный сенсорный оконный менеджер и панель управления (**Touch Dashboard & Macro Deck**) для вспомогательного 7-дюймового IPS-дисплея (1024×600 JRP7813S) под управлением Windows 10/11 x64.
@@ -42,8 +42,8 @@
   </tr>
   <tr>
     <td width="50%" align="center">
-      <b>🎬 5. Интеграция YouTube (в разработке)</b><br/>
-      <sub>Изолированный Web-хаб (YouTube Music / YouTube / Twitch) на iGPU с AdBlock</sub><br/><br/>
+      <b>🎬 5. Интеграция Web-сервисов (YouTube / YouTube Music / Twitch)</b><br/>
+      <sub>Изолированный Web-хаб (`WebAppView`) на iGPU с AdBlock, Media Bridge и пользовательскими сервисами `web:<id>`</sub><br/><br/>
       <img src="docs/screenshots/11_youtube_integration.png" alt="Интеграция YouTube" width="100%"/>
     </td>
     <td width="50%" align="center">
@@ -102,17 +102,17 @@
 * **Touch Gesture Engine**: Двухпальцевый вертикальный свайп для быстрого циклического переключения экранов (`core.touch_filter`).
 * **Per-Monitor DPI Awareness V2**: Честная попиксельная координатная сетка 1024×600 без искажений масштабирования Windows.
 
-### 2. 📱 DuckMain Shell & Dual-Theme (v0.7.0–0.7.3)
-* **Два режима оболочки (`Classic` ↔ `DuckMain`) и Dual-Theme**: Горячее переключение между классическим сайдбаром (`80 px`) и сенсорной оболочкой `DuckMain` (`Dark Obsidian v2` / `DuckMain Style`).
+### 2. 📱 DuckMain Shell & Dual-Theme (v0.7.0–0.7.5)
+* **Два режима оболочки (`Classic` ↔ `DuckMain`) и Dual-Theme**: Горячее переключение между классическим сайдбаром (`80 px` с адаптивной высотой кнопок и прокруткой) и сенсорной оболочкой `DuckMain` (`Dark Obsidian v2` / `DuckMain Style`).
 * **Умный левый док (`DuckMainDock`, `104×600 px`)**: Интерактивный Status Bar (часы `HH:MM`, индикаторы mute / низкий заряд / input lock), шторка быстрых действий `ControlPopover` (Диммер, Input Lock, Настройки), 4 стабильных MRU-слота с закреплением и кнопка Home / Dashboard.
-* **Рабочий стол 4×2 (`HomeView`)**: Сквирклы `AppSquircleTile` (`96×96 px`) с векторными SVG-иконками в стиле Apple (`resources/icons/apple/*.svg`), настраиваемой видимостью встроенных модулей (`hidden_home_modules`), запуском внешних приложений (`tracked_apps` с авто-тайлингом) и поддержкой пользовательских обоев рабочего стола (`<config_dir>/wallpapers/`).
+* **Рабочий стол 4×2 (`HomeView`)**: Сквирклы `AppSquircleTile` (`96×96 px`) с векторными SVG-иконками в стиле Apple (`resources/icons/apple/*.svg`), настраиваемой видимостью и отключением модулей (`hidden_home_modules`, `disabled_modules`), запуском внешних приложений (`tracked_apps` с авто-тайлингом), пользовательских веб-модулей `web:<id>` и поддержкой пользовательских обоев (`<config_dir>/wallpapers/`).
 * **Split-дашборд (`DashboardView`, 55% / 45%)**: Адаптивная карточка плеера `NowPlayingCard` (переход в «Музыку», переключение аудиовыхода и громкость активной сессии), `QuickDeckCard` (сетка 2×2 макросов) и `TelemetryPeripheralsCard` (CPU/GPU + заряд периферии).
 
-### 3. 🎵 Музыка (`MusicView`), Яндекс.Музыка & 🎬 YouTube Web-хаб
+### 3. 🎵 Музыка (`MusicView`), Яндекс.Музыка & 🎬 Раздельный Web-хаб (`WebAppView`)
 * **Адаптивная карточка плеера `NowPlayingCard` (`core.color_utils`)**: Автоматический расчёт доминантного тёмного градиента и акцентной кнопки из обложки трека (`QPixmap` → HSV) с плавной анимацией (`280 ms`), интерактивным прогресс-баром (`seek` через SMTC), кнопками `dislike / prev / play-pause / next / like` и встроенным слайдером громкости активной аудиосессии (Per-App WASAPI с fallback на Master).
 * **Интеграция с Яндекс.Музыкой (`modules.media.yandex_service`) и DPAPI (`core.secret_store`)**: Фоновая синхронизация лайков и дизлайков через `yandex-music` API (`QThreadPool`, LRU-кэш, debounce `300 ms`, авто-скип при дизлайке) и безопасное хранение OAuth-токена в Windows DPAPI (`%APPDATA%\DuckDock\secrets.dpapi`).
-* **Выделенный экран `MusicView` и расширенный SMTC-мост**: Изолированное представление системного плеера (`160×160`), обложки до `512 px`, чтение таймлайна (`position_ms`, `duration_ms`), `shuffle`/`repeat` и выбор активных сессий WinRT SMTC.
-* **Чистый Web-хаб `YouTubeMediaView`**: Изолированный рендеринг Chromium на iGPU (`QTWEBENGINE_CHROMIUM_FLAGS`), сетевой блокировщик рекламы и трекеров `AdBlockInterceptor` и постоянный профиль в `%LOCALAPPDATA%/DuckDock/web_profile`.
+* **Выделенный экран `MusicView` и единый `MediaService`**: Изолированное представление системного плеера (`160×160`), обложки до `512 px`, чтение таймлайна (`position_ms`, `duration_ms`), `shuffle`/`repeat`, выбор активных сессий WinRT SMTC и арбитраж нескольких встроенных веб-источников через `MediaCoordinator`.
+* **Раздельные веб-модули (`YouTube`, `YouTube Music`, `Twitch`) и конструктор `web:<id>`**: Параметризованный `WebAppView` с ленивой инициализацией `QWebEngineView` на iGPU (`QTWEBENGINE_CHROMIUM_FLAGS`), доменной изоляцией стилей, `AdBlockInterceptor`, постоянным профилем в `%LOCALAPPDATA%/DuckDock/web_profile` (включая проверку OAuth-cookies для Google / VK Видео) и динамическим созданием пользовательских веб-модулей через `MediaServiceDialog`.
 * **Mini Media Bar**: Компактный плеер в классическом сайдбаре с бегущей строкой `MarqueeLabel` и быстрым управлением.
 
 ### 4. 🎛 DuckDeck — Сенсорная макро-панель и WYSIWYG-редактор
@@ -135,6 +135,7 @@
 
 ### 8. ⚙ Единый центр настроек, Диммер и Локализация (RU / EN)
 * **Единый центр настроек (`SettingsCenterWindow`, 1160×760)**: 7 вкладок (`YouTube`, `Monitoring`, `DuckDeck`, `Аудио`, `Основные`, `Периферия`, `DuckMain`) на основном 27" экране с атомарным сохранением без гонок lost-update.
+* **Модернизированная вкладка «Основные» (`GeneralSettingsTab`)**: Двухколоночная приборная панель с интерактивной топологией мониторов (`_DisplayTopologyPreview`), быстрыми пресетами Stealth Focus (`mouse_barrier_enabled`), процентными слайдерами диммера с кнопкой теста (`2с`) и блоком диагностики (`DPI V2`, `iGPU / CASO`, версия, сброс настроек).
 * **Software Dimmer Overlay**: Сквозной слой плавного затемнения (0.0 .. 0.95, `QVariantAnimation`).
 * **Localization-First (`core.i18n`)**: Словари `locales/ru.json` и `locales/en.json` со 100% паритетом ключей, плюрализацией `tp()`, мгновенным Hot Reload (`bus.language_changed`) и AST-линтером чистоты UI.
 
@@ -153,7 +154,7 @@
 duckdock/
 ├── main.py                     # Точка входа: DPI Awareness V2, Chromium Flags, запуск
 ├── config.json                 # Пользовательские настройки (дисплей, тайминги, DuckMain)
-├── pyproject.toml              # Метаданные проекта (v0.7.3), зависимости, pytest и ruff
+├── pyproject.toml              # Метаданные проекта (v0.7.5), зависимости, pytest и ruff
 ├── DuckDock.spec               # Конфигурация PyInstaller (--onedir, QtSvg, WinRT, locales)
 ├── requirements.txt            # Зафиксированные версии библиотек
 │
@@ -177,7 +178,7 @@ duckdock/
 ├── modules/                    # Автономные функциональные подсистемы (Feature-First)
 │   ├── audio/                  # Сенсорный микшер, PyCaw, COM IPolicyConfigClient
 │   ├── telemetry/              # Аппаратный мониторинг Ring 0 и NOC-дашборд
-│   ├── media/                  # YouTube/Twitch Web-хаб, SMTC-мост, MediaCoordinator, YandexMusicService
+│   ├── media/                  # Раздельные Web-модули (WebAppView), MediaService, SMTC, YandexMusicService
 │   ├── deck/                   # Макро-панель DuckDeck и WYSIWYG-редактор (editor/)
 │   ├── peripherals/            # Монитор заряда беспроводной периферии (PnP/XInput/GATT/HID)
 │   └── settings/               # Единый центр настроек (SettingsCenterWindow, 7 вкладок)
@@ -196,7 +197,7 @@ duckdock/
 ├── locales/                    # Словари локализации (ru.json, en.json — 100% паритет)
 ├── resources/icons/apple/      # Векторный набор SVG-иконок для DuckMain
 │
-└── tests/                      # Набор тестов (692 теста: core, modules, ui, unit, integration)
+└── tests/                      # Набор тестов (726 тестов: core, modules, ui, unit, integration)
     ├── core/                   # Тесты фундамента и AST-линтер локализации
     ├── modules/                # Тесты функциональных модулей
     ├── ui/                     # Тесты оболочки, виджетов и DuckMain
@@ -249,7 +250,7 @@ build.bat
 
 ## 🧪 Тестирование и линтинг
 
-Полный набор автоматических тестов включает **692** модульных, компонентных и интеграционных теста:
+Полный набор автоматических тестов включает **726** модульных, компонентных и интеграционных теста:
 
 ```powershell
 pytest tests/

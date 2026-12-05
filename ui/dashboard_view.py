@@ -766,6 +766,9 @@ class NowPlayingCard(QFrame):
         self._device_name: str = ""
         self._source_app: str = ""
         self._last_source_app: str = ""
+        self._selected_source: str = "auto"
+        self._embedded_sources: List[Dict[str, Any]] = []
+        self._smtc_sessions: List[Any] = []
         self._last_thumb_b64: Optional[str] = None
         self._volume_level: float = 1.0
         self._is_muted: bool = False
@@ -806,6 +809,21 @@ class NowPlayingCard(QFrame):
 
         self.lbl_source = _SourceIconBadge(self)
         header.addWidget(self.lbl_source)
+
+        self.btn_source_chip = QPushButton(t("duckmain.dashboard.source_auto"), self)
+        self.btn_source_chip.setObjectName("dash_source_chip")
+        self.btn_source_chip.setFocusPolicy(Qt.NoFocus)
+        self.btn_source_chip.setMinimumSize(TOUCH_MIN_SIZE, 36)
+        self.btn_source_chip.setStyleSheet(
+            "QPushButton#dash_source_chip {"
+            " background: rgba(255,255,255,0.08); color: #e2e8f0;"
+            " border: 1px solid rgba(255,255,255,0.14); border-radius: 10px;"
+            " padding: 0 10px; font-size: 12px; font-weight: 600;"
+            "}"
+            "QPushButton#dash_source_chip:pressed { background: rgba(255,255,255,0.18); }"
+        )
+        self.btn_source_chip.clicked.connect(self._on_cycle_source_clicked)
+        header.addWidget(self.btn_source_chip)
 
         header.addStretch(1)
 
@@ -993,6 +1011,62 @@ class NowPlayingCard(QFrame):
         self._media_state = dict(state)
         self._render_media()
 
+    def update_embedded_sources(self, sources: list) -> None:
+        self._embedded_sources = [dict(s) for s in (sources or []) if isinstance(s, dict)]
+        self._render_source_chip()
+
+    def update_smtc_sessions(self, sessions: list) -> None:
+        self._smtc_sessions = list(sessions) if sessions else []
+        self._render_source_chip()
+
+    def update_selected_source(self, source_id: str) -> None:
+        if isinstance(source_id, str) and source_id:
+            self._selected_source = source_id
+            self._render_source_chip()
+
+    def _available_source_ids(self) -> List[tuple[str, str]]:
+        items: List[tuple[str, str]] = [("auto", t("duckmain.dashboard.source_auto"))]
+        for emb in self._embedded_sources:
+            emb_id = str(emb.get("id") or "").strip()
+            if emb_id:
+                src = str(emb.get("source_id") or f"embedded:{emb_id}")
+                items.append((src, str(emb.get("name") or emb_id)))
+        for sess in self._smtc_sessions:
+            if isinstance(sess, dict):
+                sid = str(sess.get("session_id") or "")
+                name = str(sess.get("display_name") or sid)
+            else:
+                sid = str(getattr(sess, "session_id", "") or "")
+                name = str(getattr(sess, "display_name", sid) or sid)
+            if sid:
+                items.append((f"smtc:{sid}", name))
+        return items
+
+    def _on_cycle_source_clicked(self) -> None:
+        choices = self._available_source_ids()
+        if len(choices) <= 1:
+            bus.media_source_selected.emit("auto")
+            return
+        ids = [c[0] for c in choices]
+        if self._selected_source in ids:
+            next_idx = (ids.index(self._selected_source) + 1) % len(ids)
+        else:
+            next_idx = 1
+        next_src = ids[next_idx]
+        self._selected_source = next_src
+        self._render_source_chip()
+        bus.media_source_selected.emit(next_src)
+
+    def _render_source_chip(self) -> None:
+        choices = dict(self._available_source_ids())
+        if self._selected_source != "auto" and self._selected_source in choices:
+            label = choices[self._selected_source]
+        elif self._source_app:
+            label = self._source_app
+        else:
+            label = t("duckmain.dashboard.source_auto")
+        self.btn_source_chip.setText(label)
+
     def update_playback_device(self, device_name: str, _device_id: str = "") -> None:
         self._device_name = (device_name or "").strip()
         self._render_audio_button()
@@ -1041,6 +1115,7 @@ class NowPlayingCard(QFrame):
         src_label = source_app if source_app else t("duckmain.dashboard.source_auto")
         self.lbl_source.set_source(source_app)
         self.lbl_source.setToolTip(t("duckmain.dashboard.source_badge", source=src_label))
+        self._render_source_chip()
 
         self.btn_play_pause.set_playing(is_playing)
 
@@ -1569,6 +1644,9 @@ class DashboardView(TouchModuleView):
 
         bus.theme_changed.connect(self._on_theme_changed)
         bus.media_state_changed.connect(self.now_playing_card.update_media_state)
+        bus.embedded_sources_updated.connect(self.now_playing_card.update_embedded_sources)
+        bus.media_sessions_updated.connect(self.now_playing_card.update_smtc_sessions)
+        bus.media_source_selected.connect(self.now_playing_card.update_selected_source)
         bus.playback_device_changed.connect(self.now_playing_card.update_playback_device)
         bus.master_volume_changed.connect(self.now_playing_card.update_master_volume)
         bus.media_session_volume_changed.connect(self.now_playing_card.update_media_session_volume)
@@ -1672,6 +1750,9 @@ class DashboardView(TouchModuleView):
             for sig, slot in (
                 (bus.theme_changed, self._on_theme_changed),
                 (bus.media_state_changed, self.now_playing_card.update_media_state),
+                (bus.embedded_sources_updated, self.now_playing_card.update_embedded_sources),
+                (bus.media_sessions_updated, self.now_playing_card.update_smtc_sessions),
+                (bus.media_source_selected, self.now_playing_card.update_selected_source),
                 (bus.playback_device_changed, self.now_playing_card.update_playback_device),
                 (bus.master_volume_changed, self.now_playing_card.update_master_volume),
                 (bus.media_session_volume_changed, self.now_playing_card.update_media_session_volume),

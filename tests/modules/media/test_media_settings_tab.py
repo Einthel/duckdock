@@ -62,7 +62,7 @@ def test_web_profile_manager_settings_methods(qapp, tmp_path):
 
 @pytest.mark.unit
 def test_youtube_view_reacts_to_media_config_updated(qapp):
-    """Проверка динамической перестройки quick_bar в YouTubeView по bus.media_config_updated."""
+    """Проверка горячего применения MediaConfig в WebAppView (YouTubeView) по bus.media_config_updated."""
     with patch("modules.media.view.HAS_WEBENGINE", False), patch(
         "modules.media.smtc_bridge.SmtcBridge.start"
     ):
@@ -78,8 +78,9 @@ def test_youtube_view_reacts_to_media_config_updated(qapp):
                 ],
             ).model_dump()
             bus.media_config_updated.emit(payload)
-            assert len(view._service_buttons) == 1
-            assert view._service_buttons[0].text() == "YTM"
+            assert view._media_config.zoom_factor == 1.25
+            assert view._media_config.adblock_enabled is False
+            assert view._media_config.user_agent_mode == "firefox"
         finally:
             view.cleanup()
             view.deleteLater()
@@ -208,3 +209,93 @@ def test_web_profile_real_qnetwork_cookie_and_tab_table(qapp, tmp_path):
             tab.deleteLater()
     finally:
         WebProfileManager.reset_instance()
+
+
+@pytest.mark.unit
+def test_vk_video_auth_status_and_cookie_logging(qapp, tmp_path, capsys):
+    """Анонимные cookies vkvideo.ru не считаются входом; auth-cookie vk.com авторизуют vk_video."""
+    from PySide6.QtNetwork import QNetworkCookie
+
+    WebProfileManager.reset_instance()
+    mgr = WebProfileManager.get_instance(base_dir=tmp_path)
+    try:
+        anon_cookie = QNetworkCookie(b"remixlang", b"0")
+        anon_cookie.setDomain(".vkvideo.ru")
+        mgr._on_cookie_added(anon_cookie)
+
+        st_anon = mgr.get_account_status("vk_video", service_url="https://vkvideo.ru/")
+        assert st_anon["authenticated"] is False
+        assert st_anon["cookie_count"] == 1
+
+        auth_cookie = QNetworkCookie(b"remixsid", b"vk_session_token")
+        auth_cookie.setDomain(".vk.com")
+        mgr._on_cookie_added(auth_cookie)
+
+        st_auth = mgr.get_account_status("vk_video", service_url="https://vkvideo.ru/")
+        assert st_auth["authenticated"] is True
+        assert st_auth["cookie_count"] == 2
+
+        mgr._on_cookie_removed(auth_cookie)
+        assert mgr.get_account_status("vk_video", service_url="https://vkvideo.ru/")["authenticated"] is False
+
+        out = capsys.readouterr().out
+        assert "cookieAdded: domain=vkvideo.ru name=remixlang" in out
+        assert "cookieAdded: domain=vk.com name=remixsid" in out
+        assert "cookieRemoved: domain=vk.com name=remixsid" in out
+    finally:
+        WebProfileManager.reset_instance()
+
+
+@pytest.mark.unit
+def test_media_oauth_dialog_idempotent_cleanup(qapp):
+    """_cleanup_web_view должен быть идемпотентным и останавливать web_view при закрытии."""
+    with patch("modules.media.settings_tab.HAS_WEBENGINE", False):
+        dlg = MediaOAuthDialog("https://vkvideo.ru/", service_id="vk_video")
+        mock_view = MagicMock()
+        mock_page = MagicMock()
+        dlg.web_view = mock_view
+        dlg._oauth_page = mock_page
+
+        dlg.close()
+        dlg._cleanup_web_view()
+
+        mock_view.stop.assert_called_once()
+        mock_view.hide.assert_called_once()
+        mock_page.deleteLater.assert_called_once()
+        mock_view.deleteLater.assert_called_once()
+        assert dlg.web_view is None
+        assert dlg._oauth_page is None
+
+
+@pytest.mark.unit
+def test_handle_trusted_certificate_error_vk_and_isolation():
+    """Overridable CA (-202) принимается только для доверенных VK/RU медиадоменов."""
+    from modules.media.web_profile import handle_trusted_certificate_error
+
+    class _FakeType:
+        CertificateAuthorityInvalid = 1
+        CertificateNameMismatch = 2
+
+    def _make_err(url: str, err_type: int = 1, overridable: bool = True):
+        err = MagicMock()
+        err.Type = _FakeType
+        err.isOverridable.return_value = overridable
+        err.type.return_value = err_type
+        err.url.return_value = QUrl(url)
+        return err
+
+    vk_err = _make_err("https://id.vk.com/auth")
+    assert handle_trusted_certificate_error(vk_err) is True
+    vk_err.acceptCertificate.assert_called_once()
+
+    other_err = _make_err("https://evil.example.com/login")
+    assert handle_trusted_certificate_error(other_err) is False
+    other_err.acceptCertificate.assert_not_called()
+
+    mismatch_err = _make_err("https://vkvideo.ru/", err_type=_FakeType.CertificateNameMismatch)
+    assert handle_trusted_certificate_error(mismatch_err) is False
+    mismatch_err.acceptCertificate.assert_not_called()
+
+    non_overridable = _make_err("https://vk.com/", overridable=False)
+    assert handle_trusted_certificate_error(non_overridable) is False
+    non_overridable.acceptCertificate.assert_not_called()

@@ -42,7 +42,7 @@ def test_home_view_invariants_and_squircle_geometry(qapp):
     try:
         assert view.focusPolicy() == Qt.NoFocus
         buttons = view.findChildren(QPushButton)
-        assert len(buttons) == 9  # 7 HOME_MODULES + 2 tracked_apps
+        assert len(buttons) == 11  # 9 HOME_MODULES + 2 tracked_apps
         for btn in buttons:
             assert btn.focusPolicy() == Qt.NoFocus
             assert btn.width() == 124
@@ -85,7 +85,7 @@ def test_home_view_pagination_swipe_and_live_badges(qapp):
 
     try:
         assert "app:hidden.exe" not in view._tiles
-        # 5 HOME_MODULES + 5 visible tracked_apps = 10 -> 2 pages (PAGE_SIZE = 8)
+        # 9 HOME_MODULES + 5 visible tracked_apps = 14 -> 2 pages (PAGE_SIZE = 8)
         assert PAGE_SIZE == 8
         assert view.pager.count() == 2
         assert len(view._page_dots) == 2
@@ -156,8 +156,8 @@ def test_home_view_pagination_swipe_and_live_badges(qapp):
         assert view._tiles["audio"].lbl_badge.text() == ""
         assert view._tiles["audio"].lbl_badge.isHidden()
 
-        bus.media_state_changed.emit({"is_playing": True})
-        assert view._tiles["media"].lbl_badge.text() == "▶"
+        bus.media_state_changed.emit({"is_playing": True, "module_id": "youtube"})
+        assert view._tiles["youtube"].lbl_badge.text() == "▶"
 
         bus.peripherals_updated.emit([{"name": "Mouse", "is_low_battery": True}])
         assert view._tiles["showcase"].lbl_badge.text() == "🔋1"
@@ -210,12 +210,12 @@ def test_main_window_duckmain_home_launch_and_hide_tracked_apps(qapp):
         # В режиме DuckMain стартовый экран — HomeView
         assert win.workspace_host.currentWidget() is win.page_home
 
-        # Запуск отсутствующего процесса с exe_path -> subprocess.Popen
+        # Запуск отсутствующего процесса с exe_path -> subprocess.Popen (tab_index 5,6 мигрируют в 7,8)
         with patch("ui.main_window.subprocess.Popen") as mock_popen:
             bus.open_app_requested.emit("app:spotify.exe")
             mock_popen.assert_called_once_with(["C:/Apps/Spotify.exe"])
             assert win.workspace_host.currentWidget() is win.workspace
-            assert win.workspace.currentIndex() == 5
+            assert win.workspace.currentIndex() == 7
 
         # Возврат на Home скрывает все активные внешние окна
         with patch.object(win, "_hide_app") as mock_hide:
@@ -233,7 +233,7 @@ def test_main_window_duckmain_home_launch_and_hide_tracked_apps(qapp):
             bus.open_app_requested.emit("app:happ.exe")
             mock_tile.assert_called_with("happ.exe")
             assert win.workspace_host.currentWidget() is win.workspace
-            assert win.workspace.currentIndex() == 6
+            assert win.workspace.currentIndex() == 8
 
         # Переход на Dashboard скрывает внешние окна
         with patch.object(win, "_hide_app") as mock_hide:
@@ -269,7 +269,7 @@ def test_home_view_hidden_modules_and_svg_icons(qapp):
         assert "audio" not in view_hidden._tiles
         assert "general" in view_hidden._tiles
         assert "music" in view_hidden._tiles
-        assert "media" in view_hidden._tiles
+        assert "youtube" in view_hidden._tiles
     finally:
         view_hidden.cleanup()
 

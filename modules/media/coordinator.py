@@ -45,6 +45,12 @@ class MediaCoordinator(QObject):
                 initial_token = ""
             self._yandex_service = YandexMusicService(token=initial_token, parent=self)
 
+        self._embedded_sources: dict[str, Callable[[str], None]] = {}
+        self._embedded_names: dict[str, str] = {}
+        self._embedded_states: dict[str, MediaTrackState] = {}
+        self._last_embedded_sources_snapshot: Optional[tuple] = None
+        self._active_embedded_source_id: Optional[str] = None
+        self._last_embedded_source_id: Optional[str] = None
         self._embedded_state: Optional[MediaTrackState] = None
         self._smtc_state: Optional[MediaTrackState] = None
         self._sessions: list[SmtcSessionInfo] = []
@@ -84,11 +90,107 @@ class MediaCoordinator(QObject):
         """Текущий активный исполнитель ('embedded', 'smtc' или None)."""
         return self._active_source
 
-    def update_embedded_state(self, state: dict) -> None:
+    @property
+    def active_embedded_source_id(self) -> Optional[str]:
+        """Идентификатор активного или воспроизводящего встроенного веб-источника."""
+        return self._resolve_embedded_source_id()
+
+    def register_embedded_source(
+        self,
+        source_id: str,
+        action_handler: Callable[[str], None],
+        display_name: Optional[str] = None,
+    ) -> None:
+        """Регистрирует встроенный веб-источник (youtube, youtube_music, twitch, web:<id>)."""
+        sid = source_id.strip() if isinstance(source_id, str) else ""
+        if not sid or not callable(action_handler):
+            return
+        self._embedded_sources[sid] = action_handler
+        if display_name and display_name.strip():
+            self._embedded_names[sid] = display_name.strip()
+        if self._last_embedded_source_id is None:
+            self._last_embedded_source_id = sid
+        self._emit_embedded_sources()
+
+    def unregister_embedded_source(self, source_id: str) -> None:
+        """Удаляет встроенный веб-источник из реестра и пересчитывает состояние."""
+        sid = source_id.strip() if isinstance(source_id, str) else ""
+        if not sid:
+            return
+        self._embedded_sources.pop(sid, None)
+        self._embedded_names.pop(sid, None)
+        removed_state = self._embedded_states.pop(sid, None)
+        if self._active_embedded_source_id == sid:
+            self._active_embedded_source_id = None
+        if self._last_embedded_source_id == sid:
+            self._last_embedded_source_id = next(iter(self._embedded_sources), None)
+        if not self._embedded_states:
+            self._embedded_state = None
+        else:
+            resolved_id = self._resolve_embedded_source_id()
+            self._embedded_state = self._embedded_states.get(resolved_id) if resolved_id else None
+        self._emit_embedded_sources()
+        if removed_state is not None:
+            self._evaluate_and_emit()
+
+    def get_embedded_sources_info(self) -> list[dict]:
+        """Возвращает список зарегистрированных встроенных веб-источников и их статус."""
+        items: list[dict] = []
+        for sid in self._embedded_sources:
+            st = self._embedded_states.get(sid)
+            name = (
+                self._embedded_names.get(sid)
+                or (st.source_app if st and st.source_app else "")
+                or sid
+            )
+            items.append(
+                {
+                    "id": sid,
+                    "source_id": f"embedded:{sid}",
+                    "name": name,
+                    "is_playing": bool(st and st.is_playing),
+                    "title": st.title if st else "",
+                }
+            )
+        return items
+
+    def _emit_embedded_sources(self, force: bool = False) -> None:
+        info = self.get_embedded_sources_info()
+        snap = tuple((it["id"], it["name"], it["is_playing"], it["title"]) for it in info)
+        if not force and snap == self._last_embedded_sources_snapshot:
+            return
+        self._last_embedded_sources_snapshot = snap
+        bus.embedded_sources_updated.emit(info)
+
+    def set_active_embedded_source(self, source_id: Optional[str]) -> None:
+        """Устанавливает текущий видимый/активный встроенный источник для команд на паузе."""
+        if source_id is None:
+            self._active_embedded_source_id = None
+        else:
+            sid = source_id.strip() if isinstance(source_id, str) else ""
+            if not sid:
+                return
+            self._active_embedded_source_id = sid
+            self._last_embedded_source_id = sid
+        self._evaluate_and_emit()
+
+    def update_embedded_state(
+        self,
+        state: dict,
+        source_id: Optional[str] = None,
+    ) -> None:
         """Обновляет снимок состояния встроенного веб-плеера и выполняет арбитраж."""
         if not isinstance(state, dict):
             return
-        self._embedded_state = MediaTrackState(
+        sid = source_id.strip() if isinstance(source_id, str) and source_id.strip() else ""
+        if not sid:
+            raw_mid = state.get("module_id")
+            if isinstance(raw_mid, str) and raw_mid.strip():
+                sid = raw_mid.strip()
+        if not sid:
+            sid = self._active_embedded_source_id or self._last_embedded_source_id or "embedded"
+
+        track_state = MediaTrackState(
             title=str(state.get("title", "")),
             artist=str(state.get("artist", "")),
             album=str(state.get("album", "")),
@@ -106,6 +208,11 @@ class MediaCoordinator(QObject):
             can_repeat=bool(state.get("can_repeat", False)),
             can_like=bool(state.get("can_like", False)),
         )
+        self._embedded_states[sid] = track_state
+        self._embedded_state = track_state
+        if track_state.is_playing or self._last_embedded_source_id is None:
+            self._last_embedded_source_id = sid
+        self._emit_embedded_sources()
         self._evaluate_and_emit()
 
     def update_smtc_state(self, state: Optional[MediaTrackState]) -> None:
@@ -164,6 +271,12 @@ class MediaCoordinator(QObject):
                 self._smtc_bridge.select_session("auto")
         elif normalized == "embedded":
             self._pinned_source = "embedded"
+        elif normalized.startswith("embedded:"):
+            emb_id = normalized[len("embedded:"):]
+            self._pinned_source = normalized
+            if emb_id:
+                self._active_embedded_source_id = emb_id
+                self._last_embedded_source_id = emb_id
         elif normalized.startswith("smtc:"):
             session_id = normalized[len("smtc:"):]
             self._pinned_source = normalized
@@ -175,14 +288,50 @@ class MediaCoordinator(QObject):
 
         self._evaluate_and_emit()
 
+    def _resolve_embedded_source_id(self) -> Optional[str]:
+        """
+        Выбирает активный встроенный источник:
+        1) Воспроизводящий (is_playing=True) с приоритетом активного/последнего;
+        2) На паузе — текущий видимый/активный или последний активный WebAppView.
+        """
+        if self._pinned_source.startswith("embedded:"):
+            pinned_id = self._pinned_source[len("embedded:"):]
+            if pinned_id in self._embedded_states or pinned_id in self._embedded_sources:
+                return pinned_id
+
+        for candidate in (self._active_embedded_source_id, self._last_embedded_source_id):
+            if candidate and candidate in self._embedded_states and self._embedded_states[candidate].is_playing:
+                return candidate
+
+        for sid, st in self._embedded_states.items():
+            if st.is_playing:
+                return sid
+
+        for candidate in (self._active_embedded_source_id, self._last_embedded_source_id):
+            if candidate and (candidate in self._embedded_states or candidate in self._embedded_sources):
+                return candidate
+
+        if self._embedded_states:
+            return next(iter(self._embedded_states))
+        if self._embedded_sources:
+            return next(iter(self._embedded_sources))
+        return None
+
+    def _get_resolved_embedded_state(self) -> tuple[Optional[str], Optional[MediaTrackState]]:
+        emb_id = self._resolve_embedded_source_id()
+        if emb_id is not None and emb_id in self._embedded_states:
+            return emb_id, self._embedded_states[emb_id]
+        return emb_id, self._embedded_state
+
     def _resolve_active_source(self) -> Optional[Literal["embedded", "smtc"]]:
         """Определяет активный источник по правилам приоритета."""
-        if self._pinned_source == "embedded":
+        if self._pinned_source == "embedded" or self._pinned_source.startswith("embedded:"):
             return "embedded"
         if self._pinned_source.startswith("smtc:"):
             return "smtc"
 
-        emb_playing = bool(self._embedded_state and self._embedded_state.is_playing)
+        _, resolved_emb_state = self._get_resolved_embedded_state()
+        emb_playing = bool(resolved_emb_state and resolved_emb_state.is_playing)
         smtc_playing = bool(self._smtc_state and self._smtc_state.is_playing)
 
         if emb_playing:
@@ -190,12 +339,12 @@ class MediaCoordinator(QObject):
         if smtc_playing:
             return "smtc"
 
-        if self._active_source == "embedded" and self._embedded_state is not None:
+        if self._active_source == "embedded" and resolved_emb_state is not None:
             return "embedded"
         if self._active_source == "smtc" and self._smtc_state is not None:
             return "smtc"
 
-        if self._embedded_state is not None:
+        if resolved_emb_state is not None:
             return "embedded"
         if self._smtc_state is not None:
             return "smtc"
@@ -208,8 +357,9 @@ class MediaCoordinator(QObject):
             self._active_source = resolved
 
         state: Optional[MediaTrackState] = None
+        module_id: Optional[str] = None
         if resolved == "embedded":
-            state = self._embedded_state
+            module_id, state = self._get_resolved_embedded_state()
         elif resolved == "smtc":
             state = self._smtc_state
             if state is not None and self._is_yandex_active_for_smtc():
@@ -232,6 +382,7 @@ class MediaCoordinator(QObject):
             state.is_playing,
             state.source_kind,
             state.source_app,
+            module_id,
             state.thumbnail_b64,
             state.position_ms,
             state.duration_ms,
@@ -253,6 +404,7 @@ class MediaCoordinator(QObject):
             "is_playing": state.is_playing,
             "source_app": state.source_app,
             "source_kind": state.source_kind,
+            "module_id": module_id,
             "thumbnail_b64": state.thumbnail_b64,
             "album": state.album,
             "position_ms": state.position_ms,
@@ -271,7 +423,7 @@ class MediaCoordinator(QObject):
         """Эксклюзивно маршрутизирует команду управления одному активному исполнителю."""
         target = self._resolve_active_source()
         if target is None:
-            if self._embedded_action_handler is not None:
+            if self._embedded_sources or self._embedded_action_handler is not None:
                 target = "embedded"
             elif self._smtc_bridge is not None:
                 target = "smtc"
@@ -286,8 +438,12 @@ class MediaCoordinator(QObject):
             return
 
         if target == "embedded":
-            if self._embedded_action_handler is not None:
-                self._embedded_action_handler(action)
+            emb_id = self._resolve_embedded_source_id()
+            handler = self._embedded_sources.get(emb_id) if emb_id else None
+            if handler is None:
+                handler = self._embedded_action_handler
+            if handler is not None:
+                handler(action)
         elif target == "smtc":
             if self._smtc_bridge is not None:
                 self._smtc_bridge.send_action(action)

@@ -52,7 +52,8 @@ class EventBus(QObject):
     media_seek_requested = Signal(int)       # position_ms
     media_session_volume_changed = Signal(float, bool)  # level (0.0-1.0), is_muted
     media_sessions_updated = Signal(list)    # list[SmtcSessionInfo]
-    media_source_selected = Signal(str)      # "auto" | "embedded" | "smtc:<session_id>"
+    embedded_sources_updated = Signal(list)  # list[dict] встроенных веб-источников
+    media_source_selected = Signal(str)      # "auto" | "embedded" | "embedded:<id>" | "smtc:<session_id>"
     media_refresh_requested = Signal()       # запрос актуального состояния трека и списка SMTC-сессий
     media_auth_updated = Signal()            # обновление сессии/cookies в WebProfileManager
     media_secrets_updated = Signal()         # обновление защищённых токенов (без передачи секрета в payload)

@@ -176,6 +176,7 @@ class MusicView(TouchModuleView):
 
         self._theme_name: str = theme_name
         self._hub_state: Dict[str, Any] = {}
+        self._embedded_sources: List[Dict[str, Any]] = []
         self._smtc_sessions: List[Any] = []
         self._selected_source: str = "auto"
         self._session_buttons: List[QPushButton] = []
@@ -187,6 +188,7 @@ class MusicView(TouchModuleView):
 
         bus.media_state_changed.connect(self._on_hub_state_changed)
         bus.media_sessions_updated.connect(self._on_sessions_updated)
+        bus.embedded_sources_updated.connect(self._on_embedded_sources_updated)
         bus.media_source_selected.connect(self._on_media_source_selected)
         bus.language_changed.connect(self._on_language_changed)
         bus.theme_changed.connect(self.apply_theme)
@@ -350,8 +352,11 @@ class MusicView(TouchModuleView):
         self.btn_source_auto.setChecked(self._selected_source == "auto")
         self.btn_source_embedded.setChecked(self._selected_source == "embedded")
         for btn in self._session_buttons:
-            sid = btn.property("session_id")
-            btn.setChecked(self._selected_source == f"smtc:{sid}")
+            full_src = btn.property("full_source_id")
+            if not full_src:
+                sid = btn.property("session_id")
+                full_src = f"smtc:{sid}"
+            btn.setChecked(self._selected_source == full_src)
 
     def _on_hub_state_changed(self, state: dict) -> None:
         if not isinstance(state, dict):
@@ -406,6 +411,10 @@ class MusicView(TouchModuleView):
         self._smtc_sessions = list(sessions) if sessions else []
         self._rebuild_sessions_list()
 
+    def _on_embedded_sources_updated(self, sources: list) -> None:
+        self._embedded_sources = [dict(s) for s in (sources or []) if isinstance(s, dict)]
+        self._rebuild_sessions_list()
+
     def _rebuild_sessions_list(self) -> None:
         while self._smtc_sessions_layout.count():
             item = self._smtc_sessions_layout.takeAt(0)
@@ -414,8 +423,28 @@ class MusicView(TouchModuleView):
                 widget.deleteLater()
         self._session_buttons.clear()
 
-        has_sessions = len(self._smtc_sessions) > 0
-        self.lbl_no_sessions.setVisible(not has_sessions)
+        has_sources = len(self._embedded_sources) > 0 or len(self._smtc_sessions) > 0
+        self.lbl_no_sessions.setVisible(not has_sources)
+
+        for emb in self._embedded_sources:
+            emb_id = str(emb.get("id") or "").strip()
+            if not emb_id:
+                continue
+            full_src = str(emb.get("source_id") or f"embedded:{emb_id}")
+            display_name = str(emb.get("name") or emb_id)
+            is_playing = bool(emb.get("is_playing", False))
+            status_label = t("media.smtc.playing") if is_playing else t("media.smtc.paused")
+            btn = QPushButton(f"{display_name}  •  {status_label}", self)
+            btn.setProperty("class", "source-chip-btn")
+            btn.setProperty("session_id", emb_id)
+            btn.setProperty("full_source_id", full_src)
+            btn.setFocusPolicy(Qt.NoFocus)
+            btn.setCheckable(True)
+            btn.setMinimumSize(TOUCH_MIN_SIZE, TOUCH_MIN_SIZE)
+            btn.setChecked(self._selected_source == full_src)
+            btn.clicked.connect(lambda _checked=False, s=full_src: self._select_media_source(s))
+            self._smtc_sessions_layout.addWidget(btn)
+            self._session_buttons.append(btn)
 
         for sess in self._smtc_sessions:
             if isinstance(sess, dict):
@@ -427,15 +456,17 @@ class MusicView(TouchModuleView):
                 display_name = getattr(sess, "display_name", sid)
                 is_playing = bool(getattr(sess, "is_playing", False))
 
+            full_src = f"smtc:{sid}"
             status_label = t("media.smtc.playing") if is_playing else t("media.smtc.paused")
             btn = QPushButton(f"{display_name}  •  {status_label}", self)
             btn.setProperty("class", "source-chip-btn")
             btn.setProperty("session_id", sid)
+            btn.setProperty("full_source_id", full_src)
             btn.setFocusPolicy(Qt.NoFocus)
             btn.setCheckable(True)
             btn.setMinimumSize(TOUCH_MIN_SIZE, TOUCH_MIN_SIZE)
-            btn.setChecked(self._selected_source == f"smtc:{sid}")
-            btn.clicked.connect(lambda _checked=False, s=sid: self._select_media_source(f"smtc:{s}"))
+            btn.setChecked(self._selected_source == full_src)
+            btn.clicked.connect(lambda _checked=False, s=full_src: self._select_media_source(s))
             self._smtc_sessions_layout.addWidget(btn)
             self._session_buttons.append(btn)
 
@@ -468,6 +499,7 @@ class MusicView(TouchModuleView):
             for sig, slot in (
                 (bus.media_state_changed, self._on_hub_state_changed),
                 (bus.media_sessions_updated, self._on_sessions_updated),
+                (bus.embedded_sources_updated, self._on_embedded_sources_updated),
                 (bus.media_source_selected, self._on_media_source_selected),
                 (bus.language_changed, self._on_language_changed),
                 (bus.theme_changed, self.apply_theme),

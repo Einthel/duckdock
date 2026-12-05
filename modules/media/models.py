@@ -35,3 +35,13 @@ class SmtcSessionInfo(BaseModel):
     display_name: str
     is_playing: bool = False
     is_current: bool = False
+
+
+class WebAppSpec(BaseModel):
+    """Конфигурация параметризованного веб-модуля для WebAppView."""
+
+    module_id: str
+    default_url: str
+    title_key: str
+    source_name: str
+    custom_title: Optional[str] = None

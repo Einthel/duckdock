@@ -30,7 +30,12 @@ from PySide6.QtWidgets import (
 from core.config_schema import AppConfig, TrackedAppConfig, resolve_wallpaper_path
 from core.event_bus import bus
 from core.i18n import t
-from core.module_registry import HOME_MODULES, ModuleDescriptor, resolve_resource_path
+from core.module_registry import (
+    HOME_MODULES,
+    ModuleDescriptor,
+    get_active_home_modules,
+    resolve_resource_path,
+)
 from core.theme import (
     RADIUS_SQUIRCLE,
     STATUS_DANGER,
@@ -274,6 +279,7 @@ class HomeView(TouchModuleView):
 
         # Кэш последних значений для Live Badges при перестройке сетки
         self._badge_cache: Dict[str, Tuple[str, str]] = {}
+        self._active_media_badge_id: Optional[str] = None
 
         self._init_ui()
         self._reload_wallpaper_source(force=True)
@@ -380,8 +386,9 @@ class HomeView(TouchModuleView):
         """Собрать список элементов рабочего стола: модули DuckDock + tracked_apps."""
         items: List[Tuple[str, str, str, Tuple[str, str], str, Optional[str]]] = []
         hidden_modules = set(self._config.duckmain.hidden_home_modules)
+        disabled_modules = set(self._config.disabled_modules)
 
-        for desc in HOME_MODULES:
+        for desc in get_active_home_modules(disabled_modules):
             if desc.module_id in hidden_modules:
                 continue
             items.append((
@@ -391,6 +398,24 @@ class HomeView(TouchModuleView):
                 desc.icon_bg_gradient,
                 desc.accent_color,
                 resolve_resource_path(desc.icon_path),
+            ))
+
+        builtin_media_ids = {"youtube", "youtube_music", "twitch"}
+        for svc in self._config.media.services:
+            if not svc.register_as_module or not svc.enabled or svc.id in builtin_media_ids:
+                continue
+            mod_id = f"web:{svc.id}"
+            if mod_id in hidden_modules or mod_id in disabled_modules:
+                continue
+            accent = svc.accent_color or "#38bdf8"
+            glyph = (svc.label or svc.id or "W").strip()[:1].upper()
+            items.append((
+                mod_id,
+                svc.label,
+                glyph,
+                (accent, "#0f172a"),
+                accent,
+                resolve_resource_path(svc.icon_path) if svc.icon_path else None,
             ))
 
         seen_procs = set()
@@ -587,10 +612,19 @@ class HomeView(TouchModuleView):
         self._set_live_badge("audio", "", "")
 
     def _on_media_state_changed(self, state: dict) -> None:
-        if isinstance(state, dict) and state.get("is_playing"):
-            self._set_live_badge("media", "▶", STATUS_DANGER)
-        else:
-            self._set_live_badge("media", "", STATUS_DANGER)
+        is_playing = isinstance(state, dict) and bool(state.get("is_playing"))
+        target_id = state.get("module_id") if isinstance(state, dict) else None
+        if not isinstance(target_id, str) or not target_id:
+            target_id = None
+
+        prev_id = getattr(self, "_active_media_badge_id", None)
+        if prev_id and (not is_playing or prev_id != target_id):
+            self._set_live_badge(prev_id, "", STATUS_DANGER)
+            self._active_media_badge_id = None
+
+        if is_playing and target_id:
+            self._set_live_badge(target_id, "▶", STATUS_DANGER)
+            self._active_media_badge_id = target_id
 
     def _on_peripherals_updated(self, devices: list) -> None:
         low_count = sum(1 for d in (devices or []) if isinstance(d, dict) and d.get("is_low_battery"))

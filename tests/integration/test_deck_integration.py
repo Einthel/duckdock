@@ -38,11 +38,11 @@ def test_main_window_deck_view_tab_initialization(qapp):
         win = MainWindow(config)
 
     try:
-        # 1. Проверка наличия и типа страницы колоды
+        # 1. Проверка наличия и типа страницы колоды (индекс 4)
         assert hasattr(win, "page_deck")
         assert isinstance(win.page_deck, DeckView)
-        assert win.workspace.widget(2) is win.page_deck
-        assert win.workspace.count() >= 5
+        assert win.workspace.widget(4) is win.page_deck
+        assert win.workspace.count() >= 7
 
         # 2. Проверка кнопки сайдбара
         assert hasattr(win.sidebar, "btn_deck")
@@ -51,8 +51,8 @@ def test_main_window_deck_view_tab_initialization(qapp):
         assert win.sidebar.btn_deck.focusPolicy() == Qt.NoFocus
 
         # 3. Переключение вкладок через EventBus
-        bus.tab_changed.emit(2)
-        assert win.workspace.currentIndex() == 2
+        bus.tab_changed.emit(4)
+        assert win.workspace.currentIndex() == 4
         assert win.sidebar.btn_deck.property("active") == "true"
 
         # Переключение на другую вкладку

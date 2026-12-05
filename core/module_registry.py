@@ -7,7 +7,7 @@ from __future__ import annotations
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Dict, Optional, Tuple
+from typing import Callable, Dict, Iterable, Optional, Tuple
 
 from PySide6.QtWidgets import QWidget
 
@@ -76,9 +76,9 @@ class ModuleDescriptor:
 
 MODULE_REGISTRY: Tuple[ModuleDescriptor, ...] = (
     ModuleDescriptor(
-        module_id="media",
+        module_id="youtube",
         icon="▶",
-        sidebar_title_key="sidebar.tabs.media",
+        sidebar_title_key="sidebar.tabs.youtube",
         settings_title_key="settings.center.tabs.media",
         sidebar_index=0,
         settings_tab_id="media",
@@ -88,11 +88,35 @@ MODULE_REGISTRY: Tuple[ModuleDescriptor, ...] = (
         icon_path="resources/icons/apple/youtube.svg",
     ),
     ModuleDescriptor(
+        module_id="youtube_music",
+        icon="🎵",
+        sidebar_title_key="sidebar.tabs.youtube_music",
+        settings_title_key="settings.center.tabs.media",
+        sidebar_index=1,
+        settings_tab_id="media",
+        icon_bg_gradient=("#f43f5e", "#e11d48"),
+        accent_color="#f43f5e",
+        show_on_home=True,
+        icon_path="resources/icons/apple/youtube_music.svg",
+    ),
+    ModuleDescriptor(
+        module_id="twitch",
+        icon="📺",
+        sidebar_title_key="sidebar.tabs.twitch",
+        settings_title_key="settings.center.tabs.media",
+        sidebar_index=2,
+        settings_tab_id="media",
+        icon_bg_gradient=("#9146ff", "#6441a5"),
+        accent_color="#9146ff",
+        show_on_home=True,
+        icon_path="resources/icons/apple/twitch.svg",
+    ),
+    ModuleDescriptor(
         module_id="telemetry",
         icon="⚡",
         sidebar_title_key="sidebar.tabs.sensors",
         settings_title_key="settings.center.tabs.telemetry",
-        sidebar_index=1,
+        sidebar_index=3,
         settings_tab_id="telemetry",
         icon_bg_gradient=("#f59e0b", "#d97706"),
         accent_color="#f59e0b",
@@ -104,7 +128,7 @@ MODULE_REGISTRY: Tuple[ModuleDescriptor, ...] = (
         icon="🎛",
         sidebar_title_key="sidebar.tabs.deck",
         settings_title_key="settings.center.tabs.deck",
-        sidebar_index=2,
+        sidebar_index=4,
         settings_tab_id="deck",
         icon_bg_gradient=("#8b5cf6", "#6366f1"),
         accent_color="#8b5cf6",
@@ -116,7 +140,7 @@ MODULE_REGISTRY: Tuple[ModuleDescriptor, ...] = (
         icon="🔊",
         sidebar_title_key="sidebar.tabs.audio",
         settings_title_key="settings.center.tabs.audio",
-        sidebar_index=3,
+        sidebar_index=5,
         settings_tab_id="audio",
         icon_bg_gradient=("#10b981", "#059669"),
         accent_color="#10b981",
@@ -128,7 +152,7 @@ MODULE_REGISTRY: Tuple[ModuleDescriptor, ...] = (
         icon="📊",
         sidebar_title_key="sidebar.tabs.showcase",
         settings_title_key="settings.center.tabs.general",
-        sidebar_index=4,
+        sidebar_index=6,
         settings_tab_id="general",
         icon_bg_gradient=("#3b82f6", "#2563eb"),
         accent_color="#3b82f6",
@@ -181,6 +205,17 @@ MODULE_REGISTRY: Tuple[ModuleDescriptor, ...] = (
         accent_color="#6366f1",
         show_on_home=False,
     ),
+    ModuleDescriptor(
+        module_id="media",
+        icon="▶",
+        sidebar_title_key="settings.center.tabs.media",
+        settings_title_key="settings.center.tabs.media",
+        sidebar_index=None,
+        settings_tab_id="media",
+        icon_bg_gradient=("#ef4444", "#dc2626"),
+        accent_color="#ef4444",
+        show_on_home=False,
+    ),
 )
 
 MODULES_BY_ID: Dict[str, ModuleDescriptor] = {m.module_id: m for m in MODULE_REGISTRY}
@@ -216,6 +251,36 @@ _SETTINGS_INDEX_BY_ID: Dict[str, int] = {
 
 _settings_tab_factories: Dict[str, Callable[[], BaseSettingsTab]] = {}
 _extension_widget_factories: Dict[str, Callable[[Optional[QWidget]], QWidget]] = {}
+
+
+def is_module_enabled(
+    module_id: str,
+    disabled_modules: Optional[Iterable[str]] = None,
+) -> bool:
+    """Проверить, активен ли модуль с учётом списка disabled_modules."""
+    if not disabled_modules:
+        return True
+    return module_id not in set(disabled_modules)
+
+
+def get_active_sidebar_modules(
+    disabled_modules: Optional[Iterable[str]] = None,
+) -> Tuple[ModuleDescriptor, ...]:
+    """Вернуть кортеж активных модулей сайдбара с учётом disabled_modules."""
+    if not disabled_modules:
+        return SIDEBAR_MODULES
+    disabled = set(disabled_modules)
+    return tuple(m for m in SIDEBAR_MODULES if m.module_id not in disabled)
+
+
+def get_active_home_modules(
+    disabled_modules: Optional[Iterable[str]] = None,
+) -> Tuple[ModuleDescriptor, ...]:
+    """Вернуть кортеж активных модулей главного экрана с учётом disabled_modules."""
+    if not disabled_modules:
+        return HOME_MODULES
+    disabled = set(disabled_modules)
+    return tuple(m for m in HOME_MODULES if m.module_id not in disabled)
 
 
 def get_module_id_for_sidebar_index(index: int) -> str:
@@ -289,6 +354,9 @@ __all__ = [
     "HOME_MODULES",
     "SETTINGS_TAB_ORDER",
     "SETTINGS_MODULES",
+    "is_module_enabled",
+    "get_active_sidebar_modules",
+    "get_active_home_modules",
     "get_module_id_for_sidebar_index",
     "get_settings_index",
     "get_settings_module_id_for_sidebar_index",

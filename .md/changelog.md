@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.5] - 2026-12-05
+
+### Added
+
+- **Разделение веб-модулей (`YouTube` / `YouTube Music` / `Twitch`) и единый `MediaService` (`.md/WebMediaHub.md`)**:
+  - **Централизованный `MediaService` (`modules/media/service.py`) и арбитраж источников (`modules/media/coordinator.py`)**:
+    - Выделен единый владелец `SmtcBridge` и `MediaCoordinator` на уровне `MainWindow` (`MediaService`) с поддержкой регистрации нескольких встроенных веб-источников (`register_embedded_source`, `unregister_embedded_source`).
+    - В `MediaCoordinator` добавлен приоритет активного embedded-источника с передачей `module_id` в `bus.media_state_changed` для корректной маршрутизации live-бейджей на `HomeView` и в `DuckMainDock`.
+  - **Параметризованный `WebAppView` с ленивой инициализацией (`modules/media/view.py`)**:
+    - Введён `WebAppSpec` и компонент `WebAppView(TouchModuleView)` (с сохранением алиасов `YouTubeMediaView` / `MediaHubView` / `YouTubeView`) с отложенным созданием `QWebEngineView` до первого показа (`showEvent` / `ensure_loaded()`), общим `WebProfileManager` и `resources/js/media_bridge.js`.
+  - **Раздельный `MODULE_REGISTRY` и фильтрация `disabled_modules` (`core/module_registry.py`, `core/config_schema.py`, `ui/sidebar.py`, `ui/main_window.py`)**:
+    - `SIDEBAR_MODULES` расширен до 7 модулей (`0..6`: `youtube`, `youtube_music`, `twitch`, `telemetry`, `deck`, `audio`, `showcase`); `HOME_MODULES` — до 9 элементов (добавлены `youtube`, `youtube_music`, `twitch` с SVG-иконками, `media` переведён в `show_on_home=False`).
+    - Добавлены `AppConfig.disabled_modules`, `is_module_enabled()`, автоматическая миграция legacy `tracked_apps` с `tab_index in (5, 6)` в `7, 8` и адаптивная высота кнопок сайдбара.
+  - **Пользовательские веб-модули `web:<id>` (`modules/media/settings_tab.py`, `core/config_schema.py`, `ui/main_window.py`)**:
+    - `MediaServiceConfig` расширен полями `icon_path`, `accent_color` и `register_as_module`.
+    - Добавлен диалог `MediaServiceDialog` с валидацией URL/ID, выбором иконки/цвета, флагом регистрации и проверкой cookies домена; реализовано динамическое создание/удаление `WebAppView` (`web:<id>`) без перезапуска и без коллизий индексов с `tracked_apps`.
+  - **Тестирование**: актуализированы интеграционные, UI, i18n и media-тесты; добавлены тесты на ленивую инициализацию `WebAppView`, арбитраж 3 источников, `disabled_modules`, `MediaServiceDialog`, `web:<id>` и `_config_path=None` (**726 passed**, `ruff check .` = 0, `test_i18n_linter.py` = 6/6).
+
+### Fixed
+
+- **Teardown `MediaOAuthDialog` и флаги Chromium (`main.py`, `modules/media/settings_tab.py`)**:
+  - Из `QTWEBENGINE_CHROMIUM_FLAGS` в `main.py` удалён конфликтный флаг `--enable-zero-copy` при активном `--disable-gpu-compositing`, устраняющий ошибки `SharedImageManager::ProduceMemory: Trying to Produce a Memory representation from a non-existent mailbox.` при закрытии веб-вью.
+  - В `MediaOAuthDialog._cleanup_web_view()` добавлена идемпотентность (`_cleaned_up`), отписка от сигналов `urlChanged`/`loadFinished`, вызов `view.stop()`/`view.hide()` и раздельное `deleteLater()` для `_OAuthWebPage` и `QWebEngineView`; в `closeEvent()` убран дублирующий `self.deleteLater()`.
+- **Авторизация и логирование `vk_video` (`modules/media/web_profile.py`)**:
+  - В `WebProfileManager.get_account_status()` добавлено явное правило для `vk_video` (домены `vkvideo.ru`, `vk.com`, `id.vk.com`; auth-cookies `remixsid`, `remixsid6`, `remixnsid`, `remixdsid`), чтобы анонимные cookies `vkvideo.ru` не засчитывались как вход в аккаунт.
+  - В `_on_cookie_added()` / `_on_cookie_removed()` добавлено логирование `[MediaAuth]` для доменов `vk.com` и `vkvideo.ru` (`_LOGGED_COOKIE_DOMAINS`), а в `tests/modules/media/test_media_settings_tab.py` добавлены unit-тесты на оба исправления.
+
 ## [0.7.4] - 2026-12-05
 
 ### Added

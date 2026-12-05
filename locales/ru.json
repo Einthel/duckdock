@@ -73,7 +73,10 @@
       "audio": "Аудиомикшер",
       "showcase": "Диагностика системы",
       "music": "Музыка",
-      "settings": "Настройки"
+      "settings": "Настройки",
+      "youtube": "YouTube",
+      "youtube_music": "YouTube Music",
+      "twitch": "Twitch"
     },
     "lock": {
       "stealth_tooltip": "Режим Stealth Focus (нажмите для ввода с клавиатуры)",
@@ -754,7 +757,10 @@
   },
   "media": {
     "header": {
-      "title": "▶ MEDIA & YOUTUBE"
+      "title": "▶ MEDIA & YOUTUBE",
+      "youtube": "▶ YOUTUBE",
+      "youtube_music": "▶ YOUTUBE MUSIC",
+      "twitch": "▶ TWITCH"
     },
     "nav": {
       "youtube_music": "YouTube Music",
@@ -792,6 +798,11 @@
       "no_sessions": "Системные медиа-сессии не обнаружены",
       "playing": "Играет",
       "paused": "Пауза"
+    },
+    "descriptions": {
+      "youtube": "Видео и трансляции",
+      "youtube_music": "Музыкальный стриминг",
+      "twitch": "Стримы и киберспорт"
     }
   },
   "settings": {
@@ -997,18 +1008,68 @@
         "col_id": "ID",
         "col_label": "Название",
         "col_url": "URL",
+        "col_module": "Модуль",
         "col_enabled": "Вкл",
+        "col_login": "Аккаунт",
+        "login_service_btn": "Войти",
         "add_service": "+ Добавить сервис",
+        "edit_service": "Изменить",
         "remove_service": "Удалить выбранный",
         "move_up": "↑ Выше",
         "move_down": "↓ Ниже",
+        "service_dialog_add_title": "Добавить веб-сервис / модуль",
+        "service_dialog_edit_title": "Редактировать веб-сервис",
+        "service_label": "Название:",
+        "service_label_placeholder": "Например: Kick или Spotify Web",
+        "service_id": "ID модуля:",
+        "service_id_placeholder": "Латиница, цифры, _ или - (например: kick)",
+        "service_url": "URL сервиса:",
+        "service_url_placeholder": "https://kick.com",
+        "service_icon": "Иконка (SVG/PNG):",
+        "service_icon_placeholder": "Оставьте пустым для буквенной заглушки",
+        "service_pick_icon": "Выбрать...",
+        "service_pick_icon_title": "Выбрать иконку веб-сервиса",
+        "service_icon_filter": "Изображения (*.svg *.png *.ico *.webp)",
+        "service_accent_color": "Цвет акцента:",
+        "service_pick_color": "Цвет...",
+        "service_register_module": "Зарегистрировать как отдельный модуль (сайдбар и главный экран)",
+        "service_enabled": "Сервис включён",
+        "service_save": "Сохранить",
+        "service_cancel": "Отмена",
+        "service_err_title": "Проверка сервиса",
+        "service_err_empty_label": "Укажите название сервиса.",
+        "service_err_invalid_id": "Некорректный ID '{svc_id}'. Используйте строчные латинские буквы, цифры, '_' или '-'.",
+        "service_err_duplicate_id": "ID '{svc_id}' уже используется другим модулем или сервисом.",
+        "service_err_invalid_url": "Некорректный URL '{url}'. Ожидается адрес вида http:// или https://.",
         "grp_yandex_music": "Интеграция с Яндекс.Музыкой (Desktop SMTC)",
         "yandex_token_label": "Новый OAuth-токен:",
         "yandex_token_placeholder": "Вставьте новый токен для сохранения или замены",
         "yandex_token_status_set": "● Токен сохранён (зашифрован Windows DPAPI)",
         "yandex_token_status_empty": "○ Токен не задан",
         "yandex_token_delete": "Удалить токен",
-        "yandex_token_hint": "Токен хранится в зашифрованном виде вне репозитория (%APPDATA%\\DuckDock\\secrets.dpapi) и не отображается после сохранения."
+        "yandex_token_hint": "Токен хранится в зашифрованном виде вне репозитория (%APPDATA%\\DuckDock\\secrets.dpapi) и не отображается после сохранения.",
+        "modules": {
+          "group": "Модули веб-медиа",
+          "hint": "Включение или отключение встроенных модулей в сайдбаре и на главном экране",
+          "youtube": "YouTube",
+          "youtube_music": "YouTube Music",
+          "twitch": "Twitch",
+          "add_service": "+ Добавить веб-сервис",
+          "dialog_title": "Новый веб-сервис",
+          "name_label": "Название",
+          "name_placeholder": "Например: Kick, VK Video, Spotify Web",
+          "url_label": "URL",
+          "url_placeholder": "https://example.com",
+          "icon_label": "Иконка",
+          "choose_icon": "Выбрать иконку...",
+          "clear_icon": "Сбросить",
+          "accent_label": "Цвет акцента",
+          "register_module": "Зарегистрировать как отдельный модуль",
+          "enabled_label": "Включён",
+          "invalid_name": "Укажите название сервиса.",
+          "invalid_url": "Укажите корректный URL (http:// или https://).",
+          "duplicate_id": "Сервис или модуль с таким идентификатором уже существует."
+        }
       },
       "telemetry": {
         "grp_general": "Основные параметры HardwareMonitor",

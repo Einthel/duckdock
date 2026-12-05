@@ -2,14 +2,19 @@
 Сайдбар управления DuckDock (80x600) с крупными кнопками под касания пальцем
 и сквозным сенсорным Mini Media Bar для управления воспроизведением.
 """
+import os
 import warnings
+from typing import Iterable, Optional
+
 from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QFrame,
     QPushButton,
+    QScrollArea,
     QSizePolicy,
-    QSpacerItem,
     QVBoxLayout,
+    QWidget,
 )
 
 from core.event_bus import bus
@@ -17,6 +22,8 @@ from core.i18n import t
 from core.module_registry import (
     SIDEBAR_MODULES,
     get_settings_module_id_for_sidebar_index,
+    is_module_enabled,
+    resolve_resource_path,
 )
 
 from core.theme import (
@@ -37,6 +44,7 @@ from core.theme import (
     SURFACE_3_HOVER,
     TEXT_PRIMARY_HIGH,
     TEXT_SECONDARY_MED,
+    TOUCH_MIN_SIZE,
 )
 
 __all__ = ["SidebarDock"]
@@ -45,6 +53,12 @@ SIDEBAR_QSS = f"""
 QFrame#sidebar {{
     background-color: {SURFACE_1_PANEL};
     border-right: 1px solid {BORDER_SURFACE_1};
+}}
+
+QScrollArea#sidebar_scroll,
+QWidget#sidebar_nav_container {{
+    background: transparent;
+    border: none;
 }}
 
 QPushButton.sidebar-btn {{
@@ -120,7 +134,7 @@ QPushButton.action-btn[toggled_state="true"] {{
 class SidebarDock(QFrame):
     """Сайдбар для сенсорного экрана 80x600."""
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, disabled_modules: Optional[Iterable[str]] = None):
         super().__init__(parent)
         self.setObjectName("sidebar")
         self.setFixedWidth(80)
@@ -129,11 +143,19 @@ class SidebarDock(QFrame):
         self._active_tab = 0
         self._buttons = []
         self._dynamic_buttons = []
+        if disabled_modules is not None:
+            self._disabled_modules: set[str] = set(disabled_modules)
+        elif parent is not None and hasattr(parent, "config") and hasattr(parent.config, "disabled_modules"):
+            self._disabled_modules = set(parent.config.disabled_modules or ())
+        else:
+            self._disabled_modules = set()
 
         self._init_ui()
+        self._apply_visibility_and_layout()
         self._is_i18n_connected = True
         bus.tab_changed.connect(self._sync_tab)
         bus.language_changed.connect(self._on_language_changed)
+        bus.app_config_updated.connect(self._on_app_config_updated)
         self.destroyed.connect(self._on_destroyed)
 
     def _on_destroyed(self, *args):
@@ -143,10 +165,14 @@ class SidebarDock(QFrame):
         """Безопасная отписка от шины EventBus при закрытии или уничтожении."""
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", category=RuntimeWarning)
-            try:
-                bus.tab_changed.disconnect(self._sync_tab)
-            except Exception:
-                pass
+            for sig, slot in (
+                (bus.tab_changed, self._sync_tab),
+                (bus.app_config_updated, self._on_app_config_updated),
+            ):
+                try:
+                    sig.disconnect(slot)
+                except Exception:
+                    pass
             if getattr(self, "_is_i18n_connected", False):
                 self._is_i18n_connected = False
                 try:
@@ -156,6 +182,15 @@ class SidebarDock(QFrame):
 
     def _on_language_changed(self, lang_code: str):
         self.retranslate_ui()
+
+    def _on_app_config_updated(self, config_data: dict) -> None:
+        if isinstance(config_data, dict) and "disabled_modules" in config_data:
+            self.set_disabled_modules(config_data.get("disabled_modules") or ())
+
+    def set_disabled_modules(self, disabled_modules: Optional[Iterable[str]]) -> None:
+        """Обновить список отключённых модулей и перестроить видимость/компоновку кнопок."""
+        self._disabled_modules = set(disabled_modules or ())
+        self._apply_visibility_and_layout()
 
     def retranslate_ui(self):
         """Динамическое обновление локализованных подсказок кнопок сайдбара."""
@@ -175,25 +210,47 @@ class SidebarDock(QFrame):
         layout.setContentsMargins(8, 8, 8, 8)
         layout.setSpacing(6)
 
+        self.nav_scroll_area = QScrollArea(self)
+        self.nav_scroll_area.setObjectName("sidebar_scroll")
+        self.nav_scroll_area.setFocusPolicy(Qt.NoFocus)
+        self.nav_scroll_area.viewport().setFocusPolicy(Qt.NoFocus)
+        self.nav_scroll_area.setWidgetResizable(True)
+        self.nav_scroll_area.setFrameShape(QFrame.NoFrame)
+        self.nav_scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.nav_scroll_area.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.nav_scroll_area.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+
+        self._nav_container = QWidget(self.nav_scroll_area)
+        self._nav_container.setObjectName("sidebar_nav_container")
+        self._nav_container.setFocusPolicy(Qt.NoFocus)
+
+        self._nav_layout = QVBoxLayout(self._nav_container)
+        self._nav_layout.setContentsMargins(0, 0, 0, 0)
+        self._nav_layout.setSpacing(6)
+
         self._nav_buttons_by_id = {}
         for desc in SIDEBAR_MODULES:
             idx = int(desc.sidebar_index)  # type: ignore[arg-type]
             btn = self._create_nav_button(desc.icon, t(desc.sidebar_title_key), idx)
             self._nav_buttons_by_id[desc.module_id] = btn
-            layout.addWidget(btn)
+            self._nav_layout.addWidget(btn)
 
         # Обратная совместимость атрибутов кнопок для тестов
-        self.btn_yt = self._nav_buttons_by_id["media"]
+        self.btn_yt = self._nav_buttons_by_id["youtube"]
+        self.btn_youtube_music = self._nav_buttons_by_id["youtube_music"]
+        self.btn_twitch = self._nav_buttons_by_id["twitch"]
         self.btn_sensors = self._nav_buttons_by_id["telemetry"]
         self.btn_deck = self._nav_buttons_by_id["deck"]
         self.btn_audio = self._nav_buttons_by_id["audio"]
         self.btn_showcase = self._nav_buttons_by_id["showcase"]
 
-        # Распорка между навигацией (включая динамические вкладки) и настройками
-        self._dynamic_insert_index = layout.count()
-        layout.addSpacerItem(QSpacerItem(20, 20, QSizePolicy.Minimum, QSizePolicy.Expanding))
+        # Распорка внутри скролл-области после встроенных и динамических вкладок
+        self._dynamic_insert_index = self._nav_layout.count()
+        self._nav_layout.addStretch(1)
+        self.nav_scroll_area.setWidget(self._nav_container)
+        layout.addWidget(self.nav_scroll_area, stretch=1)
 
-        # 6. Settings Center (Открытие полного центра настроек на 27" экране)
+        # Settings Center (Открытие полного центра настроек на 27" экране)
         self.btn_settings = QPushButton("⚙")
         self.btn_settings.setObjectName("settings_toolB")
         self.btn_settings.setProperty("class", "action-btn")
@@ -205,31 +262,62 @@ class SidebarDock(QFrame):
 
         self._update_button_states()
 
-    def set_dynamic_tabs(self, tabs: list[tuple[int, str]]) -> None:
+    def _apply_visibility_and_layout(self) -> None:
+        """Применить фильтр disabled_modules и адаптировать высоту кнопок под высоту сайдбара (600 px)."""
+        for desc in SIDEBAR_MODULES:
+            btn = self._nav_buttons_by_id.get(desc.module_id)
+            if btn is not None:
+                btn.setVisible(is_module_enabled(desc.module_id, self._disabled_modules))
+
+        visible_count = sum(1 for btn, _ in self._buttons if not btn.isHidden())
+        total_h = self.height() if self.height() > 0 else 600
+        # 16 px вертикальные отступы (8+8), 48 px кнопка настроек, 6 px отступ над ней
+        available_h = max(200, total_h - 16 - 48 - 6)
+        spacing = 6
+        if visible_count > 0:
+            target_h = (available_h - max(0, visible_count - 1) * spacing) // visible_count
+            btn_h = max(TOUCH_MIN_SIZE, min(60, target_h))
+        else:
+            btn_h = 60
+
+        for btn, _ in self._buttons:
+            btn.setFixedSize(QSize(64, btn_h))
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._apply_visibility_and_layout()
+
+    def set_dynamic_tabs(self, tabs: list[tuple]) -> None:
         """
-        Динамически добавляет/обновляет кнопки вкладок для отслеживаемых приложений (tab_index >= 5).
-        tabs: список кортежей (tab_index, app_name).
+        Динамически добавляет/обновляет кнопки вкладок для пользовательских веб-модулей
+        и отслеживаемых приложений (tab_index >= len(SIDEBAR_MODULES)).
+        tabs: список кортежей (tab_index, app_name) или (tab_index, app_name, icon_path).
         """
-        layout = self.layout()
         for btn, idx in self._dynamic_buttons:
             if (btn, idx) in self._buttons:
                 self._buttons.remove((btn, idx))
-            if layout is not None:
-                layout.removeWidget(btn)
+            self._nav_layout.removeWidget(btn)
             btn.deleteLater()
         self._dynamic_buttons.clear()
 
-        if layout is None:
-            return
-
         insert_pos = self._dynamic_insert_index
-        for tab_index, app_name in sorted(tabs, key=lambda item: item[0]):
-            label = (app_name.strip()[:2].upper() if app_name and app_name.strip() else "🖥")
-            btn = self._create_nav_button(label, app_name or f"Tab {tab_index}", tab_index)
-            layout.insertWidget(insert_pos, btn)
+        for item in sorted(tabs, key=lambda it: it[0]):
+            tab_index = item[0]
+            app_name = item[1] if len(item) > 1 else ""
+            icon_path = item[2] if len(item) > 2 else None
+            resolved = resolve_resource_path(icon_path) if icon_path else None
+            if resolved and os.path.isfile(resolved):
+                btn = self._create_nav_button("", app_name or f"Tab {tab_index}", tab_index)
+                btn.setIcon(QIcon(resolved))
+                btn.setIconSize(QSize(28, 28))
+            else:
+                label = (app_name.strip()[:2].upper() if app_name and app_name.strip() else "🖥")
+                btn = self._create_nav_button(label, app_name or f"Tab {tab_index}", tab_index)
+            self._nav_layout.insertWidget(insert_pos, btn)
             self._dynamic_buttons.append((btn, tab_index))
             insert_pos += 1
 
+        self._apply_visibility_and_layout()
         self._update_button_states()
 
     def _create_nav_button(self, icon: str, tooltip: str, tab_index: int) -> QPushButton:

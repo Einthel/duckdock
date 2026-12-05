@@ -332,17 +332,15 @@ class _FakeSmtcBridge(QObject):
 
 @pytest.mark.integration
 def test_media_hub_rebuild_buttons_and_retranslate_no_dangling_cpp(qapp):
-    """MediaHubView._rebuild_service_buttons() + retranslate_ui() не обращается к удалённым кнопкам."""
+    """WebAppView (MediaHubView) при retranslate_ui() не обращается к удалённым legacy-кнопкам."""
     with patch("modules.media.view.HAS_WEBENGINE", False):
         view = MediaHubView(smtc_bridge=_FakeSmtcBridge())
         try:
-            view._rebuild_service_buttons([
-                MediaServiceConfig(id="ytm", label="YT Music", url="https://music.youtube.com"),
-            ])
             I18nManager().set_language("en", emit_signal=True)
             view.retranslate_ui()
-            assert view.btn_yt is None
-            assert view.btn_twitch is None
+            assert getattr(view, "btn_yt", None) is None
+            assert getattr(view, "btn_twitch", None) is None
+            assert "YOUTUBE" in view.lbl_header.text()
         finally:
             I18nManager().set_language("ru", emit_signal=False)
             view.cleanup()

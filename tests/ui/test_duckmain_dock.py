@@ -53,7 +53,7 @@ def test_duckmain_dock_invariants_and_mru(qapp):
         assert opened == ["app:spotify.exe"]
 
         # Проверка сброса QIcon при вытеснении/смене слота на app:<process>
-        dock.set_mru_apps(["media", "app:spotify.exe"])
+        dock.set_mru_apps(["youtube", "app:spotify.exe"])
         assert not dock._slot_buttons[0].icon().isNull()
         assert dock._slot_buttons[0].text() == ""
         assert dock._slot_buttons[1].icon().isNull()

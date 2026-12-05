@@ -22,18 +22,20 @@ except ImportError:
         pass
 
 
-# Актуальный User-Agent Chrome Desktop для основного воспроизведения YouTube Music
+# Актуальный User-Agent Chrome Desktop для основного воспроизведения
 DESKTOP_CHROME_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
     "AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/130.0.0.0 Safari/537.36"
+    "Chrome/136.0.0.0 Safari/537.36"
 )
 
-# User-Agent Firefox для авторизации Google (Google не запускает проверки проприетарного Chrome)
+# User-Agent Firefox для шлюзов авторизации Google и Twitch
 FIREFOX_UA = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:130.0) "
-    "Gecko/20100101 Firefox/130.0"
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:138.0) "
+    "Gecko/20100101 Firefox/138.0"
 )
+
+_CHROME_SEC_CH_UA = b'"Chromium";v="136", "Google Chrome";v="136", "Not.A/Brand";v="99"'
 
 
 class AdBlockInterceptor(QWebEngineUrlRequestInterceptor):
@@ -64,6 +66,9 @@ class AdBlockInterceptor(QWebEngineUrlRequestInterceptor):
         "accounts.youtube.",
         "signin.google.",
         "myaccount.google.",
+        "passport.twitch.tv",
+        "id.twitch.tv",
+        "twitch.tv/login",
     )
 
     def __init__(self, parent=None):
@@ -131,9 +136,17 @@ class AdBlockInterceptor(QWebEngineUrlRequestInterceptor):
                 info.block(True)
                 self._blocked_count += 1
             elif self.is_auth_url(req_url):
-                # Подменяем заголовок на Firefox для шлюзов авторизации Google
+                # Подменяем заголовок на Firefox для шлюзов авторизации Google / Twitch
                 info.setHttpHeader(b"User-Agent", FIREFOX_UA.encode("ascii"))
+                lower_req = req_url.lower()
+                if "twitch.tv" in lower_req:
+                    info.setHttpHeader(b"Sec-CH-UA", b"")
+                    info.setHttpHeader(b"Sec-CH-UA-Mobile", b"")
+                    info.setHttpHeader(b"Sec-CH-UA-Platform", b"")
                 self._auth_spoof_count += 1
+            elif "twitch.tv" in req_url.lower():
+                # Выравниваем Sec-CH-UA с актуальным Chrome Desktop UA для Twitch
+                info.setHttpHeader(b"Sec-CH-UA", _CHROME_SEC_CH_UA)
         except Exception:
             # Изолируем любые исключения внутри потока перехватчика WebEngine
             pass

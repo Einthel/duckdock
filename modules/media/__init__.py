@@ -10,7 +10,9 @@ from modules.media.web_profile import (
     WebProfileManager,
     MAX_DISK_CACHE_BYTES,
 )
-from modules.media.view import MediaHubView, YouTubeView
+from modules.media.models import WebAppSpec
+from modules.media.service import MediaService
+from modules.media.view import MediaHubView, WebAppView, YouTubeView
 
 __all__ = [
     "AdBlockInterceptor",
@@ -18,6 +20,9 @@ __all__ = [
     "FIREFOX_UA",
     "WebProfileManager",
     "MAX_DISK_CACHE_BYTES",
+    "MediaService",
+    "WebAppSpec",
+    "WebAppView",
     "MediaHubView",
     "YouTubeView",
 ]

@@ -383,8 +383,10 @@ class DeckView(TouchModuleView):
 
         # Синхронизация настроек звукового движка из конфигурации
         if hasattr(self, "sound_engine") and self.sound_engine is not None:
-            if not getattr(self, "_custom_sound_engine", False) and hasattr(self.root_config, "sound_settings"):
-                self.sound_engine.apply_settings(self.root_config.sound_settings)
+            if not getattr(self, "_custom_sound_engine", False):
+                if hasattr(self.root_config, "sound_settings"):
+                    self.sound_engine.apply_settings(self.root_config.sound_settings)
+                self._apply_panel_sound_device_from_config()
 
     def reload_config(self) -> None:
         """Горячая перезагрузка конфигурации с обновлением статуса."""

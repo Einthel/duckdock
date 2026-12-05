@@ -74,31 +74,32 @@ duckdock/
 
 ## 3. Реестр ролей AI-агентов
 
+* `@tech-lead` — Технический руководитель и оркестратор сессии: интервью по задаче, варианты решений, утверждение плана (`Fast Track` / `Full Pipeline`) и запуск профильных субагентов.
 * `@deep-researcher` — Архитектурный аудит и планирование (STRICT READ-ONLY).
+* `@desktop-platform-specialist` — Системный слой Windows/PySide6: Win32 API, Per-Monitor DPI V2, Focus/Mouse Barrier, COM/WinRT/Hardware, `QtWebEngine` iGPU и сборка PyInstaller (`core/`, `modules/*/platform/`, `DuckDock.spec`).
 * `@fullstack-builder` — Сквозная разработка модулей ядра и компонентов UI с обязательным соблюдением Localization-First (RU/EN, `locales/*.json`, `retranslate_ui()`).
+* `@qa-engineer` — Инженер по качеству: интеграционные и UI-тесты (`pytest`, `pytest-qt`), моки Win32/COM, проверка `cleanup()`, аудит `i18n`-паритета (`tests/`).
 * `@code-review` — Pre-flight аудит изменений и инвариантов (STRICT READ-ONLY): проверка 100% паритета локалей, отсутствия хардкода строк в UI, инвариантов фокуса и чистоты diff.
 * `@bug-hunter` — Локализация и исправление дефектов, написание TDD-тестов.
-* `@git-release-master` — Подготовка релизов и соблюдение Conventional Commits.
+* `@write-master` — Документация (`README.md`, `.md/changelog.md`, `.md/backend.md`), скриншоты UI, гигиена и архивация планов (`.md/.archive/`), синхронизация Serena и Memory Bank (**DOCS & MEMORY ONLY**).
+* `@git-release-master` — Прогон тестов/линтеров, версионирование, подготовка релизов и соблюдение Conventional Commits.
 
 ---
 
 ## 4. Релизный чеклист и синхронизация памяти (Definition of Done)
 
-Перед каждым релизом новой версии или слиянием фиче-ветки в `main` агент обязан выполнить полный протокол:
+Перед каждым релизом новой версии или слиянием фиче-ветки в `main` выполняется двухэтапный протокол (`@write-master` → `@git-release-master`):
 
-1. **Автоматическое тестирование, статический анализ и линтинг локализации:**
-   * Запуск `pytest tests/` — 100% тестов должны иметь статус `PASS`. При наличии `FAILED` коммит и слияние блокируются.
-   * Запуск `ruff check .` — 0 ошибок (`F821`, `F401`, `E402` и др. недопустимы).
-   * Обязательное прохождение линтера полноты локализации `tests/core/test_i18n_linter.py`:
-     - 100% паритет ключей (`set(ru) ^ set(en) == set()`);
-     - Отсутствие хардкода строковых литералов в UI/модулях (AST-сканер чистоты);
-     - Консистентность параметров интерполяции между RU и EN.
-2. **Версионирование:**
-   * Синхронизация версии в `pyproject.toml` (поле `version = "X.Y.Z"`).
-3. **Журнал изменений (Changelog):**
+### Этап A (`@write-master` — Документация, скриншоты и память):
+1. **Журнал изменений (Changelog):**
    * В `.md/changelog.md` добавлена секция `## [X.Y.Z] — YYYY-MM-DD` со списками Added / Changed / Fixed по стандарту Keep a Changelog.
-4. **Спецификация модулей (Backend Spec):**
+2. **Спецификация модулей (Backend Spec) и `README.md`:**
    * В `.md/backend.md` обновлены архитектурная Mermaid-схема, открытые контракты ядра и сигналы `EventBus`.
+   * В `README.md` актуализированы описание возможностей, структура, команды запуска и ссылки.
+3. **Скриншоты UI (при изменениях интерфейса):**
+   * Сняты и визуально проверены актуальные скриншоты в `docs/screenshots/`.
+4. **Гигиена планов:**
+   * В активных `*_plan.md` отмечены выполненные шаги, завершённые/устаревшие планы перенесены в `.md/.archive/`.
 5. **Семантическая память Serena:**
    * В MCP Serena обновлен слепок `architecture` через `serena:write_memory(memory_name="architecture", content=...)`.
    * При изменении инвариантов фокуса или аудиостека — актуализировать `focus_invariants` и `audio_subsystem`.
@@ -106,6 +107,18 @@ duckdock/
    * В MCP Memory Bank обновлены файлы проекта `duckdock`:
      - `activeContext.md` — текущий статус, затронутые модули, ключевые решения.
      - `progress.md` — статус спринтов, закрытые задачи бэклога и метрики тестов.
+
+### Этап B (`@git-release-master` — Тесты, версия и Git Release):
+1. **Автоматическое тестирование, статический анализ и линтинг локализации:**
+   * Запуск `pytest tests/` — 100% тестов должны иметь статус `PASS`. При наличии `FAILED` коммит и слияние блокируются.
+   * Запуск `ruff check .` — 0 ошибок (`F821`, `F401`, `E402` и др. недопустимы).
+   * Обязательное прохождение линтера полноты локализации `tests/core/test_i18n_linter.py`:
+     - 100% паритет ключей (`set(ru) ^ set(en) == set()`);
+     - Отсутствие хардкода строковых литералов в UI/модулях (AST-сканер чистоты);
+     - Консистентность параметров интерполяции между RU и EN.
+2. **Версионирование и Git:**
+   * Синхронизация версии в `pyproject.toml` (поле `version = "X.Y.Z"`).
+   * Проверка наличия обновлённых `.md/changelog.md`, `.md/backend.md` и памяти, подготовка коммита по Conventional Commits, тега и слияния/PR.
 
 ---
 
@@ -136,13 +149,18 @@ duckdock/
    Агент в промпте должен строго соответствовать матрице ответственности (RACI), зафиксированной в плане.
 
 4. **Обязательный финальный этап «Документация и Release DoD»:**
-   Любой план или спринт обязан завершаться финальным этапом «Документация и Release DoD» с промптом запуска `@git-release-master` по чеклисту из раздела 4:
+   Любой план или спринт обязан завершаться финальным двухшаговым этапом: сначала `@write-master` (документация, скриншоты, архивация планов, память), затем `@git-release-master` (тесты, линтеры, версия, Git):
    ```text
-   #### Запуск этапа [N] (Документация и Release DoD):
-   @git-release-master выполни этап [N] из <file_plan.md>:
-   1. Обнови .md/backend.md и .md/changelog.md (и при необходимости версию в pyproject.toml).
-   2. Актуализируй слепок архитектуры в Serena и файлы activeContext.md / progress.md в Memory Bank.
-   3. Проверь прохождение тестов/линтеров, готовность ветки и подготовь коммит.
+   #### Запуск этапа [N.1] (Документация, Скриншоты и Память):
+   @write-master выполни этап [N.1] из <file_plan.md>:
+   1. Обнови README.md, .md/backend.md и .md/changelog.md (при изменениях UI — обнови скриншоты в docs/screenshots/).
+   2. Закрой выполненные пункты плана и перенеси завершённые/устаревшие планы в .md/.archive/.
+   3. Актуализируй слепок архитектуры в Serena и файлы activeContext.md / progress.md в Memory Bank.
+
+   #### Запуск этапа [N.2] (Release DoD и Git):
+   @git-release-master выполни этап [N.2] из <file_plan.md>:
+   1. Проверь прохождение pytest tests/, tests/core/test_i18n_linter.py и ruff check .
+   2. Синхронизируй версию в pyproject.toml, проверь готовность ветки и подготовь коммит.
    ```
 
 5. **Обязательный итоговый чеклист приёмки (Verification Checklist):**
@@ -248,4 +266,26 @@ duckdock/
    * В переиспользуемых слотах (например, MRU-слоты `DuckMainDock`) при переключении на элемент без SVG-иконки (`app:<process>` или пустой слот) **обязательно** сбрасывать `btn.setIcon(QIcon())`.
    * В кнопках с текстом и иконкой (например, `ControlPopover`) при успешной загрузке SVG **запрещено** оставлять дублирующий emoji-префикс в `setText()`.
    * Стандартные размеры `setIconSize`: `52×52 px` для плиток рабочего стола (`96×96`), `32×32 px` / `28×28 px` для дока (`104px` / `80px`), `20×20 px` для строчных кнопок поповеров и меню.
+
+### 7.5. Правила создания модулей для веб- и видеосервисов (`WebAppView`)
+1. **Шаблон страницы и профиль Chromium:**
+   * Для любых встроенных и пользовательских веб-/видеосервисов используется единый параметризованный класс `WebAppView(TouchModuleView)` (`modules/media/view.py`) с конфигурацией `WebAppSpec` (`modules/media/models.py`) и общим `MediaService` (`modules/media/service.py`). Создавать отдельный `QWebEngineView` с нуля **запрещено**.
+   * Профиль и перехватчик получаются только через `WebProfileManager.get_instance().get_profile()` (`modules/media/web_profile.py`) — общий кэш, постоянные cookies, обход Google OAuth (`FIREFOX_UA` на `accounts.google.*`) и `AdBlockInterceptor`.
+   * Инъекция доменно-специфичных стилей и скриптов (например, `ytm_touch_theme.css` для `music.youtube.com`) изолируется по `hostname`, сохраняя универсальный JS Media Bridge (`__duckdock_get_media_state` / `__duckdock_media_action`) для сторонних сервисов.
+
+2. **Обязательные инварианты каждого `WebAppView`:**
+   * **Stealth Focus:** `setFocusPolicy(Qt.NoFocus)` на всех контейнерах, кнопках и самом `QWebEngineView`.
+   * **Ленивая загрузка:** создание и загрузка `QWebEngineView` выполняются только в `ensure_loaded()` / `showEvent()`, а не в `__init__()`.
+   * **Локализация и жизненный цикл:** обязательны `retranslate_ui()` (через `core.i18n.t()`) и `cleanup()` (остановка таймеров, `unregister_embedded_source(module_id)` в `MediaCoordinator`, отписка от `EventBus`).
+   * **Fallback:** корректная работа при `HAS_WEBENGINE == False`.
+
+3. **Регистрация встроенного веб-модуля (в коде):**
+   * **Иконка:** SVG в `resources/icons/apple/<service_id>.svg` по стандарту раздела `7.4`.
+   * **Локализация:** ключи в `locales/ru.json` и `locales/en.json` со 100% паритетом.
+   * **Реестр (`core/module_registry.py`):** `ModuleDescriptor` в `MODULE_REGISTRY` с уникальным `module_id` (без коллизий с `music`, `media`, `general` и др.), `sidebar_index`, `settings_tab_id="media"`, `icon_path` и `show_on_home=True`.
+   * **Оболочка (`ui/main_window.py`):** инициализация `WebAppView(spec=..., media_service=self.media_service)` в `_init_ui()` и вызов `cleanup()` в `_cleanup()`.
+
+4. **Добавление пользовательских веб-сервисов (No-Code через UI):**
+   * Добавление новых сервисов без правки кода выполняется через **Центр настроек → Медиа** (`MediaSettingsTab`): название, URL, выбор иконки, цвет акцента и флаг регистрации как отдельного модуля (`register_as_module=True`).
+   * Конфигурация сохраняется в `AppConfig.media.services` (`MediaServiceConfig`), после чего оболочка автоматически монтирует `WebAppView` с идентификатором `web:<id>` в `MainWindow`, `SidebarDock`, `HomeView` и `DuckMainDock`.
 

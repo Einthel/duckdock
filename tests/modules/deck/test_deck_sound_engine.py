@@ -217,3 +217,25 @@ def test_deck_view_sound_engine_integration(qapp, sample_two_page_deck_config_pa
         view.cleanup()
         mock_sound_engine.cleanup.assert_called_once()
         view.close()
+
+
+def test_deck_view_load_config_preserves_panel_sound_from_app_config(qapp, sample_two_page_deck_config_path):
+    """Регрессионный тест: load_config() не затирает panel_sound_volume/device из AppConfig значением 0.8 из deck_config."""
+    from core.config_schema import AppConfig, AudioConfig
+    from modules.deck.view import DeckView
+
+    fake_cfg = AppConfig(
+        audio=AudioConfig(
+            panel_sound_device_id=None,
+            panel_sound_volume=35,
+        )
+    )
+    with patch("core.config_schema.load_config", return_value=fake_cfg):
+        view = DeckView(config_path=sample_two_page_deck_config_path)
+        try:
+            assert view.sound_engine.volume == pytest.approx(0.35, abs=0.01)
+            view.reload_config()
+            assert view.sound_engine.volume == pytest.approx(0.35, abs=0.01)
+        finally:
+            view.cleanup()
+            view.close()

@@ -73,7 +73,10 @@
       "audio": "Audio Mixer",
       "showcase": "System Showcase",
       "music": "Music",
-      "settings": "Settings"
+      "settings": "Settings",
+      "youtube": "YouTube",
+      "youtube_music": "YouTube Music",
+      "twitch": "Twitch"
     },
     "lock": {
       "stealth_tooltip": "Stealth Focus Mode (Click to allow keyboard input)",
@@ -752,7 +755,10 @@
   },
   "media": {
     "header": {
-      "title": "▶ MEDIA & YOUTUBE"
+      "title": "▶ MEDIA & YOUTUBE",
+      "youtube": "▶ YOUTUBE",
+      "youtube_music": "▶ YOUTUBE MUSIC",
+      "twitch": "▶ TWITCH"
     },
     "nav": {
       "youtube_music": "YouTube Music",
@@ -790,6 +796,11 @@
       "no_sessions": "No system media sessions detected",
       "playing": "Playing",
       "paused": "Paused"
+    },
+    "descriptions": {
+      "youtube": "Videos and live streams",
+      "youtube_music": "Music streaming",
+      "twitch": "Live streams and esports"
     }
   },
   "settings": {
@@ -995,18 +1006,68 @@
         "col_id": "ID",
         "col_label": "Label",
         "col_url": "URL",
+        "col_module": "Module",
         "col_enabled": "Enabled",
+        "col_login": "Account",
+        "login_service_btn": "Sign In",
         "add_service": "+ Add Service",
+        "edit_service": "Edit",
         "remove_service": "Remove Selected",
         "move_up": "↑ Move Up",
         "move_down": "↓ Move Down",
+        "service_dialog_add_title": "Add Web Service / Module",
+        "service_dialog_edit_title": "Edit Web Service",
+        "service_label": "Name:",
+        "service_label_placeholder": "e.g. Kick or Spotify Web",
+        "service_id": "Module ID:",
+        "service_id_placeholder": "Lowercase letters, digits, _ or - (e.g. kick)",
+        "service_url": "Service URL:",
+        "service_url_placeholder": "https://kick.com",
+        "service_icon": "Icon (SVG/PNG):",
+        "service_icon_placeholder": "Leave empty for letter badge",
+        "service_pick_icon": "Browse...",
+        "service_pick_icon_title": "Select Web Service Icon",
+        "service_icon_filter": "Images (*.svg *.png *.ico *.webp)",
+        "service_accent_color": "Accent Color:",
+        "service_pick_color": "Pick...",
+        "service_register_module": "Register as standalone module (sidebar and home screen)",
+        "service_enabled": "Service enabled",
+        "service_save": "Save",
+        "service_cancel": "Cancel",
+        "service_err_title": "Service Validation",
+        "service_err_empty_label": "Please enter a service name.",
+        "service_err_invalid_id": "Invalid ID '{svc_id}'. Use lowercase letters, digits, '_' or '-'.",
+        "service_err_duplicate_id": "ID '{svc_id}' is already used by another module or service.",
+        "service_err_invalid_url": "Invalid URL '{url}'. Expected an http:// or https:// address.",
         "grp_yandex_music": "Yandex Music Integration (Desktop SMTC)",
         "yandex_token_label": "New OAuth Token:",
         "yandex_token_placeholder": "Paste a new token to save or replace",
         "yandex_token_status_set": "● Token saved (encrypted with Windows DPAPI)",
         "yandex_token_status_empty": "○ Token not set",
         "yandex_token_delete": "Delete Token",
-        "yandex_token_hint": "Stored encrypted outside the repository (%APPDATA%\\DuckDock\\secrets.dpapi) and never displayed after saving."
+        "yandex_token_hint": "Stored encrypted outside the repository (%APPDATA%\\DuckDock\\secrets.dpapi) and never displayed after saving.",
+        "modules": {
+          "group": "Web Media Modules",
+          "hint": "Enable or disable built-in modules in the sidebar and home screen",
+          "youtube": "YouTube",
+          "youtube_music": "YouTube Music",
+          "twitch": "Twitch",
+          "add_service": "+ Add Web Service",
+          "dialog_title": "New Web Service",
+          "name_label": "Name",
+          "name_placeholder": "e.g. Kick, VK Video, Spotify Web",
+          "url_label": "URL",
+          "url_placeholder": "https://example.com",
+          "icon_label": "Icon",
+          "choose_icon": "Choose icon...",
+          "clear_icon": "Reset",
+          "accent_label": "Accent color",
+          "register_module": "Register as standalone module",
+          "enabled_label": "Enabled",
+          "invalid_name": "Please enter a service name.",
+          "invalid_url": "Please enter a valid URL (http:// or https://).",
+          "duplicate_id": "A service or module with this ID already exists."
+        }
       },
       "telemetry": {
         "grp_general": "HardwareMonitor General Settings",

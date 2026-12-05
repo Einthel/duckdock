@@ -27,7 +27,6 @@ init_logging()
 # и обход детекции автоматизации WebEngine в Google Accounts
 os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = (
     "--enable-gpu-rasterization "
-    "--enable-zero-copy "
     "--disable-gpu-compositing "
     "--disable-features=UseEcoQoSForBackgroundProcess,WebGPU "
     "--disable-webgpu "

@@ -28,17 +28,26 @@ def test_mouse_barrier_get_cursor_pos():
 @pytest.mark.unit
 def test_module_registry_mapping_showcase_to_general():
     """Единый реестр module_id корректно маппит showcase -> general и peripherals по ID."""
-    assert get_module_id_for_sidebar_index(4) == "showcase"
-    assert get_settings_module_id_for_sidebar_index(4) == "general"
+    assert get_module_id_for_sidebar_index(4) == "deck"
+    assert get_module_id_for_sidebar_index(6) == "showcase"
+    assert get_settings_module_id_for_sidebar_index(6) == "general"
     assert get_settings_index("showcase") == get_settings_index("general")
     assert get_settings_index("peripherals") == 5
 
 
 @pytest.mark.unit
 def test_home_and_sidebar_module_registry_invariants():
-    """HOME_MODULES содержит general и music с SVG icon_path, а SIDEBAR_MODULES сохраняет индексы 0..4."""
-    assert [m.sidebar_index for m in SIDEBAR_MODULES] == [0, 1, 2, 3, 4]
-    assert [m.module_id for m in SIDEBAR_MODULES] == ["media", "telemetry", "deck", "audio", "showcase"]
+    """HOME_MODULES содержит general и music с SVG icon_path, а SIDEBAR_MODULES сохраняет индексы 0..6."""
+    assert [m.sidebar_index for m in SIDEBAR_MODULES] == [0, 1, 2, 3, 4, 5, 6]
+    assert [m.module_id for m in SIDEBAR_MODULES] == [
+        "youtube",
+        "youtube_music",
+        "twitch",
+        "telemetry",
+        "deck",
+        "audio",
+        "showcase",
+    ]
 
     home_by_id = {m.module_id: m for m in HOME_MODULES}
     assert "general" in home_by_id
@@ -80,7 +89,7 @@ def test_sidebar_opens_settings_by_module_id(qapp):
 
     sidebar = SidebarDock()
     try:
-        sidebar._on_tab_clicked(4)
+        sidebar._on_tab_clicked(6)
         with patch("modules.settings.center.manager.SettingsCenterManager.open_settings") as mock_open:
             sidebar._open_settings_center()
             mock_open.assert_called_once_with(module_id="general")

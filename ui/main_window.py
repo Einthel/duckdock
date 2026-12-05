@@ -4,7 +4,7 @@
 """
 import subprocess
 from ctypes import wintypes
-from typing import Optional
+from typing import Dict, Optional
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QGuiApplication, QScreen
@@ -26,15 +26,22 @@ from modules.audio.settings_tab import AudioSettingsTab
 from modules.audio.view import AudioMixerView
 from modules.deck.editor.settings_tab import DeckSettingsTab
 from modules.deck.view import DeckView
+from modules.media.models import WebAppSpec
+from modules.media.service import MediaService
 from modules.media.settings_tab import MediaSettingsTab
-from modules.media.view import YouTubeView
+from modules.media.view import WebAppView
 from modules.peripherals.models import PeripheralsConfig as PeripheralsModuleConfig
 from modules.peripherals.service import PeripheralsService
 from modules.peripherals.settings_tab import PeripheralsSettingsTab
 from modules.settings.center.duckmain_tab import DuckMainSettingsTab
 from modules.settings.center.manager import SettingsCenterManager
 from core.config_schema import AppConfig
-from core.module_registry import MODULES_BY_ID, SIDEBAR_MODULES
+from core.module_registry import (
+    MODULES_BY_ID,
+    SIDEBAR_MODULES,
+    get_active_sidebar_modules,
+    is_module_enabled,
+)
 from core.theme import (
     BORDER_HOVER,
     RADIUS_LG,
@@ -231,24 +238,64 @@ class MainWindow(QMainWindow):
             self.config.display.height
         )
 
-        # Страницы рабочей области:
-        # 0: YouTube & Media
-        self.page_yt = YouTubeView(self)
-        self.workspace.addWidget(self.page_yt)
+        # Единый медиа-сервис (SmtcBridge + MediaCoordinator)
+        self.media_service = MediaService(parent=self)
 
-        # 1: Sensors (AIDA64)
+        # Страницы рабочей области (индексы синхронизированы с SIDEBAR_MODULES 0..6):
+        service_urls = {svc.id: svc.url for svc in self.config.media.services if svc.url}
+        # 0: YouTube
+        self.page_youtube = WebAppView(
+            spec=WebAppSpec(
+                module_id="youtube",
+                default_url=service_urls.get("youtube", "https://www.youtube.com"),
+                title_key="media.header.youtube",
+                source_name="YouTube",
+            ),
+            media_service=self.media_service,
+            parent=self,
+        )
+        self.page_yt = self.page_youtube
+        self.workspace.addWidget(self.page_youtube)
+
+        # 1: YouTube Music
+        self.page_youtube_music = WebAppView(
+            spec=WebAppSpec(
+                module_id="youtube_music",
+                default_url=service_urls.get("youtube_music", "https://music.youtube.com"),
+                title_key="media.header.youtube_music",
+                source_name="YouTube Music",
+            ),
+            media_service=self.media_service,
+            parent=self,
+        )
+        self.workspace.addWidget(self.page_youtube_music)
+
+        # 2: Twitch
+        self.page_twitch = WebAppView(
+            spec=WebAppSpec(
+                module_id="twitch",
+                default_url=service_urls.get("twitch", "https://www.twitch.tv"),
+                title_key="media.header.twitch",
+                source_name="Twitch",
+            ),
+            media_service=self.media_service,
+            parent=self,
+        )
+        self.workspace.addWidget(self.page_twitch)
+
+        # 3: Sensors (AIDA64)
         self.page_sensors = SensorsView(self)
         self.workspace.addWidget(self.page_sensors)
 
-        # 2: DuckDeck (Macro Panel & Controls)
+        # 4: DuckDeck (Macro Panel & Controls)
         self.page_deck = DeckView(parent=self, workspace_width=self.config.layout.workspace_width)
         self.workspace.addWidget(self.page_deck)
 
-        # 3: Audio Mixer (Windows Core Audio PyCaw)
+        # 5: Audio Mixer (Windows Core Audio PyCaw)
         self.page_audio = AudioMixerView(self)
         self.workspace.addWidget(self.page_audio)
 
-        # 4: Showcase & Diagnostics
+        # 6: Showcase & Diagnostics
         self.page_showcase = ShowcaseView(self.config, self)
         self.workspace.addWidget(self.page_showcase)
 
@@ -286,6 +333,13 @@ class MainWindow(QMainWindow):
         self.dimmer.raise_()
 
         # 5. Первичная инициализация локализации, режима оболочки и динамических вкладок
+        self._custom_web_pages: Dict[str, WebAppView] = {}
+        self._custom_web_tab_indices: Dict[str, int] = {}
+        self._tracked_app_tab_indices: Dict[str, int] = {}
+
+        self.sidebar.set_disabled_modules(self.config.disabled_modules)
+        self.duckmain_dock.set_disabled_modules(self.config.disabled_modules)
+        self.duckmain_dock.set_custom_media_services(self.config.media.services)
         self.sidebar.retranslate_ui()
         self.duckmain_dock.retranslate_ui()
         self.control_popover.retranslate_ui()
@@ -295,32 +349,100 @@ class MainWindow(QMainWindow):
         self._sync_dynamic_app_tabs()
 
     def _sync_dynamic_app_tabs(self) -> None:
-        """Создаёт пустые страницы в workspace и кнопки в сайдбаре для tracked_apps с tab_index >= 5."""
+        """
+        Синхронизирует динамические страницы в workspace и кнопки в сайдбаре:
+        0 .. len(SIDEBAR_MODULES)-1: встроенные модули;
+        далее: пользовательские веб-модули web:<id>;
+        далее: внешние приложения tracked_apps без пересечения индексов.
+        """
         if not hasattr(self, "workspace") or not hasattr(self, "sidebar"):
             return
 
+        web_base_idx = len(SIDEBAR_MODULES)
+        builtin_media_ids = {"youtube", "youtube_music", "twitch"}
+        custom_web_services = [
+            svc
+            for svc in self.config.media.services
+            if svc.register_as_module
+            and svc.enabled
+            and svc.id not in builtin_media_ids
+            and is_module_enabled(f"web:{svc.id}", self.config.disabled_modules)
+        ]
+        active_web_by_id = {svc.id: svc for svc in custom_web_services}
+
+        surviving_pages: Dict[str, WebAppView] = {}
+        for svc_id, page in list(self._custom_web_pages.items()):
+            svc = active_web_by_id.get(svc_id)
+            if svc is not None and page._spec.default_url == svc.url:
+                page._spec.custom_title = svc.label
+                page._spec.source_name = svc.label
+                page.retranslate_ui()
+                surviving_pages[svc_id] = page
+            else:
+                if hasattr(page, "cleanup"):
+                    page.cleanup()
+                page.deleteLater()
+
+        surviving_widgets = set(surviving_pages.values())
+        while self.workspace.count() > web_base_idx:
+            w = self.workspace.widget(self.workspace.count() - 1)
+            self.workspace.removeWidget(w)
+            if w not in surviving_widgets:
+                w.deleteLater()
+
+        self._custom_web_pages.clear()
+        self._custom_web_tab_indices.clear()
+        self._tracked_app_tab_indices.clear()
+        dynamic_tabs: list[tuple] = []
+
+        for offset, svc in enumerate(custom_web_services):
+            tab_idx = web_base_idx + offset
+            mod_id = f"web:{svc.id}"
+            page = surviving_pages.get(svc.id)
+            if page is None:
+                page = WebAppView(
+                    spec=WebAppSpec(
+                        module_id=mod_id,
+                        default_url=svc.url,
+                        title_key="media.header.youtube",
+                        source_name=svc.label,
+                        custom_title=svc.label,
+                    ),
+                    media_service=self.media_service,
+                    parent=self,
+                )
+            self.workspace.addWidget(page)
+            self._custom_web_pages[svc.id] = page
+            self._custom_web_tab_indices[mod_id] = tab_idx
+            dynamic_tabs.append((tab_idx, svc.label, svc.icon_path))
+
+        app_base_idx = web_base_idx + len(custom_web_services)
         dynamic_apps = [
             app for app in self.config.tracked_apps
-            if app.auto_tile and app.tab_index >= 5
+            if app.auto_tile and app.tab_index >= web_base_idx
         ]
-        max_idx = max((app.tab_index for app in dynamic_apps), default=4)
+        used_app_indices: set[int] = set()
+        seen_app_tabs: dict[int, str] = {}
+        for app in dynamic_apps:
+            target_idx = app.tab_index if app.tab_index >= app_base_idx else app_base_idx
+            while target_idx in used_app_indices:
+                target_idx += 1
+            used_app_indices.add(target_idx)
+            self._tracked_app_tab_indices[app.process_name.lower()] = target_idx
+            if target_idx not in seen_app_tabs:
+                seen_app_tabs[target_idx] = app.name
+                dynamic_tabs.append((target_idx, app.name))
 
+        max_idx = max(used_app_indices, default=app_base_idx - 1)
         while self.workspace.count() <= max_idx:
             container = QWidget(self.workspace)
             container.setFocusPolicy(Qt.NoFocus)
             container.setStyleSheet(f"background-color: {SURFACE_0_CANVAS};")
             self.workspace.addWidget(container)
 
-        while self.workspace.count() > max(5, max_idx + 1):
-            w = self.workspace.widget(self.workspace.count() - 1)
-            self.workspace.removeWidget(w)
-            w.deleteLater()
-
-        seen = {}
-        for app in dynamic_apps:
-            if app.tab_index not in seen:
-                seen[app.tab_index] = app.name
-        self.sidebar.set_dynamic_tabs(list(seen.items()))
+        self.sidebar.set_dynamic_tabs(dynamic_tabs)
+        if hasattr(self, "duckmain_dock") and hasattr(self.duckmain_dock, "set_custom_media_services"):
+            self.duckmain_dock.set_custom_media_services(self.config.media.services)
 
     def _connect_signals(self):
         bus.tab_changed.connect(self._on_tab_changed)
@@ -360,8 +482,14 @@ class MainWindow(QMainWindow):
                     active_id = desc.module_id
                     break
             if active_id is None:
+                for mod_id, tab_idx in self._custom_web_tab_indices.items():
+                    if tab_idx == index:
+                        active_id = mod_id
+                        break
+            if active_id is None:
                 for app in self.config.tracked_apps:
-                    if app.auto_tile and app.tab_index == index:
+                    eff_idx = self._tracked_app_tab_indices.get(app.process_name.lower(), app.tab_index)
+                    if app.auto_tile and eff_idx == index:
                         active_id = f"app:{app.process_name}"
                         break
             if active_id is not None:
@@ -374,7 +502,8 @@ class MainWindow(QMainWindow):
             if not app.auto_tile:
                 continue
 
-            if app.tab_index == index:
+            eff_idx = self._tracked_app_tab_indices.get(app.process_name.lower(), app.tab_index)
+            if eff_idx == index:
                 self._tile_and_show_app(app.process_name)
             elif self.config.duckmain.auto_hide_inactive_windows:
                 self._hide_app(app.process_name)
@@ -454,6 +583,7 @@ class MainWindow(QMainWindow):
         except Exception:
             return
 
+        prev_dimmer = self.config.dimmer
         self.config = new_cfg
         self.focus_guardian.restore_delay_ms = new_cfg.stealth.focus_restore_delay_ms
         self.focus_guardian.cursor_restore_delay_ms = new_cfg.stealth.cursor_restore_delay_ms
@@ -467,8 +597,9 @@ class MainWindow(QMainWindow):
 
         if hasattr(self, "dimmer"):
             if self.dimmer.opacity > 0.05:
-                self.dimmer.set_dimmer_level(new_cfg.dimmer.night_mode_opacity, animated=False)
-            else:
+                if new_cfg.dimmer.night_mode_opacity != prev_dimmer.night_mode_opacity:
+                    self.dimmer.set_dimmer_level(new_cfg.dimmer.night_mode_opacity, animated=False)
+            elif new_cfg.dimmer.default_opacity != prev_dimmer.default_opacity:
                 self.dimmer.set_dimmer_level(new_cfg.dimmer.default_opacity, animated=False)
 
         if hasattr(self, "process_watcher"):
@@ -477,6 +608,24 @@ class MainWindow(QMainWindow):
             ]
             self.process_watcher.scan()
         self._sync_dynamic_app_tabs()
+        if hasattr(self, "sidebar") and hasattr(self.sidebar, "set_disabled_modules"):
+            self.sidebar.set_disabled_modules(new_cfg.disabled_modules)
+        if hasattr(self, "duckmain_dock") and hasattr(self.duckmain_dock, "set_disabled_modules"):
+            self.duckmain_dock.set_disabled_modules(new_cfg.disabled_modules)
+        if hasattr(self, "workspace"):
+            current_idx = self.workspace.currentIndex()
+            current_disabled = any(
+                desc.sidebar_index == current_idx
+                and not is_module_enabled(desc.module_id, new_cfg.disabled_modules)
+                for desc in SIDEBAR_MODULES
+            )
+            if current_disabled or current_idx < 0 or current_idx >= self.workspace.count():
+                if new_cfg.ui_shell_mode == "duckmain" and hasattr(self, "page_home"):
+                    self._on_home_requested()
+                else:
+                    active_mods = get_active_sidebar_modules(new_cfg.disabled_modules)
+                    if active_mods and active_mods[0].sidebar_index is not None:
+                        bus.tab_changed.emit(int(active_mods[0].sidebar_index))
         if hasattr(self, "page_home"):
             self.page_home.set_config(new_cfg)
         self._apply_duckmain_config(new_cfg)
@@ -559,6 +708,10 @@ class MainWindow(QMainWindow):
     def _on_open_app_requested(self, app_id: str):
         if not app_id:
             return
+        if app_id == "media":
+            app_id = "youtube"
+        if not is_module_enabled(app_id, self.config.disabled_modules):
+            return
         if app_id == "general":
             bus.open_settings_requested.emit("general", {})
             return
@@ -583,18 +736,34 @@ class MainWindow(QMainWindow):
             bus.tab_changed.emit(int(desc.sidebar_index))
             return
 
+        if app_id.startswith("web:"):
+            tab_idx = self._custom_web_tab_indices.get(app_id)
+            if tab_idx is not None and 0 <= tab_idx < self.workspace.count():
+                if hasattr(self, "workspace_host"):
+                    self.workspace_host.setCurrentWidget(self.workspace)
+                svc_id = app_id[4:]
+                page = self._custom_web_pages.get(svc_id)
+                title = page._spec.source_name if page is not None else svc_id
+                if hasattr(self, "duckmain_dock"):
+                    self.duckmain_dock.push_mru(app_id, title=title)
+                    self.duckmain_dock.set_active_app(app_id)
+                    self.duckmain_dock.set_workspace_mode("app")
+                bus.tab_changed.emit(int(tab_idx))
+            return
+
         if app_id.startswith("app:"):
             proc_name = app_id[4:].strip().lower()
             for app in self.config.tracked_apps:
                 if app.process_name.lower() == proc_name:
+                    eff_idx = self._tracked_app_tab_indices.get(proc_name, app.tab_index)
                     if hasattr(self, "workspace_host"):
                         self.workspace_host.setCurrentWidget(self.workspace)
                     if hasattr(self, "duckmain_dock"):
                         self.duckmain_dock.push_mru(app_id, title=app.name)
                         self.duckmain_dock.set_active_app(app_id)
                         self.duckmain_dock.set_workspace_mode("app")
-                    if 0 <= app.tab_index < self.workspace.count():
-                        bus.tab_changed.emit(app.tab_index)
+                    if 0 <= eff_idx < self.workspace.count():
+                        bus.tab_changed.emit(int(eff_idx))
                     hwnd = (
                         self.window_manager.get_cached_hwnd(app.process_name)
                         or self.window_manager.find_window_by_process_name(app.process_name)
@@ -627,6 +796,7 @@ class MainWindow(QMainWindow):
         if hasattr(self, "workspace_host"):
             if show_dashboard and hasattr(self, "page_dashboard"):
                 self.workspace_host.setCurrentWidget(self.page_dashboard)
+                bus.media_refresh_requested.emit()
             elif hasattr(self, "page_home"):
                 self.workspace_host.setCurrentWidget(self.page_home)
         if hasattr(self, "duckmain_dock"):
@@ -780,8 +950,15 @@ class MainWindow(QMainWindow):
                     qapp.removeEventFilter(self.touch_filter)
                 except Exception:
                     pass
-        if hasattr(self, "page_yt") and hasattr(self.page_yt, "cleanup"):
-            self.page_yt.cleanup()
+        for attr in ("page_youtube", "page_youtube_music", "page_twitch"):
+            page = getattr(self, attr, None)
+            if page is not None and hasattr(page, "cleanup"):
+                page.cleanup()
+        for page in getattr(self, "_custom_web_pages", {}).values():
+            if hasattr(page, "cleanup"):
+                page.cleanup()
+        if hasattr(self, "media_service") and hasattr(self.media_service, "cleanup"):
+            self.media_service.cleanup()
         if hasattr(self, "page_sensors") and hasattr(self.page_sensors, "cleanup"):
             self.page_sensors.cleanup()
         if hasattr(self, "page_deck") and hasattr(self.page_deck, "cleanup"):

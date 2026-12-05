@@ -318,7 +318,7 @@ def test_main_window_switch_tab_by_offset_cyclic(qapp):
     with patch("core.window_manager.WindowManager.find_window_by_process_name", return_value=None):
         win = MainWindow(AppConfig())
     total = win.workspace.count()
-    assert total == 5
+    assert total == 7
 
     # 0 -> +1 = 1
     win.switch_tab_by_offset(1)
@@ -328,11 +328,11 @@ def test_main_window_switch_tab_by_offset_cyclic(qapp):
     win.switch_tab_by_offset(-1)
     assert win.workspace.currentIndex() == 0
 
-    # 0 -> -1 = 4 (циклический переход на последнюю вкладку)
+    # 0 -> -1 = 6 (циклический переход на последнюю вкладку)
     win.switch_tab_by_offset(-1)
-    assert win.workspace.currentIndex() == 4
+    assert win.workspace.currentIndex() == 6
 
-    # 4 -> +1 = 0 (циклический переход на первую вкладку)
+    # 6 -> +1 = 0 (циклический переход на первую вкладку)
     win.switch_tab_by_offset(1)
     assert win.workspace.currentIndex() == 0
 

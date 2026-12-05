@@ -113,10 +113,11 @@ def test_sidebar_tooltips_retranslation(qapp):
         assert sidebar.btn_audio.toolTip() == "Аудиомикшер"
         assert sidebar.btn_showcase.toolTip() == "Диагностика системы"
 
-        # Физическая геометрия (80px ширина)
+        # Физическая геометрия (80px ширина, высота кнопок >= TOUCH_MIN_SIZE)
         assert sidebar.width() == 80
         assert sidebar.btn_yt.width() == 64
-        assert sidebar.btn_yt.height() == 60
+        initial_btn_h = sidebar.btn_yt.height()
+        assert initial_btn_h >= 44
 
         # Переключаем язык на English
         I18nManager().set_language("en")
@@ -130,7 +131,7 @@ def test_sidebar_tooltips_retranslation(qapp):
         # Геометрия не должна деформироваться
         assert sidebar.width() == 80
         assert sidebar.btn_yt.width() == 64
-        assert sidebar.btn_yt.height() == 60
+        assert sidebar.btn_yt.height() == initial_btn_h
 
         # Возвращаем на русский
         I18nManager().set_language("ru")
@@ -144,7 +145,7 @@ def test_sidebar_tooltips_retranslation(qapp):
 @pytest.mark.unit
 def test_sidebar_dynamic_app_tabs(qapp):
     """
-    Проверка динамического добавления кнопок для отслеживаемых приложений (tab_index >= 5)
+    Проверка динамического добавления кнопок для отслеживаемых приложений (tab_index >= 7)
     и отсутствия удалённых элементов (mini_media_bar, btn_lock).
     """
     sidebar = SidebarDock()
@@ -152,12 +153,12 @@ def test_sidebar_dynamic_app_tabs(qapp):
         assert not hasattr(sidebar, "btn_lock")
         assert not hasattr(sidebar, "mini_media_bar")
 
-        sidebar.set_dynamic_tabs([(5, "Happ"), (6, "Discord")])
+        sidebar.set_dynamic_tabs([(7, "Happ"), (8, "Discord")])
         assert len(sidebar._dynamic_buttons) == 2
-        btn5, idx5 = sidebar._dynamic_buttons[0]
-        assert idx5 == 5
-        assert btn5.text() == "HA"
-        assert btn5.toolTip() == "Happ"
+        btn7, idx7 = sidebar._dynamic_buttons[0]
+        assert idx7 == 7
+        assert btn7.text() == "HA"
+        assert btn7.toolTip() == "Happ"
     finally:
         sidebar.cleanup()
         sidebar.deleteLater()

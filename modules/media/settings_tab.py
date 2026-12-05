@@ -4,16 +4,19 @@
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional, Sequence, Set, Tuple
 from urllib.parse import urlparse
 
 from PySide6.QtCore import Qt, QTimer, QUrl
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
+    QColorDialog,
     QComboBox,
     QDialog,
+    QFileDialog,
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
@@ -42,7 +45,10 @@ from core.theme import DARK_DIALOG_QSS
 from core.window_theme import apply_immersive_dark_titlebar
 from core.i18n import t
 from modules.media.interceptor import DESKTOP_CHROME_UA, FIREFOX_UA
-from modules.media.web_profile import WebProfileManager
+from modules.media.web_profile import (
+    WebProfileManager,
+    handle_trusted_certificate_error,
+)
 from core.settings_base import BaseSettingsTab, disable_wheel_on_inputs
 from core.config_schema import (
     AppConfig,
@@ -50,6 +56,11 @@ from core.config_schema import (
     MediaServiceConfig,
     load_config,
     save_config,
+)
+from core.module_registry import (
+    MODULES_BY_ID,
+    resolve_resource_path,
+    to_relative_resource_path,
 )
 
 try:
@@ -65,10 +76,16 @@ OAUTH_PRESETS = (
     ("twitch", "https://www.twitch.tv/login"),
 )
 
+WEB_MEDIA_MODULE_IDS: Tuple[str, ...] = ("youtube", "youtube_music", "twitch")
+
 
 if HAS_WEBENGINE:
     class _OAuthWebPage(QWebEnginePage):
         """Страница OAuth-диалога, удерживающая popups внутри окна авторизации."""
+
+        def __init__(self, profile, parent=None):
+            super().__init__(profile, parent)
+            self.certificateError.connect(handle_trusted_certificate_error)
 
         def createWindow(self, _type):
             return self
@@ -95,6 +112,8 @@ class MediaOAuthDialog(QDialog):
         apply_immersive_dark_titlebar(self)
         self._service_id = service_id
         self._prev_ua: Optional[str] = None
+        self._cleaned_up = False
+        self._oauth_page = None
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(10, 10, 10, 10)
@@ -111,6 +130,7 @@ class MediaOAuthDialog(QDialog):
                 if self._is_google_auth_url(target_url):
                     profile.setHttpUserAgent(FIREFOX_UA)
                 page = _OAuthWebPage(profile, self.web_view)
+                self._oauth_page = page
                 self.web_view.setPage(page)
             self.web_view.urlChanged.connect(self._on_url_changed)
             self.web_view.loadFinished.connect(self._on_load_finished)
@@ -135,7 +155,15 @@ class MediaOAuthDialog(QDialog):
         lower = (url or "").lower()
         return any(
             dom in lower
-            for dom in ("accounts.google.", "accounts.youtube.", "signin.google.", "myaccount.google.")
+            for dom in (
+                "accounts.google.",
+                "accounts.youtube.",
+                "signin.google.",
+                "myaccount.google.",
+                "passport.twitch.tv",
+                "id.twitch.tv",
+                "twitch.tv/login",
+            )
         )
 
     def _on_url_changed(self, qurl: QUrl) -> None:
@@ -183,17 +211,279 @@ class MediaOAuthDialog(QDialog):
             WebProfileManager.get_instance().set_account_name(self._service_id, result.strip())
 
     def _cleanup_web_view(self, *_args) -> None:
+        if self._cleaned_up:
+            return
+        self._cleaned_up = True
+
         profile = WebProfileManager.get_instance().get_profile()
         if profile is not None and self._prev_ua:
             profile.setHttpUserAgent(self._prev_ua)
+
         if self.web_view is not None:
-            self.web_view.deleteLater()
+            view = self.web_view
             self.web_view = None
+            for sig, slot in (
+                (view.urlChanged, self._on_url_changed),
+                (view.loadFinished, self._on_load_finished),
+            ):
+                try:
+                    sig.disconnect(slot)
+                except Exception:
+                    pass
+            try:
+                view.stop()
+            except Exception:
+                pass
+            try:
+                view.hide()
+            except Exception:
+                pass
+            page = self._oauth_page
+            self._oauth_page = None
+            if page is not None:
+                try:
+                    page.deleteLater()
+                except Exception:
+                    pass
+            view.deleteLater()
 
     def closeEvent(self, event) -> None:
         self._cleanup_web_view()
-        self.deleteLater()
         super().closeEvent(event)
+
+
+class MediaServiceDialog(QDialog):
+    """Диалог создания или редактирования веб-сервиса / пользовательского модуля."""
+
+    _ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+
+    def __init__(
+        self,
+        existing_ids: Optional[Set[str]] = None,
+        service: Optional[MediaServiceConfig] = None,
+        parent: Optional[QWidget] = None,
+    ) -> None:
+        super().__init__(parent)
+        self._existing_ids: Set[str] = set(existing_ids or ())
+        self._editing_service = service
+        self._id_manually_edited = service is not None
+        self.setMinimumWidth(480)
+        self.setWindowTitle(
+            t("settings.center.media.service_dialog_edit_title")
+            if service is not None
+            else t("settings.center.media.service_dialog_add_title")
+        )
+        self.setStyleSheet(DARK_DIALOG_QSS)
+        apply_immersive_dark_titlebar(self)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(16, 16, 16, 16)
+        layout.setSpacing(12)
+
+        form = QFormLayout()
+        form.setSpacing(10)
+
+        self.edt_label = QLineEdit(self)
+        self.edt_label.setPlaceholderText(t("settings.center.media.service_label_placeholder"))
+        self.edt_label.textChanged.connect(self._on_label_changed)
+        form.addRow(t("settings.center.media.service_label"), self.edt_label)
+
+        self.edt_id = QLineEdit(self)
+        self.edt_id.setPlaceholderText(t("settings.center.media.service_id_placeholder"))
+        self.edt_id.textEdited.connect(self._on_id_edited)
+        form.addRow(t("settings.center.media.service_id"), self.edt_id)
+
+        self.edt_url = QLineEdit(self)
+        self.edt_url.setPlaceholderText(t("settings.center.media.service_url_placeholder"))
+        self.edt_url.textChanged.connect(self._on_url_changed)
+        form.addRow(t("settings.center.media.service_url"), self.edt_url)
+
+        icon_row = QHBoxLayout()
+        self.lbl_icon_preview = QLabel(self)
+        self.lbl_icon_preview.setFixedSize(32, 32)
+        self.lbl_icon_preview.setAlignment(Qt.AlignCenter)
+        self.lbl_icon_preview.setStyleSheet("border: 1px solid #334155; border-radius: 6px; background: #0f172a;")
+        self.edt_icon_path = QLineEdit(self)
+        self.edt_icon_path.setPlaceholderText(t("settings.center.media.service_icon_placeholder"))
+        self.edt_icon_path.textChanged.connect(self._update_icon_preview)
+        self.btn_pick_icon = QPushButton(t("settings.center.media.service_pick_icon"), self)
+        self.btn_pick_icon.setProperty("class", "center-action-btn")
+        self.btn_pick_icon.clicked.connect(self._on_pick_icon)
+        icon_row.addWidget(self.lbl_icon_preview)
+        icon_row.addWidget(self.edt_icon_path, 1)
+        icon_row.addWidget(self.btn_pick_icon)
+        form.addRow(t("settings.center.media.service_icon"), icon_row)
+
+        color_row = QHBoxLayout()
+        self.edt_accent_color = QLineEdit(self)
+        self.edt_accent_color.setText("#38bdf8")
+        self.edt_accent_color.textChanged.connect(self._update_color_swatch)
+        self.btn_pick_color = QPushButton(t("settings.center.media.service_pick_color"), self)
+        self.btn_pick_color.setProperty("class", "center-action-btn")
+        self.btn_pick_color.clicked.connect(self._on_pick_color)
+        self.lbl_color_swatch = QLabel(self)
+        self.lbl_color_swatch.setFixedSize(28, 28)
+        color_row.addWidget(self.lbl_color_swatch)
+        color_row.addWidget(self.edt_accent_color, 1)
+        color_row.addWidget(self.btn_pick_color)
+        form.addRow(t("settings.center.media.service_accent_color"), color_row)
+
+        self.chk_register_module = QCheckBox(t("settings.center.media.service_register_module"), self)
+        self.chk_register_module.setChecked(True)
+        form.addRow("", self.chk_register_module)
+
+        self.chk_enabled = QCheckBox(t("settings.center.media.service_enabled"), self)
+        self.chk_enabled.setChecked(True)
+        form.addRow("", self.chk_enabled)
+
+        layout.addLayout(form)
+
+        btn_row = QHBoxLayout()
+        btn_row.addStretch(1)
+        self.btn_cancel = QPushButton(t("settings.center.media.service_cancel"), self)
+        self.btn_cancel.clicked.connect(self.reject)
+        self.btn_save = QPushButton(t("settings.center.media.service_save"), self)
+        self.btn_save.setProperty("class", "center-action-btn")
+        self.btn_save.clicked.connect(self._on_accept)
+        btn_row.addWidget(self.btn_cancel)
+        btn_row.addWidget(self.btn_save)
+        layout.addLayout(btn_row)
+
+        if service is not None:
+            self.edt_label.setText(service.label)
+            self.edt_id.setText(service.id)
+            self.edt_url.setText(service.url)
+            self.edt_icon_path.setText(service.icon_path or "")
+            self.edt_accent_color.setText(service.accent_color or "#38bdf8")
+            self.chk_register_module.setChecked(bool(service.register_as_module))
+            self.chk_enabled.setChecked(bool(service.enabled))
+        self._update_icon_preview()
+        self._update_color_swatch()
+
+    @staticmethod
+    def _slugify(text: str) -> str:
+        slug = re.sub(r"[^a-z0-9]+", "_", (text or "").lower()).strip("_")
+        return slug
+
+    def _suggest_unique_id(self, base: str) -> str:
+        slug = self._slugify(base) or "service"
+        blocked = set(MODULES_BY_ID.keys()) | self._existing_ids
+        if self._editing_service is not None:
+            blocked.discard(self._editing_service.id)
+        if slug not in blocked:
+            return slug
+        idx = 2
+        while f"{slug}_{idx}" in blocked:
+            idx += 1
+        return f"{slug}_{idx}"
+
+    def _on_label_changed(self, text: str) -> None:
+        if not self._id_manually_edited:
+            self.edt_id.setText(self._suggest_unique_id(text))
+
+    def _on_url_changed(self, text: str) -> None:
+        if not self._id_manually_edited and not self.edt_label.text().strip():
+            host = (urlparse(text.strip()).hostname or "").removeprefix("www.")
+            if host:
+                self.edt_id.setText(self._suggest_unique_id(host.split(".")[0]))
+
+    def _on_id_edited(self, _text: str) -> None:
+        self._id_manually_edited = True
+
+    def _on_pick_icon(self) -> None:
+        file_path, _ = QFileDialog.getOpenFileName(
+            self,
+            t("settings.center.media.service_pick_icon_title"),
+            "",
+            t("settings.center.media.service_icon_filter"),
+        )
+        if file_path:
+            normalized = to_relative_resource_path(file_path) or file_path
+            self.edt_icon_path.setText(normalized)
+
+    def _update_icon_preview(self) -> None:
+        raw = self.edt_icon_path.text().strip()
+        resolved = resolve_resource_path(raw) if raw else None
+        if resolved:
+            pix = QPixmap(resolved)
+            if not pix.isNull():
+                self.lbl_icon_preview.setPixmap(pix.scaled(24, 24, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+                self.lbl_icon_preview.setText("")
+                return
+        self.lbl_icon_preview.setPixmap(QPixmap())
+        label = (self.edt_label.text().strip() or "?")[0].upper()
+        self.lbl_icon_preview.setText(label)
+
+    def _on_pick_color(self) -> None:
+        initial = QColor(self.edt_accent_color.text().strip() or "#38bdf8")
+        color = QColorDialog.getColor(initial, self, t("settings.center.media.service_accent_color"))
+        if color.isValid():
+            self.edt_accent_color.setText(color.name())
+
+    def _update_color_swatch(self) -> None:
+        raw = self.edt_accent_color.text().strip()
+        color = QColor(raw) if QColor.isValidColorName(raw) else QColor("#38bdf8")
+        self.lbl_color_swatch.setStyleSheet(
+            f"background-color: {color.name()}; border: 1px solid #334155; border-radius: 6px;"
+        )
+
+    def _on_accept(self) -> None:
+        label = self.edt_label.text().strip()
+        svc_id = self.edt_id.text().strip().lower()
+        url = self.edt_url.text().strip()
+
+        if not label:
+            QMessageBox.warning(
+                self,
+                t("settings.center.media.service_err_title"),
+                t("settings.center.media.service_err_empty_label"),
+            )
+            return
+
+        if not svc_id or not self._ID_RE.match(svc_id):
+            QMessageBox.warning(
+                self,
+                t("settings.center.media.service_err_title"),
+                t("settings.center.media.service_err_invalid_id", svc_id=svc_id or ""),
+            )
+            return
+
+        blocked = set(MODULES_BY_ID.keys()) | self._existing_ids
+        if self._editing_service is not None:
+            blocked.discard(self._editing_service.id)
+        if svc_id in blocked:
+            QMessageBox.warning(
+                self,
+                t("settings.center.media.service_err_title"),
+                t("settings.center.media.service_err_duplicate_id", svc_id=svc_id),
+            )
+            return
+
+        parsed = urlparse(url)
+        if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+            QMessageBox.warning(
+                self,
+                t("settings.center.media.service_err_title"),
+                t("settings.center.media.service_err_invalid_url", url=url),
+            )
+            return
+
+        self.accept()
+
+    def get_service(self) -> MediaServiceConfig:
+        raw_icon = self.edt_icon_path.text().strip()
+        icon_val = (to_relative_resource_path(raw_icon) or raw_icon) if raw_icon else None
+        raw_color = self.edt_accent_color.text().strip()
+        accent = raw_color if QColor.isValidColorName(raw_color) else "#38bdf8"
+        return MediaServiceConfig(
+            id=self.edt_id.text().strip().lower(),
+            label=self.edt_label.text().strip(),
+            url=self.edt_url.text().strip(),
+            enabled=self.chk_enabled.isChecked(),
+            icon_path=icon_val,
+            accent_color=accent,
+            register_as_module=self.chk_register_module.isChecked(),
+        )
 
 
 class MediaSettingsTab(BaseSettingsTab):
@@ -216,7 +506,7 @@ class MediaSettingsTab(BaseSettingsTab):
         self._is_loading: bool = False
 
         self._init_ui()
-        self._load_from_config(self._config.media)
+        self._load_from_config(self._config.media, self._config.disabled_modules)
         self.retranslate_ui()
         self.refresh_account_statuses()
         QTimer.singleShot(300, self.refresh_account_statuses)
@@ -236,35 +526,46 @@ class MediaSettingsTab(BaseSettingsTab):
         main_layout.setContentsMargins(20, 20, 20, 20)
         main_layout.setSpacing(14)
 
+        # 0. Секция включения/отключения встроенных веб-модулей
+        self.grp_modules = QGroupBox(container)
+        modules_vbox = QVBoxLayout(self.grp_modules)
+        self.lbl_modules_hint = QLabel(self.grp_modules)
+        self.lbl_modules_hint.setWordWrap(True)
+        modules_vbox.addWidget(self.lbl_modules_hint)
+
+        modules_row = QHBoxLayout()
+        modules_row.setSpacing(16)
+        self._module_checks: Dict[str, QCheckBox] = {}
+        for mod_id in WEB_MEDIA_MODULE_IDS:
+            chk = QCheckBox(self.grp_modules)
+            chk.stateChanged.connect(self._mark_dirty)
+            self._module_checks[mod_id] = chk
+            modules_row.addWidget(chk)
+        modules_row.addStretch(1)
+        modules_vbox.addLayout(modules_row)
+        main_layout.addWidget(self.grp_modules)
+
         # 1. Секция учётных записей (статус авторизации + ленивый OAuth)
         self.grp_accounts = QGroupBox(container)
         acc_vbox = QVBoxLayout(self.grp_accounts)
 
-        self.tbl_accounts = QTableWidget(2, 4, self.grp_accounts)
+        self.tbl_accounts = QTableWidget(2, 5, self.grp_accounts)
         self.tbl_accounts.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
         self.tbl_accounts.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeToContents)
         self.tbl_accounts.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
         self.tbl_accounts.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeToContents)
+        self.tbl_accounts.horizontalHeader().setSectionResizeMode(4, QHeaderView.ResizeToContents)
         self.tbl_accounts.setEditTriggers(QTableWidget.NoEditTriggers)
         self.tbl_accounts.setSelectionMode(QTableWidget.NoSelection)
-        self.tbl_accounts.setFixedHeight(104)
+        self.tbl_accounts.setMinimumHeight(112)
+        self.tbl_accounts.setMaximumHeight(180)
         acc_vbox.addWidget(self.tbl_accounts)
 
         oauth_btns_row = QHBoxLayout()
-        self.btn_login_yt = QPushButton(self.grp_accounts)
-        self.btn_login_yt.setProperty("class", "center-action-btn")
-        self.btn_login_yt.clicked.connect(lambda: self.open_oauth_dialog(OAUTH_PRESETS[0][1], "youtube"))
-
-        self.btn_login_twitch = QPushButton(self.grp_accounts)
-        self.btn_login_twitch.setProperty("class", "center-action-btn")
-        self.btn_login_twitch.clicked.connect(lambda: self.open_oauth_dialog(OAUTH_PRESETS[1][1], "twitch"))
-
         self.btn_refresh_accounts = QPushButton(self.grp_accounts)
         self.btn_refresh_accounts.setProperty("class", "center-action-btn")
         self.btn_refresh_accounts.clicked.connect(self.refresh_account_statuses)
 
-        oauth_btns_row.addWidget(self.btn_login_yt)
-        oauth_btns_row.addWidget(self.btn_login_twitch)
         oauth_btns_row.addStretch(1)
         oauth_btns_row.addWidget(self.btn_refresh_accounts)
         acc_vbox.addLayout(oauth_btns_row)
@@ -337,11 +638,12 @@ class MediaSettingsTab(BaseSettingsTab):
         self.grp_services = QGroupBox(container)
         svc_vbox = QVBoxLayout(self.grp_services)
 
-        self.tbl_services = QTableWidget(0, 4, self.grp_services)
+        self.tbl_services = QTableWidget(0, 5, self.grp_services)
         self.tbl_services.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
         self.tbl_services.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeToContents)
         self.tbl_services.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
         self.tbl_services.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeToContents)
+        self.tbl_services.horizontalHeader().setSectionResizeMode(4, QHeaderView.ResizeToContents)
         self.tbl_services.setMinimumHeight(140)
         self.tbl_services.itemChanged.connect(self._on_service_item_changed)
         svc_vbox.addWidget(self.tbl_services)
@@ -350,6 +652,10 @@ class MediaSettingsTab(BaseSettingsTab):
         self.btn_add_service = QPushButton(self.grp_services)
         self.btn_add_service.setProperty("class", "center-action-btn")
         self.btn_add_service.clicked.connect(self._on_add_service)
+
+        self.btn_edit_service = QPushButton(self.grp_services)
+        self.btn_edit_service.setProperty("class", "center-action-btn")
+        self.btn_edit_service.clicked.connect(self._on_edit_service)
 
         self.btn_remove_service = QPushButton(self.grp_services)
         self.btn_remove_service.setProperty("class", "center-action-btn")
@@ -364,6 +670,7 @@ class MediaSettingsTab(BaseSettingsTab):
         self.btn_move_service_down.clicked.connect(lambda: self._move_service_row(1))
 
         svc_ctrl_row.addWidget(self.btn_add_service)
+        svc_ctrl_row.addWidget(self.btn_edit_service)
         svc_ctrl_row.addWidget(self.btn_remove_service)
         svc_ctrl_row.addWidget(self.btn_move_service_up)
         svc_ctrl_row.addWidget(self.btn_move_service_down)
@@ -403,9 +710,21 @@ class MediaSettingsTab(BaseSettingsTab):
         main_layout.addStretch(1)
         disable_wheel_on_inputs(container)
 
-    def _load_from_config(self, cfg: MediaConfig) -> None:
+    def _load_from_config(
+        self,
+        cfg: MediaConfig,
+        disabled_modules: Optional[Sequence[str]] = None,
+    ) -> None:
         self._is_loading = True
         try:
+            disabled = set(
+                disabled_modules
+                if disabled_modules is not None
+                else self._config.disabled_modules
+            )
+            for mod_id, chk in self._module_checks.items():
+                chk.setChecked(mod_id not in disabled)
+
             self.edt_default_url.setText(cfg.default_url)
             idx = self.cmb_user_agent.findData(cfg.user_agent_mode)
             if idx >= 0:
@@ -426,13 +745,29 @@ class MediaSettingsTab(BaseSettingsTab):
             self._is_loading = False
         self._set_dirty(False)
 
-    def _append_service_row(self, svc: MediaServiceConfig) -> None:
-        row = self.tbl_services.rowCount()
-        self.tbl_services.insertRow(row)
-
+    def _set_service_row_data(self, row: int, svc: MediaServiceConfig) -> None:
         id_item = QTableWidgetItem(svc.id)
+        id_item.setData(
+            Qt.UserRole,
+            {
+                "icon_path": svc.icon_path,
+                "accent_color": svc.accent_color or "#38bdf8",
+            },
+        )
+        resolved = resolve_resource_path(svc.icon_path) if svc.icon_path else None
+        if resolved:
+            id_item.setIcon(QIcon(resolved))
         label_item = QTableWidgetItem(svc.label)
         url_item = QTableWidgetItem(svc.url)
+
+        mod_item = QTableWidgetItem()
+        if svc.id in WEB_MEDIA_MODULE_IDS:
+            mod_item.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
+            mod_item.setCheckState(Qt.Unchecked)
+        else:
+            mod_item.setFlags(Qt.ItemIsUserCheckable | Qt.ItemIsEnabled | Qt.ItemIsSelectable)
+            mod_item.setCheckState(Qt.Checked if svc.register_as_module else Qt.Unchecked)
+
         enabled_item = QTableWidgetItem()
         enabled_item.setFlags(Qt.ItemIsUserCheckable | Qt.ItemIsEnabled | Qt.ItemIsSelectable)
         enabled_item.setCheckState(Qt.Checked if svc.enabled else Qt.Unchecked)
@@ -440,18 +775,47 @@ class MediaSettingsTab(BaseSettingsTab):
         self.tbl_services.setItem(row, 0, id_item)
         self.tbl_services.setItem(row, 1, label_item)
         self.tbl_services.setItem(row, 2, url_item)
-        self.tbl_services.setItem(row, 3, enabled_item)
+        self.tbl_services.setItem(row, 3, mod_item)
+        self.tbl_services.setItem(row, 4, enabled_item)
+
+    def _append_service_row(self, svc: MediaServiceConfig) -> None:
+        row = self.tbl_services.rowCount()
+        self.tbl_services.insertRow(row)
+        self._set_service_row_data(row, svc)
 
     def _collect_services(self) -> List[MediaServiceConfig]:
         services: List[MediaServiceConfig] = []
         for row in range(self.tbl_services.rowCount()):
-            svc_id = self.tbl_services.item(row, 0).text().strip() if self.tbl_services.item(row, 0) else ""
+            id_item = self.tbl_services.item(row, 0)
+            svc_id = id_item.text().strip() if id_item else ""
+            meta = id_item.data(Qt.UserRole) if id_item else None
+            icon_path = meta.get("icon_path") if isinstance(meta, dict) else None
+            accent_color = (meta.get("accent_color") if isinstance(meta, dict) else None) or "#38bdf8"
+
             label = self.tbl_services.item(row, 1).text().strip() if self.tbl_services.item(row, 1) else ""
             url = self.tbl_services.item(row, 2).text().strip() if self.tbl_services.item(row, 2) else ""
-            enabled_item = self.tbl_services.item(row, 3)
+
+            mod_item = self.tbl_services.item(row, 3)
+            register_as_module = (
+                mod_item.checkState() == Qt.Checked
+                if mod_item and svc_id not in WEB_MEDIA_MODULE_IDS
+                else False
+            )
+
+            enabled_item = self.tbl_services.item(row, 4)
             enabled = enabled_item.checkState() == Qt.Checked if enabled_item else True
             if svc_id and label and url:
-                services.append(MediaServiceConfig(id=svc_id, label=label, url=url, enabled=enabled))
+                services.append(
+                    MediaServiceConfig(
+                        id=svc_id,
+                        label=label,
+                        url=url,
+                        enabled=enabled,
+                        icon_path=icon_path,
+                        accent_color=accent_color,
+                        register_as_module=register_as_module,
+                    )
+                )
         return services
 
     def open_oauth_dialog(self, url: str, service_id: str = "youtube") -> MediaOAuthDialog:
@@ -472,15 +836,26 @@ class MediaSettingsTab(BaseSettingsTab):
         QTimer.singleShot(250, self._render_account_table)
 
     def _render_account_table(self) -> None:
-        """Отрисовывает таблицу состояний авторизации и имён аккаунтов."""
-        statuses = WebProfileManager.get_instance().get_all_account_statuses()
-        print(f"[MediaAuth] _render_account_table statuses={statuses}", flush=True)
-        rows = (
-            ("youtube", t("settings.center.media.svc_youtube")),
-            ("twitch", t("settings.center.media.svc_twitch")),
-        )
-        for row_idx, (svc_id, svc_label) in enumerate(rows):
-            info = statuses.get(svc_id, {})
+        """Отрисовывает таблицу состояний авторизации и имён аккаунтов с кнопками входа."""
+        profile_mgr = WebProfileManager.get_instance()
+        statuses = profile_mgr.get_all_account_statuses()
+        rows: List[Tuple[str, str, str, Dict[str, object]]] = [
+            ("youtube", t("settings.center.media.svc_youtube"), OAUTH_PRESETS[0][1], statuses.get("youtube", {})),
+            ("twitch", t("settings.center.media.svc_twitch"), OAUTH_PRESETS[1][1], statuses.get("twitch", {})),
+        ]
+        for svc in self._collect_services():
+            if svc.id not in WEB_MEDIA_MODULE_IDS and self._is_valid_http_url(svc.url):
+                rows.append(
+                    (
+                        svc.id,
+                        svc.label,
+                        svc.url,
+                        profile_mgr.get_account_status(svc.id, service_url=svc.url),
+                    )
+                )
+
+        self.tbl_accounts.setRowCount(len(rows))
+        for row_idx, (svc_id, svc_label, auth_url, info) in enumerate(rows):
             is_auth = bool(info.get("authenticated"))
             account = str(info.get("account") or "")
             cookie_count = int(info.get("cookie_count") or 0)
@@ -507,10 +882,17 @@ class MediaSettingsTab(BaseSettingsTab):
             status_item = QTableWidgetItem(status_text)
             status_item.setForeground(QColor("#38bdf8" if is_auth else "#64748b"))
 
+            btn_login = QPushButton(t("settings.center.media.login_service_btn"), self.tbl_accounts)
+            btn_login.setProperty("class", "center-action-btn")
+            btn_login.clicked.connect(
+                lambda _chk=False, u=auth_url, sid=svc_id: self.open_oauth_dialog(u, sid)
+            )
+
             self.tbl_accounts.setItem(row_idx, 0, svc_item)
             self.tbl_accounts.setItem(row_idx, 1, state_item)
             self.tbl_accounts.setItem(row_idx, 2, acc_item)
             self.tbl_accounts.setItem(row_idx, 3, status_item)
+            self.tbl_accounts.setCellWidget(row_idx, 4, btn_login)
 
     def _on_open_custom_oauth(self) -> None:
         url = self.edt_custom_auth_url.text().strip()
@@ -590,21 +972,16 @@ class MediaSettingsTab(BaseSettingsTab):
         if row < 0 or target < 0 or target >= self.tbl_services.rowCount():
             return
 
+        services = self._collect_services()
+        if row >= len(services) or target >= len(services):
+            return
+
         self._is_loading = True
         try:
-            row_vals = []
-            target_vals = []
-            for col in range(self.tbl_services.columnCount()):
-                item_a = self.tbl_services.item(row, col)
-                item_b = self.tbl_services.item(target, col)
-                row_vals.append((item_a.text() if item_a else "", item_a.checkState() if item_a else Qt.Unchecked))
-                target_vals.append((item_b.text() if item_b else "", item_b.checkState() if item_b else Qt.Unchecked))
-            for col in range(self.tbl_services.columnCount()):
-                self.tbl_services.item(row, col).setText(target_vals[col][0])
-                self.tbl_services.item(target, col).setText(row_vals[col][0])
-                if col == 3:
-                    self.tbl_services.item(row, col).setCheckState(target_vals[col][1])
-                    self.tbl_services.item(target, col).setCheckState(row_vals[col][1])
+            svc_a = services[row]
+            svc_b = services[target]
+            self._set_service_row_data(row, svc_b)
+            self._set_service_row_data(target, svc_a)
             self.tbl_services.setCurrentCell(target, 0)
             self._refresh_default_service_combo()
         finally:
@@ -612,18 +989,36 @@ class MediaSettingsTab(BaseSettingsTab):
         self._mark_dirty()
 
     def _on_add_service(self) -> None:
-        idx = self.tbl_services.rowCount() + 1
+        existing_ids = {svc.id for svc in self._collect_services()}
+        dlg = MediaServiceDialog(existing_ids=existing_ids, parent=self)
+        if dlg.exec() != QDialog.Accepted:
+            return
+        new_svc = dlg.get_service()
         self._is_loading = True
         try:
-            self._append_service_row(
-                MediaServiceConfig(
-                    id=f"custom_{idx}",
-                    label=f"Service {idx}",
-                    url="https://",
-                    enabled=True,
-                )
-            )
+            self._append_service_row(new_svc)
             self._refresh_default_service_combo()
+            self._render_account_table()
+        finally:
+            self._is_loading = False
+        self._mark_dirty()
+
+    def _on_edit_service(self) -> None:
+        row = self.tbl_services.currentRow()
+        services = self._collect_services()
+        if row < 0 or row >= len(services):
+            return
+        current_svc = services[row]
+        existing_ids = {svc.id for svc in services}
+        dlg = MediaServiceDialog(existing_ids=existing_ids, service=current_svc, parent=self)
+        if dlg.exec() != QDialog.Accepted:
+            return
+        updated_svc = dlg.get_service()
+        self._is_loading = True
+        try:
+            self._set_service_row_data(row, updated_svc)
+            self._refresh_default_service_combo()
+            self._render_account_table()
         finally:
             self._is_loading = False
         self._mark_dirty()
@@ -633,6 +1028,7 @@ class MediaSettingsTab(BaseSettingsTab):
         if row >= 0:
             self.tbl_services.removeRow(row)
             self._refresh_default_service_combo()
+            self._render_account_table()
             self._mark_dirty()
 
     def _mark_dirty(self, *_args) -> None:
@@ -673,6 +1069,15 @@ class MediaSettingsTab(BaseSettingsTab):
         adblock_enabled = self.chk_adblock.isChecked()
         new_yandex_token = self.edt_yandex_token.text().strip()
 
+        managed_modules = set(WEB_MEDIA_MODULE_IDS)
+        preserved_disabled = [m for m in cfg.disabled_modules if m not in managed_modules]
+        newly_disabled = [
+            mod_id
+            for mod_id in WEB_MEDIA_MODULE_IDS
+            if not self._module_checks[mod_id].isChecked()
+        ]
+        cfg.disabled_modules = preserved_disabled + newly_disabled
+
         cfg.media = MediaConfig(
             default_url=default_url,
             adblock_enabled=adblock_enabled,
@@ -701,24 +1106,29 @@ class MediaSettingsTab(BaseSettingsTab):
         profile_mgr.set_user_agent_mode(cfg.media.user_agent_mode)
 
         bus.media_config_updated.emit(cfg.media.model_dump())
+        bus.app_config_updated.emit(cfg.model_dump())
         self._set_dirty(False)
         return True
 
     def discard_changes(self) -> None:
         cfg = load_config(self._config_path)
         self._config = cfg
-        self._load_from_config(cfg.media)
+        self._load_from_config(cfg.media, cfg.disabled_modules)
 
     def retranslate_ui(self) -> None:
+        self.grp_modules.setTitle(t("settings.center.media.modules.group"))
+        self.lbl_modules_hint.setText(t("settings.center.media.modules.hint"))
+        for mod_id, chk in self._module_checks.items():
+            chk.setText(t(f"settings.center.media.modules.{mod_id}"))
+
         self.grp_accounts.setTitle(t("settings.center.media.grp_accounts"))
         self.tbl_accounts.setHorizontalHeaderLabels([
             t("settings.center.media.col_service"),
             t("settings.center.media.col_auth_state"),
             t("settings.center.media.col_account"),
             t("settings.center.media.col_session_status"),
+            t("settings.center.media.col_login"),
         ])
-        self.btn_login_yt.setText(t("settings.center.media.login_youtube"))
-        self.btn_login_twitch.setText(t("settings.center.media.login_twitch"))
         self.btn_refresh_accounts.setText(t("settings.center.media.refresh_accounts"))
         self.refresh_account_statuses()
         self.edt_custom_auth_url.setPlaceholderText(t("settings.center.media.custom_url_placeholder"))
@@ -739,9 +1149,11 @@ class MediaSettingsTab(BaseSettingsTab):
             t("settings.center.media.col_id"),
             t("settings.center.media.col_label"),
             t("settings.center.media.col_url"),
+            t("settings.center.media.col_module"),
             t("settings.center.media.col_enabled"),
         ])
         self.btn_add_service.setText(t("settings.center.media.add_service"))
+        self.btn_edit_service.setText(t("settings.center.media.edit_service"))
         self.btn_remove_service.setText(t("settings.center.media.remove_service"))
         self.btn_move_service_up.setText(t("settings.center.media.move_up"))
         self.btn_move_service_down.setText(t("settings.center.media.move_down"))
@@ -754,4 +1166,4 @@ class MediaSettingsTab(BaseSettingsTab):
         self.lbl_yandex_hint.setText(t("settings.center.media.yandex_token_hint"))
 
 
-__all__ = ["MediaSettingsTab", "MediaOAuthDialog"]
+__all__ = ["MediaSettingsTab", "MediaOAuthDialog", "MediaServiceDialog"]

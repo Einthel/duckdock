@@ -126,13 +126,13 @@ def test_audio_mixer_view_integration(qapp):
 
 @pytest.mark.unit
 def test_main_window_has_audio_mixer_tab(qapp):
-    """Проверка, что вкладка 3 главного окна содержит AudioMixerView."""
+    """Проверка, что вкладка 5 главного окна содержит AudioMixerView."""
     config = AppConfig()
     with patch("core.window_manager.WindowManager.find_window_by_process_name", return_value=None):
         win = MainWindow(config)
 
-    # Проверяем, что на индексе 3 находится AudioMixerView
-    audio_tab = win.workspace.widget(3)
+    # Проверяем, что на индексе 5 находится AudioMixerView
+    audio_tab = win.workspace.widget(5)
     assert isinstance(audio_tab, AudioMixerView)
     assert hasattr(win, "page_audio")
     assert win.page_audio is audio_tab

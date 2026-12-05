@@ -94,6 +94,9 @@ class MediaServiceConfig(BaseModel):
     label: str
     url: str
     enabled: bool = True
+    icon_path: Optional[str] = None
+    accent_color: str = "#38bdf8"
+    register_as_module: bool = False
 
 
 def _default_media_services() -> List[MediaServiceConfig]:
@@ -209,6 +212,10 @@ class AppConfig(BaseModel):
     layout: LayoutConfig = Field(default_factory=LayoutConfig)
     stealth: StealthConfig = Field(default_factory=StealthConfig)
     dimmer: DimmerConfig = Field(default_factory=DimmerConfig)
+    disabled_modules: List[str] = Field(
+        default_factory=list,
+        description="Список отключённых module_id (скрываются из сайдбара, HomeView и DuckMainDock)",
+    )
     tracked_apps: List[TrackedAppConfig] = Field(default_factory=list)
     media: MediaConfig = Field(default_factory=MediaConfig)
     telemetry: TelemetryConfig = Field(default_factory=TelemetryConfig)
@@ -232,6 +239,18 @@ class AppConfig(BaseModel):
         if migrated.get("ui_theme") == "carplay":
             migrated["ui_theme"] = "duckmain"
         return migrated
+
+    @model_validator(mode="after")
+    def _migrate_tracked_app_tab_indices(self) -> "AppConfig":
+        """
+        Миграция устаревших tab_index (5..6) у tracked_apps при расширении
+        встроенных вкладок сайдбара с 5 (0..4) до 7 (0..6).
+        """
+        if any(app.tab_index in (5, 6) for app in self.tracked_apps):
+            for app in self.tracked_apps:
+                if app.tab_index >= 5:
+                    app.tab_index += 2
+        return self
 
 
 def _resolve_config_path(config_path: Path | str | None = None) -> Path:

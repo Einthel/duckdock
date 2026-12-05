@@ -794,6 +794,7 @@ class GeneralSettingsTab(BaseSettingsTab):
                 night_mode_opacity=round(self.sld_night_opacity.value() / 100.0, 2),
                 step=round(self.spn_dimmer_step.value() / 100.0, 2),
             ),
+            disabled_modules=base.disabled_modules,
             tracked_apps=base.tracked_apps,
             media=base.media,
             telemetry=base.telemetry,

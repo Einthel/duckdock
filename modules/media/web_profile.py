@@ -10,6 +10,7 @@ import os
 import sys
 from pathlib import Path
 from typing import Dict, Optional, Tuple
+from urllib.parse import urlparse
 from PySide6.QtCore import QObject
 
 from modules.media.interceptor import (
@@ -47,6 +48,63 @@ except ImportError:
 
 # Жесткий лимит кэша на диске: 256 МБ
 MAX_DISK_CACHE_BYTES = 256 * 1024 * 1024
+
+
+_LOGGED_COOKIE_DOMAINS = (
+    "google.",
+    "youtube.",
+    "twitch.",
+    "yandex.",
+    "vk.com",
+    "vkvideo.ru",
+)
+
+_TRUSTED_CA_FALLBACK_DOMAINS = (
+    "vkvideo.ru",
+    "vk.com",
+    "vk.ru",
+    "userapi.com",
+    "vk-cdn.net",
+    "mycdn.me",
+    "ok.ru",
+    "mail.ru",
+    "yandex.ru",
+    "ya.ru",
+)
+
+
+def handle_trusted_certificate_error(error) -> bool:
+    """
+    Принимает перебиваемую ошибку CertificateAuthorityInvalid (-202)
+    только для доверенных доменов VK / российских медиасервисов
+    (например, при отсутствии Russian Trusted Root CA или сбое AIA-цепочки).
+    Возвращает True, если сертификат принят.
+    """
+    try:
+        if not error.isOverridable():
+            return False
+        err_type = error.type()
+        ca_invalid = getattr(
+            getattr(error, "Type", None),
+            "CertificateAuthorityInvalid",
+            None,
+        )
+        if ca_invalid is None and HAS_WEBENGINE:
+            from PySide6.QtWebEngineCore import QWebEngineCertificateError
+            ca_invalid = QWebEngineCertificateError.Type.CertificateAuthorityInvalid
+        if ca_invalid is not None and err_type != ca_invalid:
+            return False
+
+        host = (error.url().host() or "").lower().lstrip(".")
+        if not host:
+            return False
+        if any(host == dom or host.endswith("." + dom) for dom in _TRUSTED_CA_FALLBACK_DOMAINS):
+            logger.info("[MediaAuth] Accepting overridable CA error (-202) for host=%s", host)
+            error.acceptCertificate()
+            return True
+    except Exception as exc:
+        logger.warning("[MediaAuth] certificateError handler failed: %s", exc)
+    return False
 
 
 class WebProfileManager:
@@ -155,13 +213,16 @@ class WebProfileManager:
 
         css_file = project_root / "resources" / "css" / "ytm_touch_theme.css"
         js_file = project_root / "resources" / "js" / "ytm_touch_adblock.js"
+        bridge_js_file = project_root / "resources" / "js" / "media_bridge.js"
 
-        # 1. Инжекция CSS темы через JS-обертку на DocumentReady
+        # 1. Инжекция CSS темы только для music.youtube.com через JS-обертку на DocumentReady
         if css_file.exists():
             css_content = css_file.read_text(encoding="utf-8")
             safe_css = css_content.replace("\\", "\\\\").replace("`", "\\`").replace("$", "\\$")
             theme_js = f"""
             (function() {{
+                const host = ((window.location && window.location.hostname) || '').toLowerCase();
+                if (host !== 'music.youtube.com' && !host.endsWith('.music.youtube.com')) return;
                 function injectTheme() {{
                     if (document.getElementById('duckdock-ytm-theme')) return;
                     const style = document.createElement('style');
@@ -184,7 +245,18 @@ class WebProfileManager:
             script_theme.setRunsOnSubFrames(False)
             self.profile.scripts().insert(script_theme)
 
-        # 2. Инжекция JS AdBlock & Media Watcher
+        # 2. Инжекция универсального HTML5/MediaSession JS-моста для всех сервисов
+        if bridge_js_file.exists():
+            bridge_content = bridge_js_file.read_text(encoding="utf-8")
+            script_bridge = QWebEngineScript()
+            script_bridge.setName("DuckDock_Media_Bridge")
+            script_bridge.setSourceCode(bridge_content)
+            script_bridge.setInjectionPoint(QWebEngineScript.InjectionPoint.DocumentReady)
+            script_bridge.setWorldId(QWebEngineScript.ScriptWorldId.MainWorld)
+            script_bridge.setRunsOnSubFrames(False)
+            self.profile.scripts().insert(script_bridge)
+
+        # 3. Инжекция JS AdBlock (изолирован по hostname.includes('youtube.com'))
         if js_file.exists():
             js_content = js_file.read_text(encoding="utf-8")
             script_adblock = QWebEngineScript()
@@ -195,12 +267,15 @@ class WebProfileManager:
             script_adblock.setRunsOnSubFrames(False)
             self.profile.scripts().insert(script_adblock)
 
-        # 3. Инжекция скрипта обхода анти-бот детекции Google Auth ('This browser or app may not be secure')
+        # 4. Инжекция скрипта обхода анти-бот детекции Auth ('This browser or app may not be secure' / Twitch Passport)
         # Запускается на этапе DocumentCreation ДО выполнения любых скриптов страницы
         auth_evasion_js = f"""
         (function() {{
-            const host = (window.location && window.location.hostname) || '';
-            if (host.includes('accounts.google') || host.includes('accounts.youtube')) {{
+            const host = ((window.location && window.location.hostname) || '').toLowerCase();
+            const path = ((window.location && window.location.pathname) || '').toLowerCase();
+            const isGoogleAuth = host.includes('accounts.google') || host.includes('accounts.youtube');
+            const isTwitchAuth = host === 'passport.twitch.tv' || host === 'id.twitch.tv' || (host.includes('twitch.tv') && path.startsWith('/login'));
+            if (isGoogleAuth || isTwitchAuth) {{
                 const ffUA = '{FIREFOX_UA}';
                 try {{
                     Object.defineProperty(navigator, 'userAgent', {{
@@ -229,8 +304,29 @@ class WebProfileManager:
                         }} catch (e) {{}}
                     }}
                 }} catch (e) {{
-                    console.debug('[DuckDock] Google Auth evasion patch error:', e);
+                    console.debug('[DuckDock] Auth evasion patch error:', e);
                 }}
+            }} else if (host.includes('twitch.tv')) {{
+                try {{
+                    Object.defineProperty(navigator, 'webdriver', {{
+                        get: function() {{ return false; }},
+                        configurable: true
+                    }});
+                    Object.defineProperty(navigator, 'userAgentData', {{
+                        get: function() {{
+                            return {{
+                                brands: [
+                                    {{ brand: 'Chromium', version: '136' }},
+                                    {{ brand: 'Google Chrome', version: '136' }},
+                                    {{ brand: 'Not.A/Brand', version: '99' }}
+                                ],
+                                mobile: false,
+                                platform: 'Windows'
+                            }};
+                        }},
+                        configurable: true
+                    }});
+                }} catch (e) {{}}
             }}
         }})();
         """
@@ -329,7 +425,7 @@ class WebProfileManager:
             if domain and name:
                 is_new = (domain, name) not in self._cookies
                 self._cookies[(domain, name)] = value
-                if is_new and any(k in domain for k in ("google.", "youtube.", "twitch.", "yandex.")):
+                if is_new and any(k in domain for k in _LOGGED_COOKIE_DOMAINS):
                     print(f"[MediaAuth] cookieAdded: domain={domain} name={name} (total={len(self._cookies)})", flush=True)
         except Exception as exc:
             print(f"[MediaAuth] _on_cookie_added ERROR: {exc}", flush=True)
@@ -344,14 +440,19 @@ class WebProfileManager:
             ).lower().lstrip(".")
             name = bytes(cookie.name()).decode("utf-8", errors="ignore")
             self._cookies.pop((domain, name), None)
-            if any(k in domain for k in ("google.", "youtube.", "twitch.", "yandex.")):
+            if any(k in domain for k in _LOGGED_COOKIE_DOMAINS):
                 print(f"[MediaAuth] cookieRemoved: domain={domain} name={name} (total={len(self._cookies)})", flush=True)
         except Exception as exc:
             print(f"[MediaAuth] _on_cookie_removed ERROR: {exc}", flush=True)
 
-    def get_account_status(self, service_id: str) -> Dict[str, object]:
+    def get_account_status(
+        self,
+        service_id: str,
+        service_url: Optional[str] = None,
+    ) -> Dict[str, object]:
         """
-        Возвращает состояние авторизации для сервиса ('youtube', 'twitch', 'yandex_music'):
+        Возвращает состояние авторизации для сервиса ('youtube', 'twitch', 'yandex_music'
+        или пользовательского сервиса по домену service_url):
         authenticated (bool), account (str), cookie_count (int).
         """
         rules = {
@@ -382,14 +483,37 @@ class WebProfileManager:
                 {"Session_id", "sessionid2", "yandex_login", "L"},
                 "yandex_login",
             ),
+            "vk_video": (
+                ("vkvideo.ru", "vk.com", "id.vk.com"),
+                {
+                    "remixsid",
+                    "remixsid6",
+                    "remixnsid",
+                    "remixdsid",
+                },
+                None,
+            ),
         }
-        domains, auth_names, account_cookie = rules.get(service_id, ((), set(), None))
-        matched_cookies = [
-            (d, n, v)
-            for (d, n), v in self._cookies.items()
-            if any(d == dom or d.endswith("." + dom) for dom in domains)
-        ]
-        has_auth_cookie = any(n in auth_names for _, n, _ in matched_cookies)
+        if service_id in rules:
+            domains, auth_names, account_cookie = rules[service_id]
+            matched_cookies = [
+                (d, n, v)
+                for (d, n), v in self._cookies.items()
+                if any(d == dom or d.endswith("." + dom) for dom in domains)
+            ]
+            has_auth_cookie = any(n in auth_names for _, n, _ in matched_cookies)
+        else:
+            host = (urlparse(service_url or "").hostname or "").lower().lstrip(".")
+            if host.startswith("www."):
+                host = host[4:]
+            matched_cookies = [
+                (d, n, v)
+                for (d, n), v in self._cookies.items()
+                if host and (d == host or d.endswith("." + host))
+            ]
+            has_auth_cookie = len(matched_cookies) > 0
+            account_cookie = None
+
         account = self._account_names.get(service_id, "")
         if not account and account_cookie:
             for _, n, v in matched_cookies:
@@ -415,4 +539,5 @@ class WebProfileManager:
 __all__ = [
     "WebProfileManager",
     "MAX_DISK_CACHE_BYTES",
+    "handle_trusted_certificate_error",
 ]

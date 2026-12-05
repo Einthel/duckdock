@@ -7,7 +7,7 @@ from __future__ import annotations
 import os
 import warnings
 from datetime import datetime
-from typing import Dict, List, Optional
+from typing import Dict, Iterable, List, Optional
 
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QIcon
@@ -22,13 +22,13 @@ from PySide6.QtWidgets import (
 
 from core.event_bus import bus
 from core.i18n import t
-from core.module_registry import MODULES_BY_ID, resolve_resource_path
+from core.module_registry import MODULES_BY_ID, is_module_enabled, resolve_resource_path
 from core.theme import TOUCH_MIN_SIZE, build_dock_qss
 
 __all__ = ["DuckMainDock"]
 
 MAX_MRU_SLOTS = 4
-DEFAULT_MRU_APPS: tuple[str, ...] = ("media", "deck", "audio", "telemetry")
+DEFAULT_MRU_APPS: tuple[str, ...] = ("youtube", "youtube_music", "deck", "audio")
 
 
 class DuckMainDock(QFrame):
@@ -54,6 +54,7 @@ class DuckMainDock(QFrame):
         self._mru_order: List[str] = list(self._mru_apps)
         self._pinned_apps: List[str] = []
         self._custom_titles: Dict[str, str] = {}
+        self._custom_media_services: Dict[str, object] = {}
         self._active_app_id: Optional[str] = None
         self._workspace_mode: str = "home"  # "home" | "dashboard" | "app"
 
@@ -63,6 +64,9 @@ class DuckMainDock(QFrame):
 
         self._slot_buttons: List[QPushButton] = []
         self._slot_app_ids: List[Optional[str]] = []
+        self._disabled_modules: set[str] = set(
+            getattr(getattr(parent, "config", None), "disabled_modules", ()) or ()
+        )
         self._is_cleaned_up: bool = False
 
         self._init_ui()
@@ -83,6 +87,7 @@ class DuckMainDock(QFrame):
         bus.input_lock_toggled.connect(self._on_input_lock_toggled)
         bus.language_changed.connect(self._on_language_changed)
         bus.theme_changed.connect(self._on_theme_changed)
+        bus.app_config_updated.connect(self._on_app_config_updated)
         self.destroyed.connect(self._on_destroyed)
 
     def _init_ui(self) -> None:
@@ -186,6 +191,7 @@ class DuckMainDock(QFrame):
                 (bus.input_lock_toggled, self._on_input_lock_toggled),
                 (bus.language_changed, self._on_language_changed),
                 (bus.theme_changed, self._on_theme_changed),
+                (bus.app_config_updated, self._on_app_config_updated),
             ):
                 try:
                     sig.disconnect(slot)
@@ -197,6 +203,24 @@ class DuckMainDock(QFrame):
 
     def _on_theme_changed(self, theme_name: str) -> None:
         self.apply_theme(theme_name)
+
+    def _on_app_config_updated(self, config_data: dict) -> None:
+        if isinstance(config_data, dict) and "disabled_modules" in config_data:
+            self.set_disabled_modules(config_data.get("disabled_modules") or ())
+
+    def set_disabled_modules(self, disabled_modules: Optional[Iterable[str]]) -> None:
+        """Обновить фильтр отключённых модулей и перерисовать MRU-слоты."""
+        self._disabled_modules = set(disabled_modules or ())
+        self._refresh_mru_slots()
+
+    def set_custom_media_services(self, services: Optional[Iterable[object]]) -> None:
+        """Обновить реестр пользовательских веб-сервисов для отображения иконок и названий в MRU."""
+        self._custom_media_services = {
+            getattr(svc, "id", ""): svc
+            for svc in (services or ())
+            if getattr(svc, "id", "")
+        }
+        self._refresh_mru_slots()
 
     def apply_theme(self, theme_name: str) -> None:
         """Применить QSS выбранной темы ('obsidian' | 'duckmain')."""
@@ -252,6 +276,15 @@ class DuckMainDock(QFrame):
             return desc.icon, t(desc.sidebar_title_key), resolve_resource_path(desc.icon_path)
 
         custom = self._custom_titles.get(app_id)
+        if app_id.startswith("web:"):
+            svc_id = app_id[4:].strip()
+            svc = self._custom_media_services.get(svc_id)
+            if svc is not None:
+                title = getattr(svc, "label", None) or custom or svc_id
+                icon_path = resolve_resource_path(getattr(svc, "icon_path", None))
+                icon = title[:2].upper() if title else "🌐"
+                return icon, title, icon_path
+
         if app_id.startswith("app:"):
             proc = app_id[4:].strip()
             title = custom or proc or app_id
@@ -280,7 +313,7 @@ class DuckMainDock(QFrame):
 
     def push_mru(self, app_id: str, title: Optional[str] = None) -> None:
         """Добавить приложение в MRU-стек без сдвига уже добавленных слотов."""
-        if not app_id:
+        if not app_id or not is_module_enabled(app_id, self._disabled_modules):
             return
         if title:
             self._custom_titles[app_id] = title
@@ -328,9 +361,13 @@ class DuckMainDock(QFrame):
 
     def _refresh_mru_slots(self) -> None:
         icon_size = self._dock_icon_size()
+        visible_mru = [
+            aid for aid in self._mru_apps
+            if is_module_enabled(aid, self._disabled_modules)
+        ]
         for idx, btn in enumerate(self._slot_buttons):
-            if idx < len(self._mru_apps):
-                app_id = self._mru_apps[idx]
+            if idx < len(visible_mru):
+                app_id = visible_mru[idx]
                 icon_text, title, icon_path = self._resolve_app_visual(app_id)
                 is_active = app_id == self._active_app_id
                 self._slot_app_ids[idx] = app_id

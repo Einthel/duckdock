@@ -113,9 +113,33 @@ def test_web_profile_manager_singleton_and_paths(qapp, tmp_path):
 
         # Проверка внедренных скриптов
         scripts = profile.scripts().toList()
-        script_names = [s.name() for s in scripts]
-        assert "DuckDock_Touch_Theme" in script_names
-        assert "DuckDock_AdBlock_Watcher" in script_names
-        assert "DuckDock_Google_Auth_Evasion" in script_names
+        script_map = {s.name(): s.sourceCode() for s in scripts}
+        assert "DuckDock_Touch_Theme" in script_map
+        assert "DuckDock_Media_Bridge" in script_map
+        assert "DuckDock_AdBlock_Watcher" in script_map
+        assert "DuckDock_Google_Auth_Evasion" in script_map
+
+        # Доменная изоляция CSS-темы YTM и YouTube AdBlock
+        assert "music.youtube.com" in script_map["DuckDock_Touch_Theme"]
+        assert "youtube.com" in script_map["DuckDock_AdBlock_Watcher"]
+        assert "__duckdock_get_media_state" in script_map["DuckDock_Media_Bridge"]
+        assert "__duckdock_media_action" in script_map["DuckDock_Media_Bridge"]
 
     WebProfileManager.reset_instance()
+
+
+@pytest.mark.unit
+def test_media_icons_and_js_domain_isolation():
+    """Проверка SVG-иконок youtube_music/twitch и изоляции JS-скриптов по hostname."""
+    root = Path(__file__).resolve().parents[3]
+    for icon_name in ("youtube.svg", "youtube_music.svg", "twitch.svg"):
+        icon_path = root / "resources" / "icons" / "apple" / icon_name
+        assert icon_path.exists()
+        assert "<svg" in icon_path.read_text(encoding="utf-8")
+
+    adblock_js = (root / "resources" / "js" / "ytm_touch_adblock.js").read_text(encoding="utf-8")
+    bridge_js = (root / "resources" / "js" / "media_bridge.js").read_text(encoding="utf-8")
+    assert "host.includes('youtube.com')" in adblock_js
+    assert "__duckdock_get_media_state" in bridge_js
+    assert "__duckdock_media_action" in bridge_js
+    assert "navigator.mediaSession" in bridge_js

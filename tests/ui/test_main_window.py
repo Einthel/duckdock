@@ -206,3 +206,28 @@ def test_main_window_duckmain_general_and_music_routing(qapp):
         bus.media_refresh_requested.disconnect(_on_refresh)
         win.close()
         assert win.page_music._is_cleaned_up is True
+
+
+def test_main_window_app_config_updated_does_not_enable_dimmer_when_unchanged(qapp):
+    """Регрессионный тест: применение настроек не включает диммер, если default_opacity не менялся."""
+    cfg = AppConfig()
+    cfg.dimmer.default_opacity = 0.65
+    cfg.dimmer.night_mode_opacity = 0.5
+
+    win = MainWindow(cfg)
+    try:
+        assert win.dimmer.opacity == 0.0
+
+        # Применение настроек с тем же default_opacity не должно активировать диммер
+        updated = cfg.model_copy(deep=True)
+        updated.audio.panel_sound_volume = 55
+        win._on_app_config_updated(updated.model_dump())
+        assert win.dimmer.opacity == 0.0
+
+        # Изменение default_opacity при выключенном диммере должно применяться
+        changed_dimmer = updated.model_copy(deep=True)
+        changed_dimmer.dimmer.default_opacity = 0.25
+        win._on_app_config_updated(changed_dimmer.model_dump())
+        assert win.dimmer.opacity == pytest.approx(0.25, abs=0.01)
+    finally:
+        win.close()
