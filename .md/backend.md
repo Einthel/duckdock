@@ -1,6 +1,6 @@
 # DuckDock / TouchWM: Архитектурная спецификация модулей
 
-> **Статус:** v0.7.5 (**WebMediaHub — разделение веб-модулей & `MediaService`**: единый `MediaService`, параметризованный `WebAppView` с ленивой инициализацией `QWebEngineView`, 7 модулей `SIDEBAR_MODULES` (`youtube`/`youtube_music`/`twitch`/…), 9 `HOME_MODULES`, `AppConfig.disabled_modules`, миграция `tracked_apps`, пользовательские веб-модули `web:<id>` через `MediaServiceDialog`, 100% паритет RU/EN i18n, `ruff check .` = 0, **726 тестов PASS**)  
+> **Статус:** v0.7.6 (**Релиз 1 `ModuleHost` & `modules/bootstrap.py`**: контейнер жизненного цикла `core/module_host.py` (`ModuleContext`, `ModulePlugin` / `ModuleFactorySpec`, `ModuleHost`), реестр инициализации `modules/bootstrap.py` (`bootstrap_builtin_modules`), разгрузка `ui/main_window.py`, отделение `audio_manager` и `audio_devices_provider` от `AudioMixerView`, 100% паритет RU/EN i18n, `ruff check .` = 0, **732 теста PASS**)  
 > **Целевая среда:** Windows 10/11 x64, 27" Primary (dGPU) + 7" 1024×600 JRP7813S Touchscreen (iGPU AMD Radeon Graphics).
 
 ---
@@ -27,6 +27,7 @@ flowchart TD
         TF["core.touch_filter.TouchCursorFilter (Swipe Engine)"]
         UIB["core.ui_base.TouchModuleView (Qt.NoFocus & cleanup)"]
         ModReg["core.module_registry (module_id & extension slots)"]
+        ModHost["core.module_host.ModuleHost & ModuleContext"]
         SetBase["core.settings_base.BaseSettingsTab"]
         CoreWidgets["core.widgets (TouchSlider, MarqueeLabel, SparklineWidget)"]
         ColorUtils["core.color_utils (extract_cover_palette)"]
@@ -38,6 +39,7 @@ flowchart TD
     end
 
     subgraph FeatureModules ["Слой функциональных модулей (modules/ - Feature Layer)"]
+        BootstrapMod["modules.bootstrap.bootstrap_builtin_modules()"]
         subgraph ModAudio ["modules.audio"]
             AM["service.AudioManager"]
             ASwitch["platform.device_switcher (COM IPolicyConfig)"]
@@ -157,6 +159,15 @@ flowchart TD
         Win --> Dimmer["ui.dimmer_overlay.DimmerOverlay"]
         Win --> Show["ui.showcase_view.ShowcaseView"]
 
+        Win -->|Lifecycle & Services| ModHost
+        ModHost -->|Register Built-ins| BootstrapMod
+        BootstrapMod --> ModAudio
+        BootstrapMod --> ModMedia
+        BootstrapMod --> ModTelemetry
+        BootstrapMod --> ModDeck
+        BootstrapMod --> ModPeripherals
+        BootstrapMod --> ModSettings
+
         Stack --> MView
         Stack --> TView
         Stack --> DeckView
@@ -235,7 +246,11 @@ flowchart TD
   - `is_mic_muted()`, `set_mic_mute()`, `toggle_mic_mute()`: Управление микрофоном (`eCapture`).
 - `platform.device_switcher`: Прямой COM-клиент `IPolicyConfigClient` для ролей `eConsole`, `eMultimedia`, `eCommunications`.
 - `models.py`: Pydantic V2 модели `AudioSessionInfo` и `AudioDeviceInfo`.
-- `view.py`: `AudioMixerView(TouchModuleView)` с кнопкой быстрого переключения эндпоинта `btn_switch_device`, карточкой мастера, динамическими сессиями с `TouchSlider` и обработчиком `target == "media_session"` (`_handle_media_session_command`: `set_volume`, `toggle_mute`, `get_volume` с нечётким матчингом `_find_media_session` / `_MEDIA_APP_ALIASES` включая `ruyandexdesktopmusic`, публикацией `bus.media_session_volume_changed` и fallback на `master`).
+- `view.py`: `AudioMixerView(TouchModuleView)` с кнопкой быстрого переключения эндпоинта `btn_switch_device`, карточкой мастера, динамическими сессиями с `TouchSlider` и обработчиком `target == "media_session"` (`_handle_media_session_command`: `set_volume`, `toggle_mute`, `get_volume` с нечётким матчингом `_find_media_session` / `_MEDIA_APP_ALIASES` включая `ruyandexdesktopmusic`, публикацией `bus.media_session_volume_changed` и fallback на `master`). `AudioManager` создаётся как сервис `ModuleHost` (`"audio_manager"` в `ModuleContext`) и передаётся в `AudioMixerView` и `DeckSettingsTab` (`audio_devices_provider`) независимо от view.
+
+### `modules.bootstrap` — Регистрация встроенных модулей
+
+- `bootstrap_builtin_modules(host: ModuleHost, parent=None, *, init_services=True)`: регистрирует в `ModuleHost` встроенные модули (`media`, `youtube`, `youtube_music`, `twitch`, `telemetry`, `deck`, `audio`, `peripherals`, `duckmain`), их сервисы (`media_service`, `audio_manager`, `peripherals_service`) и фабрики вкладок настроек, а также регистрирует в `ModuleContext` провайдеры `audio_devices_provider` и `custom_web_view_factory`. Размещён в слое `modules/` для соблюдения The Dependency Rule (`ui -> modules -> core`).
 
 ### `modules.telemetry` — Аппаратный мониторинг и NOC-дашборд
 
@@ -366,6 +381,10 @@ flowchart TD
 - `color_utils.py`: Извлечение адаптивной тёмной палитры из `QPixmap` (`CoverPalette`, `extract_cover_palette()`, `default_cover_palette()`) через уменьшение до `24×24 QImage` в HSV с fallback на токены `core/theme.py`.
 - `secret_store.py`: Защищённое локальное хранилище секретов на базе Windows DPAPI (`CryptProtectData`/`CryptUnprotectData` в `%APPDATA%\DuckDock\secrets.dpapi`) для `YANDEX_MUSIC_TOKEN_KEY`, с авто-миграцией `migrate_yandex_token_from_config()`.
 - `module_registry.py`: Декларативный реестр модулей (`MODULE_REGISTRY`, `ModuleDescriptor` с `icon_path`, `SIDEBAR_MODULES` (7 вкладок `0..6`: `youtube`, `youtube_music`, `twitch`, `telemetry`, `deck`, `audio`, `showcase`), `HOME_MODULES` (9 элементов), `SETTINGS_MODULES`, `SETTINGS_TAB_ORDER`), хелперы `is_module_enabled()`, `resolve_resource_path()` и `to_relative_resource_path()` (dev + `sys._MEIPASS`) и реестр слотов расширений (`register_extension_widget` / `create_extension_widget`).
+- `module_host.py`: Контейнер жизненного цикла модулей (изолирован в `core/`, без импортов `ui/` и `modules/`):
+  - `ModuleContext`: доступ к `AppConfig`, `bus` и реестру сервисов/провайдеров (`register_service()`, `get_service()`, `has_service()`, `service_names()`, идемпотентный `cleanup_services()`).
+  - `ModulePlugin` (алиас `ModuleFactorySpec`): декларативная спецификация модуля (`module_id`, `view_factory`, `settings_tab_factory`, `service_factory`, `service_name`, `supports_hot_reload`, `lazy_mount`, `settings_tab_id`).
+  - `ModuleHost`: регистрация плагинов с защитой от дублей (`register_plugin()`), управление сервисами (`ensure_service()`, `ensure_all_services()`), монтирование view с принудительной проверкой `Qt.NoFocus` и поддержкой `respect_lazy` (`mount_view()`, `mount_eager_views()`), регистрация вкладок настроек (`register_settings_tabs()`, `resolve_settings_tab_id()`), `unmount()` и централизованный `cleanup_all()`.
 - `config_schema.py` & `settings_base.py`: Базовые схемы `AppConfig` (`ui_shell_mode`, `ui_theme`, `disabled_modules`, `StealthConfig.mouse_barrier_enabled`, `DuckMainConfig` с `hidden_home_modules` и `wallpaper_path`, `MediaServiceConfig` с `icon_path`/`accent_color`/`register_as_module`, `TrackedAppConfig` с `exe_path`/`icon_path`/`show_on_home`/`pin_to_dock`/`launch_on_click` и миграцией `tab_index in (5, 6) -> 7, 8`), хелперы `resolve_config_path()`, `resolve_config_dir()` и `resolve_wallpaper_path()`, `@model_validator(mode="before")` для обратной совместимости старых `config.json` (`dockplay`/`carplay` → `duckmain`) и контракт вкладок `BaseSettingsTab`.
 - `widgets/` (`core/widgets/`): Переиспользуемые тач-примитивы `SparklineWidget`, `TouchSlider`, `MarqueeLabel` (в `ui/widgets/` сохранены re-export шимы).
 - `dpi.py`: Инициализация Per-Monitor DPI Awareness V2 (`SetProcessDpiAwarenessContext(-4)`) и диагностика `get_dpi_awareness_status() -> str`.

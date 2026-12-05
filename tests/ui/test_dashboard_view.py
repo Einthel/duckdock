@@ -243,7 +243,7 @@ def test_main_window_dashboard_toggle_and_cleanup(qapp):
         patch("ui.main_window.FocusGuardian.enable_stealth_window_style"),
         patch("ui.main_window.MouseBarrier.enable"),
         patch("ui.main_window.ProcessWatcher.start"),
-        patch("ui.main_window.PeripheralsService.start"),
+        patch("modules.peripherals.service.PeripheralsService.start"),
     ):
         win = MainWindow(cfg)
         try:

@@ -324,9 +324,9 @@ class AudioMixerView(TouchModuleView):
     Гарантирует инвариант Stealth Focus через наследование от TouchModuleView.
     """
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, audio_manager: Optional[AudioManager] = None):
         super().__init__(parent)
-        self.audio_manager = AudioManager()
+        self.audio_manager = audio_manager if audio_manager is not None else AudioManager()
         self.icon_provider = QFileIconProvider()
         self._session_cards: Dict[Optional[int], SessionCardWidget] = {}
         self._audio_config: AudioConfig = load_config().audio

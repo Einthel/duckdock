@@ -48,6 +48,8 @@
 
 ### РЕЛИЗ 1 — Фундамент: `ModulePlugin`, `ModuleHost` и разгрузка `MainWindow`
 
+> **Статус:** ✅ Выполнен (`v0.7.6`, 2026-12-06 — `732 passed`, `6` новых тестов `tests/core/test_module_host.py`, `ruff check .` = 0).
+
 **Цель релиза:** превратить `ModuleHost` в единый контейнер жизненного цикла модулей, убрать прямую сборку модулей из `ui/main_window.py` и отделить сервисы (например, `audio_manager`) от UI-представлений через `ModuleContext`.
 
 #### Этап 1. Контракт модуля (`ModulePlugin`) и `ModuleHost` в `core/`
@@ -180,9 +182,9 @@
 
 ## 4. Итоговый чеклист приёмки (Verification Checklist)
 
-- [ ] `core/module_host.py` реализует единый контракт `ModulePlugin` / `ModuleHost` (`mount_view`, `unmount`, `reload_module`, `cleanup_all`).
-- [ ] `modules/bootstrap.py` регистрирует встроенные модули без нарушения Dependency Rule (`core/` не импортирует `modules/` и `ui/`).
-- [ ] `ui/main_window.py` больше не содержит прямых импортов view/settings-табов конкретных модулей и делегирует жизненный цикл `ModuleHost`.
+- [ ] `core/module_host.py` реализует единый контракт `ModulePlugin` / `ModuleHost` (`mount_view`, `unmount`, `reload_module`, `cleanup_all`). *(Релиз 1: `mount_view`, `unmount`, `cleanup_all` — ✅ выполнено; `reload_module` — Релиз 2)*
+- [x] `modules/bootstrap.py` регистрирует встроенные модули без нарушения Dependency Rule (`core/` не импортирует `modules/` и `ui/`).
+- [x] `ui/main_window.py` больше не содержит прямых импортов view/settings-табов конкретных модулей и делегирует жизненный цикл `ModuleHost`.
 - [ ] Работает изолированный запуск модуля через `python main.py --module <id>`.
 - [ ] Работает управляемый Dev Hot-Reload (`reload_module`) без утечек сигналов `EventBus`, таймеров и потоков, и без потери `WS_EX_NOACTIVATE` / `Qt.NoFocus`.
 - [ ] `MusicView` перенесён в `modules/media/`, а `ui/dashboard_view.py` декомпозирован в `ui/dashboard/` и не импортирует напрямую `modules.deck.*`.

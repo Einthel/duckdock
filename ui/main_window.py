@@ -16,44 +16,32 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from core.config_schema import AppConfig
 from core.event_bus import bus
 from core.focus_guardian import FocusGuardian
 from core.i18n import I18nManager, t
-from core.mouse_barrier import MouseBarrier
-from core.touch_filter import TouchCursorFilter
-from core.window_manager import ProcessWatcher, WindowManager
-from modules.audio.settings_tab import AudioSettingsTab
-from modules.audio.view import AudioMixerView
-from modules.deck.editor.settings_tab import DeckSettingsTab
-from modules.deck.view import DeckView
-from modules.media.models import WebAppSpec
-from modules.media.service import MediaService
-from modules.media.settings_tab import MediaSettingsTab
-from modules.media.view import WebAppView
-from modules.peripherals.models import PeripheralsConfig as PeripheralsModuleConfig
-from modules.peripherals.service import PeripheralsService
-from modules.peripherals.settings_tab import PeripheralsSettingsTab
-from modules.settings.center.duckmain_tab import DuckMainSettingsTab
-from modules.settings.center.manager import SettingsCenterManager
-from core.config_schema import AppConfig
+from core.module_host import ModuleContext, ModuleHost, ModulePlugin
 from core.module_registry import (
     MODULES_BY_ID,
     SIDEBAR_MODULES,
     get_active_sidebar_modules,
     is_module_enabled,
 )
+from core.mouse_barrier import MouseBarrier
 from core.theme import (
     BORDER_HOVER,
     RADIUS_LG,
     SURFACE_0_CANVAS,
     SURFACE_2_CARD,
 )
-from modules.telemetry.settings_tab import TelemetrySettingsTab
-from modules.telemetry.view import SensorsView
-from ui.duckmain_dock import DuckMainDock
+from core.touch_filter import TouchCursorFilter
+from core.window_manager import ProcessWatcher, WindowManager
+from modules.bootstrap import bootstrap_builtin_modules
+from modules.settings.center.manager import SettingsCenterManager
 from ui.control_popover import ControlPopover
 from ui.dashboard_view import DashboardView
 from ui.dimmer_overlay import DimmerOverlay
+from ui.duckmain_dock import DuckMainDock
 from ui.home_view import HomeView
 from ui.music_view import MusicView
 from ui.showcase_view import ShowcaseView
@@ -95,18 +83,7 @@ class MainWindow(QMainWindow):
         self._init_window_flags()
         self._init_ui()
         self._connect_signals()
-        SettingsCenterManager.register_tab_factory("media", lambda: MediaSettingsTab())
-        SettingsCenterManager.register_tab_factory("telemetry", lambda: TelemetrySettingsTab())
-        SettingsCenterManager.register_tab_factory(
-            "deck",
-            lambda: DeckSettingsTab(
-                audio_manager=getattr(getattr(self, "page_audio", None), "audio_manager", None),
-                audio_devices_provider=self._deck_audio_devices_provider,
-            ),
-        )
-        SettingsCenterManager.register_tab_factory("audio", lambda: AudioSettingsTab())
-        SettingsCenterManager.register_tab_factory("peripherals", lambda: PeripheralsSettingsTab())
-        SettingsCenterManager.register_tab_factory("duckmain", lambda: DuckMainSettingsTab())
+        self.module_host.register_settings_tabs(SettingsCenterManager.register_tab_factory)
 
         # Позиционирование на второй монитор
         self.reposition_to_subscreen()
@@ -124,11 +101,9 @@ class MainWindow(QMainWindow):
         self.process_watcher.start()
 
         # Фоновый сервис мониторинга заряда беспроводной периферии
-        self.peripherals_service = PeripheralsService(
-            config=PeripheralsModuleConfig.model_validate(self.config.peripherals.model_dump()),
-            parent=self,
-        )
-        self.peripherals_service.start()
+        self.peripherals_service = self.module_host.context.get_service("peripherals_service")
+        if self.peripherals_service is not None:
+            self.peripherals_service.start()
 
         # 1. Запуск Focus Guardian hook
         if self.config.stealth.enable_stealth_focus:
@@ -164,17 +139,6 @@ class MainWindow(QMainWindow):
 
         # Применение WS_EX_NOACTIVATE после инициализации WinID
         QTimer.singleShot(100, self._apply_stealth_winapi)
-
-    def _deck_audio_devices_provider(self) -> list[tuple[str, str]]:
-        """Возвращает список (id, name) аудиоустройств вывода без импорта modules.audio в modules.deck."""
-        page = getattr(self, "page_audio", None)
-        mgr = getattr(page, "audio_manager", None) if page is not None else None
-        if mgr is None or not hasattr(mgr, "get_playback_devices"):
-            return []
-        try:
-            return [(getattr(d, "id", ""), getattr(d, "name", "")) for d in mgr.get_playback_devices()]
-        except Exception:
-            return []
 
     def _init_window_flags(self):
         self.setObjectName("duckdock_root")
@@ -238,66 +202,39 @@ class MainWindow(QMainWindow):
             self.config.display.height
         )
 
-        # Единый медиа-сервис (SmtcBridge + MediaCoordinator)
-        self.media_service = MediaService(parent=self)
+        # Единый контейнер жизненного цикла модулей (ModuleHost + bootstrap)
+        context = ModuleContext(config=self.config, bus=bus)
+        self.module_host = ModuleHost(context)
+        bootstrap_builtin_modules(self.module_host, parent=self)
+        self.module_host.register_plugin(
+            ModulePlugin(
+                module_id="showcase",
+                view_factory=lambda ctx: ShowcaseView(ctx.config, self),
+                supports_hot_reload=True,
+                settings_tab_id="general",
+            ),
+            replace=True,
+        )
+        self.media_service = self.module_host.context.get_service("media_service")
 
         # Страницы рабочей области (индексы синхронизированы с SIDEBAR_MODULES 0..6):
-        service_urls = {svc.id: svc.url for svc in self.config.media.services if svc.url}
-        # 0: YouTube
-        self.page_youtube = WebAppView(
-            spec=WebAppSpec(
-                module_id="youtube",
-                default_url=service_urls.get("youtube", "https://www.youtube.com"),
-                title_key="media.header.youtube",
-                source_name="YouTube",
-            ),
-            media_service=self.media_service,
-            parent=self,
-        )
+        for desc in SIDEBAR_MODULES:
+            view = self.module_host.mount_view(desc.module_id, respect_lazy=True)
+            if view is None:
+                placeholder = QWidget(self.workspace)
+                placeholder.setFocusPolicy(Qt.NoFocus)
+                self.workspace.addWidget(placeholder)
+            else:
+                self.workspace.addWidget(view)
+
+        self.page_youtube = self.module_host.get_view("youtube")
         self.page_yt = self.page_youtube
-        self.workspace.addWidget(self.page_youtube)
-
-        # 1: YouTube Music
-        self.page_youtube_music = WebAppView(
-            spec=WebAppSpec(
-                module_id="youtube_music",
-                default_url=service_urls.get("youtube_music", "https://music.youtube.com"),
-                title_key="media.header.youtube_music",
-                source_name="YouTube Music",
-            ),
-            media_service=self.media_service,
-            parent=self,
-        )
-        self.workspace.addWidget(self.page_youtube_music)
-
-        # 2: Twitch
-        self.page_twitch = WebAppView(
-            spec=WebAppSpec(
-                module_id="twitch",
-                default_url=service_urls.get("twitch", "https://www.twitch.tv"),
-                title_key="media.header.twitch",
-                source_name="Twitch",
-            ),
-            media_service=self.media_service,
-            parent=self,
-        )
-        self.workspace.addWidget(self.page_twitch)
-
-        # 3: Sensors (AIDA64)
-        self.page_sensors = SensorsView(self)
-        self.workspace.addWidget(self.page_sensors)
-
-        # 4: DuckDeck (Macro Panel & Controls)
-        self.page_deck = DeckView(parent=self, workspace_width=self.config.layout.workspace_width)
-        self.workspace.addWidget(self.page_deck)
-
-        # 5: Audio Mixer (Windows Core Audio PyCaw)
-        self.page_audio = AudioMixerView(self)
-        self.workspace.addWidget(self.page_audio)
-
-        # 6: Showcase & Diagnostics
-        self.page_showcase = ShowcaseView(self.config, self)
-        self.workspace.addWidget(self.page_showcase)
+        self.page_youtube_music = self.module_host.get_view("youtube_music")
+        self.page_twitch = self.module_host.get_view("twitch")
+        self.page_sensors = self.module_host.get_view("telemetry")
+        self.page_deck = self.module_host.get_view("deck")
+        self.page_audio = self.module_host.get_view("audio")
+        self.page_showcase = self.module_host.get_view("showcase")
 
         self.workspace_host.addWidget(self.workspace)
 
@@ -333,7 +270,7 @@ class MainWindow(QMainWindow):
         self.dimmer.raise_()
 
         # 5. Первичная инициализация локализации, режима оболочки и динамических вкладок
-        self._custom_web_pages: Dict[str, WebAppView] = {}
+        self._custom_web_pages: Dict[str, QWidget] = {}
         self._custom_web_tab_indices: Dict[str, int] = {}
         self._tracked_app_tab_indices: Dict[str, int] = {}
 
@@ -370,7 +307,7 @@ class MainWindow(QMainWindow):
         ]
         active_web_by_id = {svc.id: svc for svc in custom_web_services}
 
-        surviving_pages: Dict[str, WebAppView] = {}
+        surviving_pages: Dict[str, QWidget] = {}
         for svc_id, page in list(self._custom_web_pages.items()):
             svc = active_web_by_id.get(svc_id)
             if svc is not None and page._spec.default_url == svc.url:
@@ -395,22 +332,21 @@ class MainWindow(QMainWindow):
         self._tracked_app_tab_indices.clear()
         dynamic_tabs: list[tuple] = []
 
+        custom_web_factory = self.module_host.context.get_service("custom_web_view_factory")
         for offset, svc in enumerate(custom_web_services):
             tab_idx = web_base_idx + offset
             mod_id = f"web:{svc.id}"
             page = surviving_pages.get(svc.id)
-            if page is None:
-                page = WebAppView(
-                    spec=WebAppSpec(
-                        module_id=mod_id,
-                        default_url=svc.url,
-                        title_key="media.header.youtube",
-                        source_name=svc.label,
-                        custom_title=svc.label,
-                    ),
-                    media_service=self.media_service,
-                    parent=self,
+            if page is None and custom_web_factory is not None:
+                page = custom_web_factory(
+                    module_id=mod_id,
+                    default_url=svc.url,
+                    source_name=svc.label,
+                    custom_title=svc.label,
+                    view_parent=self,
                 )
+            if page is None:
+                continue
             self.workspace.addWidget(page)
             self._custom_web_pages[svc.id] = page
             self._custom_web_tab_indices[mod_id] = tab_idx
@@ -950,25 +886,11 @@ class MainWindow(QMainWindow):
                     qapp.removeEventFilter(self.touch_filter)
                 except Exception:
                     pass
-        for attr in ("page_youtube", "page_youtube_music", "page_twitch"):
-            page = getattr(self, attr, None)
-            if page is not None and hasattr(page, "cleanup"):
-                page.cleanup()
         for page in getattr(self, "_custom_web_pages", {}).values():
             if hasattr(page, "cleanup"):
                 page.cleanup()
-        if hasattr(self, "media_service") and hasattr(self.media_service, "cleanup"):
-            self.media_service.cleanup()
-        if hasattr(self, "page_sensors") and hasattr(self.page_sensors, "cleanup"):
-            self.page_sensors.cleanup()
-        if hasattr(self, "page_deck") and hasattr(self.page_deck, "cleanup"):
-            self.page_deck.cleanup()
-        if hasattr(self, "page_audio") and hasattr(self.page_audio, "cleanup"):
-            self.page_audio.cleanup()
-        elif hasattr(self, "page_audio") and hasattr(self.page_audio, "poll_timer") and self.page_audio.poll_timer.isActive():
-            self.page_audio.poll_timer.stop()
-        if hasattr(self, "page_showcase") and hasattr(self.page_showcase, "cleanup"):
-            self.page_showcase.cleanup()
+        if hasattr(self, "module_host"):
+            self.module_host.cleanup_all()
         if hasattr(self, "page_home") and hasattr(self.page_home, "cleanup"):
             self.page_home.cleanup()
         if hasattr(self, "page_dashboard") and hasattr(self.page_dashboard, "cleanup"):
@@ -983,8 +905,6 @@ class MainWindow(QMainWindow):
             self.control_popover.cleanup()
         if hasattr(self, "process_watcher"):
             self.process_watcher.stop()
-        if hasattr(self, "peripherals_service"):
-            self.peripherals_service.cleanup()
         if hasattr(self, "_barrier_timer") and self._barrier_timer.isActive():
             self._barrier_timer.stop()
         try:

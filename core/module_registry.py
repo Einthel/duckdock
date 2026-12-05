@@ -291,6 +291,17 @@ def get_module_id_for_sidebar_index(index: int) -> str:
     return "general"
 
 
+def get_module_descriptor(module_id: str) -> Optional[ModuleDescriptor]:
+    """Вернуть ModuleDescriptor по module_id (или None)."""
+    return MODULES_BY_ID.get(module_id)
+
+
+def get_settings_tab_id(module_id: str) -> Optional[str]:
+    """Вернуть settings_tab_id для module_id из реестра."""
+    desc = MODULES_BY_ID.get(module_id)
+    return desc.settings_tab_id if desc is not None else None
+
+
 def get_settings_index(module_or_tab: int | str) -> int:
     """Разрешить int или module_id (включая 'showcase' -> 'general') в индекс вкладки SettingsCenter."""
     if isinstance(module_or_tab, int):
@@ -357,6 +368,8 @@ __all__ = [
     "is_module_enabled",
     "get_active_sidebar_modules",
     "get_active_home_modules",
+    "get_module_descriptor",
+    "get_settings_tab_id",
     "get_module_id_for_sidebar_index",
     "get_settings_index",
     "get_settings_module_id_for_sidebar_index",

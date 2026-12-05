@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.6] - 2026-12-06
+
+### Added
+
+- **Архитектурный фундамент `ModuleHost` и `modules/bootstrap.py` (Релиз 1 `.md/module_fix.md`)**:
+  - **Контейнер жизненного цикла модулей (`core/module_host.py`)**:
+    - Реализованы `ModuleContext` (доступ к `AppConfig`, `bus`, реестр сервисов/провайдеров уровня оболочки `register_service()`, `get_service()`, `cleanup_services()`), декларативный контракт `ModulePlugin` (алиас `ModuleFactorySpec`: `view_factory`, `settings_tab_factory`, `service_factory`, `service_name`, `supports_hot_reload`, `lazy_mount`, `settings_tab_id`) и `ModuleHost` (`register_plugin()`, `ensure_service()`, `ensure_all_services()`, `mount_view()` с гарантией `Qt.NoFocus` и поддержкой `respect_lazy`, `mount_eager_views()`, `register_settings_tabs()`, `unmount()`, `cleanup_all()`).
+    - Реализована интеграция с `core/module_registry.py` (`resolve_settings_tab_id` через `MODULES_BY_ID`) при строгом соблюдении The Dependency Rule (`core/` не импортирует `ui/` и `modules/`).
+  - **Реестр инициализации встроенных модулей (`modules/bootstrap.py`)**:
+    - Вынесена регистрация всех встроенных модулей (`media`, `youtube`, `youtube_music`, `twitch`, `telemetry`, `deck`, `audio`, `peripherals`, `duckmain`), их сервисов (`media_service`, `audio_manager`, `peripherals_service`) и фабрик вкладок настроек в `bootstrap_builtin_modules()`.
+    - В `ModuleContext` зарегистрированы провайдеры `audio_devices_provider` и `custom_web_view_factory`.
+  - **Тестирование**: добавлены unit-тесты `tests/core/test_module_host.py` (**6 новых тестов**; итого **732 passed**, `ruff check .` = 0, `test_i18n_linter.py` = 6/6).
+
+### Changed
+
+- **Разгрузка `ui/main_window.py` и отделение сервисов от View**:
+  - `MainWindow._init_ui()`, `_cleanup()` и регистрация вкладок в `SettingsCenterManager` переведены на `ModuleHost` и `bootstrap_builtin_modules()` с сохранением eager mount по умолчанию для активных `SIDEBAR_MODULES`.
+  - Из `ui/main_window.py` удалены прямые импорты конкретных view и `settings_tab` модулей.
+  - Получение `audio_manager` и списка устройств вывода (`audio_devices_provider`) для `DeckSettingsTab` отделено от `AudioMixerView` (`self.page_audio`) и переведено на `ModuleContext`.
+
 ## [0.7.5] - 2026-12-05
 
 ### Added
