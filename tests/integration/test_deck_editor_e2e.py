@@ -577,13 +577,15 @@ def test_deck_editor_full_runtime_integration_journey(qapp, qtbot, tmp_path):
         qtbot.mouseClick(settings_btn, Qt.LeftButton)
         qapp.processEvents()
 
-        # SettingsCenterManager открыл SettingsCenterWindow на вкладке 2 (DeckSettingsTab)
+        # SettingsCenterManager открыл SettingsCenterWindow на вкладке DeckSettingsTab
+        from core.module_registry import get_settings_index
+
         center_win = SettingsCenterManager.get_instance()
         assert center_win is not None
-        assert center_win.active_tab_index() == 2
+        assert center_win.active_tab_index() == get_settings_index("deck")
         assert center_win.width() == 1120
         assert center_win.height() == 800
-        editor_win = center_win._tabs[2].editor_widget
+        editor_win = center_win.get_tab("deck").editor_widget
 
         # Направляем редактор на изолированный файл и загружаем слоты
         editor_win.load_configuration(config_path=str(cfg_file), page_id="default")

@@ -8,7 +8,8 @@
       "refresh": "Обновить",
       "reload": "Перезагрузить",
       "apply": "Применить",
-      "close": "Закрыть"
+      "close": "Закрыть",
+      "select": "Выбрать"
     },
     "status": {
       "loading": "Загрузка...",
@@ -843,18 +844,35 @@
         "peripherals": "Беспроводная периферия",
         "duckmain": "DuckMain (Оболочка и окна)"
       },
+      "nav_short": {
+        "media": "Медиа",
+        "telemetry": "Датчики",
+        "deck": "DuckDeck",
+        "audio": "Звук",
+        "general": "Общие",
+        "peripherals": "Устройства",
+        "duckmain": "DuckMain"
+      },
       "actions": {
         "apply": "Применить",
         "reset": "Сбросить",
-        "unsaved_warning": "Есть несохранённые изменения. Закрыть без сохранения?",
-        "open_full_settings": "Открыть полный центр настроек"
+        "unsaved_warning": "Есть несохранённые изменения. Сохранить перед закрытием?",
+        "open_full_settings": "Открыть полный центр настроек",
+        "export_profile": "Экспорт .zip",
+        "import_profile": "Импорт .zip"
       },
       "status": {
         "saved": "Все изменения сохранены",
         "unsaved": "Есть несохранённые изменения"
       },
       "dialogs": {
-        "unsaved_title": "Несохранённые изменения"
+        "unsaved_title": "Несохранённые изменения",
+        "export_title": "Экспорт профиля",
+        "export_success": "Профиль успешно экспортирован.",
+        "export_error": "Не удалось экспортировать профиль.",
+        "import_title": "Импорт профиля",
+        "import_success": "Профиль успешно импортирован и применён.",
+        "import_error": "Не удалось импортировать профиль. Проверьте формат архива."
       },
       "placeholder": {
         "wip_hint": "Раздел будет подключён на следующем этапе разработки."
@@ -884,11 +902,47 @@
         "shell_mode_duckmain": "DuckMain Shell",
         "ui_theme": "Тема оформления:",
         "ui_theme_obsidian": "Dark Obsidian v2",
-        "ui_theme_duckmain": "DuckMain Style"
+        "ui_theme_duckmain": "DuckMain Style",
+        "dimmer_section": "Диммер экрана",
+        "fill_from_screen": "Заполнить из экрана",
+        "test_screen": "Тест экрана",
+        "screen_test_badge": "Целевой экран DuckDock",
+        "system_section": "Система и внешний вид",
+        "target_display_section": "Целевой дисплей",
+        "stealth_section": "Stealth Focus и защита ввода",
+        "fallback_spoiler": "Дополнительно (Резервная геометрия)",
+        "mouse_barrier": "Барьер курсора (MouseBarrier)",
+        "mouse_barrier_hint": "Удерживает курсор мыши на основном экране (удерживайте Alt для перехода)",
+        "stealth_focus_hint": "Запрещает окну DuckDock перехватывать фокус у игр и IDE (WS_EX_NOACTIVATE)",
+        "anti_warp_hint": "Возвращает системный курсор на основной экран после касания сенсорной панели",
+        "lock_input_hint": "Временно отключает Stealth Focus для ввода текста в полях панели",
+        "restart_badge": "⟳ Перезапуск",
+        "preset_label": "Быстрые пресеты:",
+        "preset_stealth": "Игры / IDE (Stealth)",
+        "preset_typing": "Ввод текста",
+        "test_dimmer": "Тест затемнения (2с)",
+        "test_dimmer_running": "Тестирование...",
+        "diagnostics_section": "Конфигурация и диагностика",
+        "diag_version": "Версия:",
+        "diag_dpi": "Режим DPI:",
+        "diag_igpu": "iGPU / CASO:",
+        "diag_igpu_active": "Активен (iGPU-флаги заданы)",
+        "diag_igpu_unset": "Не заданы (стандартный профиль)",
+        "diag_screen": "Активный экран:",
+        "diag_screen_unavailable": "Экран не обнаружен",
+        "diag_config_path": "Файл конфигурации:",
+        "open_config_folder": "Открыть папку",
+        "reset_defaults": "Сбросить настройки",
+        "reset_confirm_title": "Сброс настроек",
+        "reset_confirm_body": "Сбросить все общие настройки к значениям по умолчанию? Несохранённые изменения будут заменены.",
+        "topology_empty": "Экраны не обнаружены",
+        "topology_primary": "Основной",
+        "topology_target": "DuckDock"
       },
       "audio": {
         "output_section": "Устройства вывода (eRender)",
         "default_output": "Устройство по умолчанию:",
+        "refresh_devices": "Обновить устройства",
         "col_device": "Устройство",
         "col_quick_toggle": "Быстрое переключение",
         "col_hidden": "Скрыть",
@@ -898,7 +952,11 @@
         "mic_mute": "Отключить микрофон",
         "mic_unmute": "Включить микрофон",
         "filter_section": "Фильтр процессов микшера",
-        "process_placeholder": "Имя процесса (например, Discord.exe)"
+        "process_placeholder": "Имя процесса (например, Discord.exe)",
+        "add_from_session": "Добавить из сессии",
+        "no_active_sessions": "Нет активных аудиосессий",
+        "test_panel_sound": "Проверить",
+        "panel_sound_editor_todo": "Редактирование и загрузка звуков нажатий (скоро)"
       },
       "media": {
         "oauth_dialog_title": "Авторизация в медиа-сервисе",
@@ -930,6 +988,8 @@
         "cookies_cleared": "Cookies удалены",
         "grp_browser": "Параметры браузера (7\" экран)",
         "default_url": "Стартовый URL:",
+        "select_service_url": "Выбрать из сервисов...",
+        "invalid_url": "Некорректный URL «{url}». Используйте схему http:// или https://.",
         "user_agent": "Режим User-Agent:",
         "zoom_factor": "Масштаб страницы:",
         "adblock_enabled": "Включить блокировщик рекламы (AdBlockInterceptor)",
@@ -940,6 +1000,8 @@
         "col_enabled": "Вкл",
         "add_service": "+ Добавить сервис",
         "remove_service": "Удалить выбранный",
+        "move_up": "↑ Выше",
+        "move_down": "↓ Ниже",
         "grp_yandex_music": "Интеграция с Яндекс.Музыкой (Desktop SMTC)",
         "yandex_token_label": "Новый OAuth-токен:",
         "yandex_token_placeholder": "Вставьте новый токен для сохранения или замены",
@@ -964,7 +1026,16 @@
         "col_crit": "Порог Crit",
         "col_accent": "Акцент (HEX)",
         "move_up": "↑ Выше",
-        "move_down": "↓ Ниже"
+        "move_down": "↓ Ниже",
+        "card_cpu": "Процессор (CPU)",
+        "card_gpu": "Видеокарта (GPU)",
+        "card_ram": "Память (RAM)",
+        "card_network": "Сеть",
+        "card_nvme": "Накопитель (NVMe)",
+        "card_chassis": "Корпус и вентиляторы",
+        "color_default": "По умолч.",
+        "pick_color": "Выберите акцентный цвет",
+        "invalid_temp_range": "Для карточки «{card}» порог предупреждения должен быть меньше критического."
       },
       "duckmain": {
         "shell_section": "Оболочка и левый док",
@@ -997,7 +1068,16 @@
         "home_icon_size": "Размер иконок (Home):",
         "home_icon_size_compact": "Компактный (96 px / 52 px)",
         "home_icon_size_medium": "Средний (96 px / 68 px)",
-        "home_icon_size_large": "Крупный (124 px / 84 px)"
+        "home_icon_size_large": "Крупный (124 px / 84 px)",
+        "pick_window": "Выбрать из запущенных окон…",
+        "pick_window_title": "Выбрать из запущенных окон",
+        "pick_window_hint": "Выберите запущенное приложение для добавления в TrackedApps:",
+        "no_running_windows": "Подходящих запущенных окон не найдено.",
+        "no_wallpaper_preview": "Нет обоев",
+        "detail_icon": "Иконка"
+      },
+      "search": {
+        "placeholder": "Поиск по настройкам…"
       }
     }
   },
@@ -1082,9 +1162,12 @@
       "low_threshold": "Порог предупреждения (%):",
       "alert_sound": "Звуковой сигнал при низком заряде",
       "col_device": "Устройство",
+      "col_battery": "Заряд",
+      "col_connection": "Тип",
       "col_alias": "Алиас",
       "col_category": "Категория",
       "col_hide": "Скрыть",
+      "status_offline": "Не в сети",
       "no_devices": "Устройства пока не обнаружены. Нажмите «Обновить»."
     }
   },

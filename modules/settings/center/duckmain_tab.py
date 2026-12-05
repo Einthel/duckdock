@@ -7,22 +7,32 @@ import hashlib
 import logging
 import shutil
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QFileInfo, Qt
+from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QCheckBox,
     QComboBox,
+    QDialog,
+    QDialogButtonBox,
     QFileDialog,
+    QFileIconProvider,
     QFormLayout,
+    QFrame,
     QGridLayout,
     QGroupBox,
     QHBoxLayout,
     QHeaderView,
     QLabel,
     QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QMessageBox,
     QPushButton,
     QScrollArea,
+    QSpinBox,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -34,15 +44,88 @@ from core.config_schema import (
     TrackedAppConfig,
     load_config,
     resolve_config_dir,
+    resolve_wallpaper_path,
     save_config,
 )
 from core.event_bus import bus
 from core.i18n import t
-from core.module_registry import HOME_MODULES
-from core.module_registry import to_relative_resource_path
+from core.module_registry import HOME_MODULES, to_relative_resource_path
 from core.settings_base import BaseSettingsTab, disable_wheel_on_inputs
+from core.window_manager import VisibleWindowInfo, WindowManager
 
 logger = logging.getLogger(__name__)
+
+_COL_NAME = 0
+_COL_PROCESS = 1
+_COL_AUTO_TILE = 2
+_COL_PIN_TO_DOCK = 3
+
+
+class _RunningWindowsPickerDialog(QDialog):
+    """Диалог выбора запущенного пользовательского окна из WindowManager."""
+
+    def __init__(
+        self,
+        windows: List[VisibleWindowInfo],
+        icon_provider: QFileIconProvider,
+        parent: Optional[QWidget] = None,
+    ) -> None:
+        super().__init__(parent)
+        self.setObjectName("running_windows_picker_dialog")
+        self.setMinimumSize(560, 380)
+        self.setWindowTitle(t("settings.center.duckmain.pick_window_title"))
+        self.selected_window: Optional[VisibleWindowInfo] = None
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(16, 16, 16, 16)
+        layout.setSpacing(10)
+
+        hint = QLabel(t("settings.center.duckmain.pick_window_hint"), self)
+        layout.addWidget(hint)
+
+        self.list_windows = QListWidget(self)
+        self.list_windows.setAlternatingRowColors(False)
+        for win in windows:
+            label = f"{win.title}  —  {win.process_name}"
+            item = QListWidgetItem(label)
+            item.setData(Qt.UserRole, win)
+            if win.exe_path:
+                item.setToolTip(win.exe_path)
+                icon = icon_provider.icon(QFileInfo(win.exe_path))
+                if not icon.isNull():
+                    item.setIcon(icon)
+            self.list_windows.addItem(item)
+
+        if self.list_windows.count() > 0:
+            self.list_windows.setCurrentRow(0)
+        self.list_windows.itemDoubleClicked.connect(self._on_accept)
+        layout.addWidget(self.list_windows, 1)
+
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.Ok | QDialogButtonBox.Cancel,
+            parent=self,
+        )
+        ok_btn = buttons.button(QDialogButtonBox.Ok)
+        cancel_btn = buttons.button(QDialogButtonBox.Cancel)
+        if ok_btn is not None:
+            ok_btn.setProperty("class", "center-action-btn")
+            ok_btn.setProperty("primary", "true")
+            ok_btn.setText(t("common.actions.select"))
+        if cancel_btn is not None:
+            cancel_btn.setProperty("class", "center-action-btn")
+            cancel_btn.setText(t("common.actions.cancel"))
+        buttons.accepted.connect(self._on_accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+
+    def _on_accept(self) -> None:
+        item = self.list_windows.currentItem()
+        if item is None:
+            return
+        win = item.data(Qt.UserRole)
+        if isinstance(win, VisibleWindowInfo):
+            self.selected_window = win
+            self.accept()
 
 
 class DuckMainSettingsTab(BaseSettingsTab):
@@ -60,8 +143,11 @@ class DuckMainSettingsTab(BaseSettingsTab):
         self._dirty: bool = False
         self._is_loading: bool = False
         self._home_module_checks: Dict[str, QCheckBox] = {}
+        self._pinned_app_checks: Dict[str, QCheckBox] = {}
+        self._extra_pinned_apps: List[str] = []
         self._wallpaper_path: Optional[str] = None
         self._pending_wallpaper_source: Optional[Path] = None
+        self._icon_provider = QFileIconProvider()
 
         self._init_ui()
         self._load_from_config(self._config)
@@ -84,25 +170,14 @@ class DuckMainSettingsTab(BaseSettingsTab):
 
         # 1. Оболочка и Левый док
         self.grp_shell = QGroupBox(container)
-        shell_cols = QHBoxLayout(self.grp_shell)
+        shell_vbox = QVBoxLayout(self.grp_shell)
+        shell_vbox.setSpacing(12)
+
+        shell_cols = QHBoxLayout()
         shell_cols.setSpacing(24)
 
         shell_left = QFormLayout()
         shell_left.setSpacing(8)
-
-        self.lbl_shell_mode = QLabel(self.grp_shell)
-        self.cmb_shell_mode = QComboBox(self.grp_shell)
-        self.cmb_shell_mode.addItem("Classic Sidebar", "classic")
-        self.cmb_shell_mode.addItem("DuckMain Shell", "duckmain")
-        self.cmb_shell_mode.currentIndexChanged.connect(self._mark_dirty)
-        shell_left.addRow(self.lbl_shell_mode, self.cmb_shell_mode)
-
-        self.lbl_ui_theme = QLabel(self.grp_shell)
-        self.cmb_ui_theme = QComboBox(self.grp_shell)
-        self.cmb_ui_theme.addItem("Dark Obsidian v2", "obsidian")
-        self.cmb_ui_theme.addItem("DuckMain Style", "duckmain")
-        self.cmb_ui_theme.currentIndexChanged.connect(self._mark_dirty)
-        shell_left.addRow(self.lbl_ui_theme, self.cmb_ui_theme)
 
         self.lbl_home_icon_size = QLabel(self.grp_shell)
         self.cmb_home_icon_size = QComboBox(self.grp_shell)
@@ -129,13 +204,20 @@ class DuckMainSettingsTab(BaseSettingsTab):
         self.cmb_start_view.currentIndexChanged.connect(self._mark_dirty)
         shell_right.addRow(self.lbl_start_view, self.cmb_start_view)
 
-        self.lbl_pinned_apps = QLabel(self.grp_shell)
-        self.txt_pinned_apps = QLineEdit(self.grp_shell)
-        self.txt_pinned_apps.textChanged.connect(self._mark_dirty)
-        shell_right.addRow(self.lbl_pinned_apps, self.txt_pinned_apps)
-
         shell_cols.addLayout(shell_left, 1)
         shell_cols.addLayout(shell_right, 1)
+        shell_vbox.addLayout(shell_cols)
+
+        # Закреплённые элементы дока (чекбоксы HOME_MODULES + tracked_apps)
+        self.lbl_pinned_apps = QLabel(self.grp_shell)
+        shell_vbox.addWidget(self.lbl_pinned_apps)
+
+        self.pinned_apps_host = QWidget(self.grp_shell)
+        self._pinned_apps_grid = QGridLayout(self.pinned_apps_host)
+        self._pinned_apps_grid.setContentsMargins(0, 0, 0, 0)
+        self._pinned_apps_grid.setSpacing(8)
+        shell_vbox.addWidget(self.pinned_apps_host)
+
         self._main_layout.addWidget(self.grp_shell)
 
         # 2. Окна и тайлинг
@@ -164,10 +246,15 @@ class DuckMainSettingsTab(BaseSettingsTab):
             modules_grid.addWidget(chk, idx // 3, idx % 3)
         self._main_layout.addWidget(self.grp_home_modules)
 
-        # 2.2. Обои рабочего стола
+        # 2.2. Обои рабочего стола (с мини-превью)
         self.grp_wallpaper = QGroupBox(container)
         wallpaper_row = QHBoxLayout(self.grp_wallpaper)
-        wallpaper_row.setSpacing(8)
+        wallpaper_row.setSpacing(12)
+
+        self.lbl_wallpaper_preview = QLabel(self.grp_wallpaper)
+        self.lbl_wallpaper_preview.setObjectName("duckmain_wallpaper_preview")
+        self.lbl_wallpaper_preview.setFixedSize(128, 75)
+        self.lbl_wallpaper_preview.setAlignment(Qt.AlignCenter)
 
         self.lbl_wallpaper = QLabel(self.grp_wallpaper)
         self.txt_wallpaper = QLineEdit(self.grp_wallpaper)
@@ -181,20 +268,25 @@ class DuckMainSettingsTab(BaseSettingsTab):
         self.btn_reset_wallpaper.setProperty("class", "center-action-btn")
         self.btn_reset_wallpaper.clicked.connect(self._reset_wallpaper)
 
+        wallpaper_row.addWidget(self.lbl_wallpaper_preview)
         wallpaper_row.addWidget(self.lbl_wallpaper)
         wallpaper_row.addWidget(self.txt_wallpaper, 1)
         wallpaper_row.addWidget(self.btn_browse_wallpaper)
         wallpaper_row.addWidget(self.btn_reset_wallpaper)
         self._main_layout.addWidget(self.grp_wallpaper)
 
-        # 3. Отслеживаемые приложения (TrackedApps)
+        # 3. Отслеживаемые приложения (TrackedApps): 4 колонки + карточка деталей
         self.grp_tracked = QGroupBox(container)
         tracked_vbox = QVBoxLayout(self.grp_tracked)
+        tracked_vbox.setSpacing(10)
 
-        self.tbl_tracked = QTableWidget(0, 8, self.grp_tracked)
+        self.tbl_tracked = QTableWidget(0, 4, self.grp_tracked)
+        self.tbl_tracked.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.tbl_tracked.setSelectionMode(QAbstractItemView.SingleSelection)
         self.tbl_tracked.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
-        self.tbl_tracked.setMinimumHeight(180)
+        self.tbl_tracked.setMinimumHeight(160)
         self.tbl_tracked.itemChanged.connect(self._on_tracked_item_changed)
+        self.tbl_tracked.currentCellChanged.connect(self._on_tracked_selection_changed)
         tracked_vbox.addWidget(self.tbl_tracked)
 
         tracked_btns = QHBoxLayout()
@@ -202,17 +294,13 @@ class DuckMainSettingsTab(BaseSettingsTab):
         self.btn_add_app.setProperty("class", "center-action-btn")
         self.btn_add_app.clicked.connect(self._add_tracked_app_row)
 
+        self.btn_pick_window = QPushButton(self.grp_tracked)
+        self.btn_pick_window.setProperty("class", "center-action-btn")
+        self.btn_pick_window.clicked.connect(self._pick_from_running_windows)
+
         self.btn_remove_app = QPushButton(self.grp_tracked)
         self.btn_remove_app.setProperty("class", "center-action-btn")
         self.btn_remove_app.clicked.connect(self._remove_tracked_app_row)
-
-        self.btn_browse_exe = QPushButton(self.grp_tracked)
-        self.btn_browse_exe.setProperty("class", "center-action-btn")
-        self.btn_browse_exe.clicked.connect(self._browse_exe_for_selected_row)
-
-        self.btn_browse_icon = QPushButton(self.grp_tracked)
-        self.btn_browse_icon.setProperty("class", "center-action-btn")
-        self.btn_browse_icon.clicked.connect(self._browse_icon_for_selected_row)
 
         self.btn_move_up = QPushButton("↑", self.grp_tracked)
         self.btn_move_up.setProperty("class", "center-action-btn")
@@ -224,15 +312,81 @@ class DuckMainSettingsTab(BaseSettingsTab):
 
         for btn in (
             self.btn_add_app,
+            self.btn_pick_window,
             self.btn_remove_app,
-            self.btn_browse_exe,
-            self.btn_browse_icon,
             self.btn_move_up,
             self.btn_move_down,
         ):
             tracked_btns.addWidget(btn)
         tracked_btns.addStretch(1)
         tracked_vbox.addLayout(tracked_btns)
+
+        # Карточка деталей выбранного приложения
+        self.details_card = QFrame(self.grp_tracked)
+        self.details_card.setObjectName("duckmain_tracked_details_card")
+        details_outer = QHBoxLayout(self.details_card)
+        details_outer.setContentsMargins(14, 12, 14, 12)
+        details_outer.setSpacing(16)
+
+        self.lbl_app_icon_preview = QLabel(self.details_card)
+        self.lbl_app_icon_preview.setObjectName("duckmain_app_icon_preview")
+        self.lbl_app_icon_preview.setFixedSize(48, 48)
+        self.lbl_app_icon_preview.setAlignment(Qt.AlignCenter)
+        details_outer.addWidget(self.lbl_app_icon_preview, 0, Qt.AlignTop)
+
+        details_form = QFormLayout()
+        details_form.setSpacing(8)
+
+        self.lbl_detail_exe = QLabel(self.details_card)
+        exe_row = QHBoxLayout()
+        exe_row.setSpacing(6)
+        self.txt_detail_exe = QLineEdit(self.details_card)
+        self.txt_detail_exe.textChanged.connect(self._on_detail_field_changed)
+        self.btn_browse_exe = QPushButton(self.details_card)
+        self.btn_browse_exe.setProperty("class", "center-action-btn")
+        self.btn_browse_exe.clicked.connect(self._browse_exe_for_selected_row)
+        exe_row.addWidget(self.txt_detail_exe, 1)
+        exe_row.addWidget(self.btn_browse_exe)
+        details_form.addRow(self.lbl_detail_exe, exe_row)
+
+        self.lbl_detail_icon = QLabel(self.details_card)
+        icon_row = QHBoxLayout()
+        icon_row.setSpacing(6)
+        self.txt_detail_icon = QLineEdit(self.details_card)
+        self.txt_detail_icon.textChanged.connect(self._on_detail_field_changed)
+        self.btn_browse_icon = QPushButton(self.details_card)
+        self.btn_browse_icon.setProperty("class", "center-action-btn")
+        self.btn_browse_icon.clicked.connect(self._browse_icon_for_selected_row)
+        icon_row.addWidget(self.txt_detail_icon, 1)
+        icon_row.addWidget(self.btn_browse_icon)
+        details_form.addRow(self.lbl_detail_icon, icon_row)
+
+        flags_row = QHBoxLayout()
+        flags_row.setSpacing(14)
+        self.lbl_detail_tab = QLabel(self.details_card)
+        self.spn_detail_tab = QSpinBox(self.details_card)
+        self.spn_detail_tab.setRange(0, 99)
+        self.spn_detail_tab.valueChanged.connect(self._on_detail_field_changed)
+
+        self.chk_detail_auto_tile = QCheckBox(self.details_card)
+        self.chk_detail_auto_tile.toggled.connect(self._on_detail_auto_tile_toggled)
+
+        self.chk_detail_show_on_home = QCheckBox(self.details_card)
+        self.chk_detail_show_on_home.toggled.connect(self._on_detail_field_changed)
+
+        self.chk_detail_launch_on_click = QCheckBox(self.details_card)
+        self.chk_detail_launch_on_click.toggled.connect(self._on_detail_field_changed)
+
+        flags_row.addWidget(self.lbl_detail_tab)
+        flags_row.addWidget(self.spn_detail_tab)
+        flags_row.addWidget(self.chk_detail_auto_tile)
+        flags_row.addWidget(self.chk_detail_show_on_home)
+        flags_row.addWidget(self.chk_detail_launch_on_click)
+        flags_row.addStretch(1)
+        details_form.addRow("", flags_row)
+
+        details_outer.addLayout(details_form, 1)
+        tracked_vbox.addWidget(self.details_card)
 
         self._main_layout.addWidget(self.grp_tracked)
         self._main_layout.addStretch(1)
@@ -241,14 +395,6 @@ class DuckMainSettingsTab(BaseSettingsTab):
     def _load_from_config(self, cfg: AppConfig) -> None:
         self._is_loading = True
         try:
-            shell_idx = self.cmb_shell_mode.findData(cfg.ui_shell_mode)
-            if shell_idx >= 0:
-                self.cmb_shell_mode.setCurrentIndex(shell_idx)
-
-            theme_idx = self.cmb_ui_theme.findData(cfg.ui_theme)
-            if theme_idx >= 0:
-                self.cmb_ui_theme.setCurrentIndex(theme_idx)
-
             dm = cfg.duckmain
             size_idx = self.cmb_dock_size.findData(dm.dock_size_preset)
             if size_idx >= 0:
@@ -262,7 +408,6 @@ class DuckMainSettingsTab(BaseSettingsTab):
             if view_idx >= 0:
                 self.cmb_start_view.setCurrentIndex(view_idx)
 
-            self.txt_pinned_apps.setText(", ".join(dm.pinned_dock_apps))
             self.chk_auto_hide_inactive.setChecked(bool(dm.auto_hide_inactive_windows))
             self.chk_strip_decorations.setChecked(bool(dm.strip_window_decorations))
 
@@ -275,6 +420,7 @@ class DuckMainSettingsTab(BaseSettingsTab):
             self._wallpaper_path = dm.wallpaper_path
             self._pending_wallpaper_source = None
             self.txt_wallpaper.setText(dm.wallpaper_path or "")
+            self._update_wallpaper_preview()
 
             self.tbl_tracked.setRowCount(0)
             for app in cfg.tracked_apps:
@@ -289,9 +435,94 @@ class DuckMainSettingsTab(BaseSettingsTab):
                     app.pin_to_dock,
                     app.launch_on_click,
                 )
+
+            self._rebuild_pinned_app_checkboxes(initial_pinned=dm.pinned_dock_apps)
+            if self.tbl_tracked.rowCount() > 0:
+                self.tbl_tracked.selectRow(0)
+            self._sync_details_from_selected_row()
             self._set_dirty(False)
         finally:
             self._is_loading = False
+
+    def _rebuild_pinned_app_checkboxes(
+        self,
+        initial_pinned: Optional[List[str]] = None,
+    ) -> None:
+        """Перестроить чекбоксы закрепления в доке на базе HOME_MODULES + tracked_apps."""
+        if initial_pinned is not None:
+            checked_ids = set(initial_pinned)
+        else:
+            checked_ids = {
+                aid for aid, chk in self._pinned_app_checks.items() if chk.isChecked()
+            }
+            checked_ids.update(self._extra_pinned_apps)
+
+        for chk in self._pinned_app_checks.values():
+            self._pinned_apps_grid.removeWidget(chk)
+            chk.deleteLater()
+        self._pinned_app_checks.clear()
+
+        entries: List[tuple[str, str]] = []
+        known_ids: set[str] = set()
+        for desc in HOME_MODULES:
+            entries.append((desc.module_id, t(desc.sidebar_title_key)))
+            known_ids.add(desc.module_id)
+
+        for row in range(self.tbl_tracked.rowCount()):
+            name_item = self.tbl_tracked.item(row, _COL_NAME)
+            proc_item = self.tbl_tracked.item(row, _COL_PROCESS)
+            proc = proc_item.text().strip() if proc_item else ""
+            if not proc:
+                continue
+            app_id = f"app:{proc}"
+            if app_id in known_ids:
+                continue
+            known_ids.add(app_id)
+            title = (name_item.text().strip() if name_item else "") or proc
+            entries.append((app_id, title))
+
+        self._extra_pinned_apps = [
+            aid for aid in (initial_pinned or []) if aid and aid not in known_ids
+        ]
+
+        for idx, (aid, label) in enumerate(entries):
+            chk = QCheckBox(label, self.pinned_apps_host)
+            proc_bare = aid.removeprefix("app:")
+            is_checked = aid in checked_ids or (
+                aid.startswith("app:") and proc_bare in checked_ids
+            )
+            chk.setChecked(is_checked)
+            chk.toggled.connect(self._mark_dirty)
+            self._pinned_app_checks[aid] = chk
+            self._pinned_apps_grid.addWidget(chk, idx // 3, idx % 3)
+
+    def _get_row_meta(self, row: int) -> Dict[str, Any]:
+        name_item = self.tbl_tracked.item(row, _COL_NAME)
+        if name_item is None:
+            return {
+                "tab_index": 0,
+                "exe_path": None,
+                "icon_path": None,
+                "show_on_home": True,
+                "launch_on_click": True,
+            }
+        raw = name_item.data(Qt.UserRole)
+        if isinstance(raw, dict):
+            return dict(raw)
+        return {
+            "tab_index": 0,
+            "exe_path": None,
+            "icon_path": raw if isinstance(raw, str) else None,
+            "show_on_home": True,
+            "launch_on_click": True,
+        }
+
+    def _set_row_meta(self, row: int, meta: Dict[str, Any]) -> None:
+        name_item = self.tbl_tracked.item(row, _COL_NAME)
+        if name_item is not None:
+            name_item.setData(Qt.UserRole, dict(meta))
+            tip = meta.get("exe_path") or meta.get("icon_path") or ""
+            name_item.setToolTip(str(tip))
 
     def _insert_tracked_row(
         self,
@@ -309,49 +540,221 @@ class DuckMainSettingsTab(BaseSettingsTab):
         self.tbl_tracked.insertRow(row)
 
         name_item = QTableWidgetItem(name)
-        name_item.setData(Qt.UserRole, icon_path)
-        if icon_path:
-            name_item.setToolTip(icon_path)
-        self.tbl_tracked.setItem(row, 0, name_item)
-        self.tbl_tracked.setItem(row, 1, QTableWidgetItem(proc))
-        self.tbl_tracked.setItem(row, 2, QTableWidgetItem(str(tab_idx)))
+        meta: Dict[str, Any] = {
+            "tab_index": tab_idx,
+            "exe_path": exe_path,
+            "icon_path": icon_path,
+            "show_on_home": show_on_home,
+            "launch_on_click": launch_on_click,
+        }
+        name_item.setData(Qt.UserRole, meta)
+        if exe_path or icon_path:
+            name_item.setToolTip(str(exe_path or icon_path))
+        self.tbl_tracked.setItem(row, _COL_NAME, name_item)
+        self.tbl_tracked.setItem(row, _COL_PROCESS, QTableWidgetItem(proc))
 
         for col_idx, checked in (
-            (3, auto_tile),
-            (5, show_on_home),
-            (6, pin_to_dock),
-            (7, launch_on_click),
+            (_COL_AUTO_TILE, auto_tile),
+            (_COL_PIN_TO_DOCK, pin_to_dock),
         ):
             item = QTableWidgetItem()
             item.setFlags(Qt.ItemIsUserCheckable | Qt.ItemIsEnabled | Qt.ItemIsSelectable)
             item.setCheckState(Qt.Checked if checked else Qt.Unchecked)
             self.tbl_tracked.setItem(row, col_idx, item)
 
-        self.tbl_tracked.setItem(row, 4, QTableWidgetItem(exe_path or ""))
+    def _selected_or_last_row(self) -> int:
+        row = self.tbl_tracked.currentRow()
+        if row < 0 and self.tbl_tracked.rowCount() > 0:
+            row = self.tbl_tracked.rowCount() - 1
+        return row
+
+    def _on_tracked_selection_changed(
+        self,
+        _current_row: int,
+        _current_col: int,
+        _prev_row: int,
+        _prev_col: int,
+    ) -> None:
+        self._sync_details_from_selected_row()
+
+    def _sync_details_from_selected_row(self) -> None:
+        row = self.tbl_tracked.currentRow()
+        has_row = 0 <= row < self.tbl_tracked.rowCount()
+        self.details_card.setEnabled(has_row)
+
+        prev_loading = self._is_loading
+        self._is_loading = True
+        try:
+            if not has_row:
+                self.txt_detail_exe.clear()
+                self.txt_detail_icon.clear()
+                self.spn_detail_tab.setValue(0)
+                self.chk_detail_auto_tile.setChecked(False)
+                self.chk_detail_show_on_home.setChecked(False)
+                self.chk_detail_launch_on_click.setChecked(False)
+                self._update_app_icon_preview(None, None)
+                return
+
+            meta = self._get_row_meta(row)
+            tile_item = self.tbl_tracked.item(row, _COL_AUTO_TILE)
+            auto_tile = tile_item.checkState() == Qt.Checked if tile_item else True
+
+            self.txt_detail_exe.setText(meta.get("exe_path") or "")
+            self.txt_detail_icon.setText(meta.get("icon_path") or "")
+            self.spn_detail_tab.setValue(int(meta.get("tab_index") or 0))
+            self.chk_detail_auto_tile.setChecked(auto_tile)
+            self.chk_detail_show_on_home.setChecked(bool(meta.get("show_on_home", True)))
+            self.chk_detail_launch_on_click.setChecked(bool(meta.get("launch_on_click", True)))
+            self._update_app_icon_preview(meta.get("icon_path"), meta.get("exe_path"))
+        finally:
+            self._is_loading = prev_loading
+
+    def _on_detail_auto_tile_toggled(self, checked: bool) -> None:
+        if self._is_loading:
+            return
+        row = self.tbl_tracked.currentRow()
+        if row < 0:
+            return
+        self._is_loading = True
+        try:
+            tile_item = self.tbl_tracked.item(row, _COL_AUTO_TILE)
+            if tile_item is not None:
+                tile_item.setCheckState(Qt.Checked if checked else Qt.Unchecked)
+        finally:
+            self._is_loading = False
+        self._mark_dirty()
+
+    def _on_detail_field_changed(self, *_args) -> None:
+        if self._is_loading:
+            return
+        row = self.tbl_tracked.currentRow()
+        if row < 0:
+            return
+        meta = self._get_row_meta(row)
+        exe_text = self.txt_detail_exe.text().strip()
+        icon_text = self.txt_detail_icon.text().strip()
+        meta["exe_path"] = exe_text or None
+        meta["icon_path"] = icon_text or None
+        meta["tab_index"] = int(self.spn_detail_tab.value())
+        meta["show_on_home"] = self.chk_detail_show_on_home.isChecked()
+        meta["launch_on_click"] = self.chk_detail_launch_on_click.isChecked()
+        self._set_row_meta(row, meta)
+        self._update_app_icon_preview(meta["icon_path"], meta["exe_path"])
+        self._mark_dirty()
+
+    def _update_app_icon_preview(
+        self,
+        icon_path: Optional[str],
+        exe_path: Optional[str],
+    ) -> None:
+        pixmap: Optional[QPixmap] = None
+        if icon_path:
+            resolved = Path(icon_path)
+            if not resolved.is_absolute():
+                resolved = resolve_config_dir(self._config_path) / resolved
+            if resolved.is_file():
+                pm = QPixmap(str(resolved))
+                if not pm.isNull():
+                    pixmap = pm
+
+        if pixmap is None and exe_path and Path(exe_path).exists():
+            ico: QIcon = self._icon_provider.icon(QFileInfo(exe_path))
+            if not ico.isNull():
+                pixmap = ico.pixmap(40, 40)
+
+        if pixmap is not None and not pixmap.isNull():
+            self.lbl_app_icon_preview.setPixmap(
+                pixmap.scaled(40, 40, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            )
+            self.lbl_app_icon_preview.setText("")
+        else:
+            self.lbl_app_icon_preview.setPixmap(QPixmap())
+            self.lbl_app_icon_preview.setText("◻")
+
+    def _update_wallpaper_preview(self) -> None:
+        target: Optional[Path] = self._pending_wallpaper_source
+        if target is None and self._wallpaper_path:
+            target = resolve_wallpaper_path(self._wallpaper_path, self._config_path)
+
+        if target is not None and target.is_file():
+            pm = QPixmap(str(target))
+            if not pm.isNull():
+                scaled = pm.scaled(
+                    self.lbl_wallpaper_preview.size(),
+                    Qt.KeepAspectRatioByExpanding,
+                    Qt.SmoothTransformation,
+                )
+                self.lbl_wallpaper_preview.setPixmap(scaled)
+                self.lbl_wallpaper_preview.setText("")
+                return
+
+        self.lbl_wallpaper_preview.setPixmap(QPixmap())
+        self.lbl_wallpaper_preview.setText(t("settings.center.duckmain.no_wallpaper_preview"))
 
     def _add_tracked_app_row(self) -> None:
         self._is_loading = True
         try:
             next_tab = 5 + self.tbl_tracked.rowCount()
             self._insert_tracked_row("App", "app.exe", next_tab, True)
-            self.tbl_tracked.selectRow(self.tbl_tracked.rowCount() - 1)
+            new_row = self.tbl_tracked.rowCount() - 1
+            self.tbl_tracked.selectRow(new_row)
+            self._rebuild_pinned_app_checkboxes()
+            self._sync_details_from_selected_row()
+        finally:
+            self._is_loading = False
+        self._mark_dirty()
+
+    def _pick_from_running_windows(self) -> None:
+        windows = WindowManager().list_visible_windows()
+        if not windows:
+            QMessageBox.information(
+                self,
+                t("settings.center.duckmain.pick_window_title"),
+                t("settings.center.duckmain.no_running_windows"),
+            )
+            return
+
+        dlg = _RunningWindowsPickerDialog(windows, self._icon_provider, parent=self)
+        if dlg.exec() != QDialog.Accepted or dlg.selected_window is None:
+            return
+
+        win = dlg.selected_window
+        app_name = Path(win.exe_path).stem if win.exe_path else win.process_name.removesuffix(".exe")
+        self._is_loading = True
+        try:
+            next_tab = 5 + self.tbl_tracked.rowCount()
+            self._insert_tracked_row(
+                name=app_name or win.title,
+                proc=win.process_name,
+                tab_idx=next_tab,
+                auto_tile=True,
+                exe_path=win.exe_path,
+                show_on_home=True,
+                icon_path=None,
+                pin_to_dock=False,
+                launch_on_click=True,
+            )
+            new_row = self.tbl_tracked.rowCount() - 1
+            self.tbl_tracked.selectRow(new_row)
+            self._rebuild_pinned_app_checkboxes()
+            self._sync_details_from_selected_row()
         finally:
             self._is_loading = False
         self._mark_dirty()
 
     def _remove_tracked_app_row(self) -> None:
-        row = self.tbl_tracked.currentRow()
-        if row < 0 and self.tbl_tracked.rowCount() > 0:
-            row = self.tbl_tracked.rowCount() - 1
+        row = self._selected_or_last_row()
         if row >= 0:
-            self.tbl_tracked.removeRow(row)
+            self._is_loading = True
+            try:
+                self.tbl_tracked.removeRow(row)
+                if self.tbl_tracked.rowCount() > 0:
+                    self.tbl_tracked.selectRow(min(row, self.tbl_tracked.rowCount() - 1))
+                self._rebuild_pinned_app_checkboxes()
+                self._sync_details_from_selected_row()
+            finally:
+                self._is_loading = False
             self._mark_dirty()
-
-    def _selected_or_last_row(self) -> int:
-        row = self.tbl_tracked.currentRow()
-        if row < 0 and self.tbl_tracked.rowCount() > 0:
-            row = self.tbl_tracked.rowCount() - 1
-        return row
 
     def _browse_exe_for_selected_row(self) -> None:
         row = self._selected_or_last_row()
@@ -367,15 +770,23 @@ class DuckMainSettingsTab(BaseSettingsTab):
             return
         self._is_loading = True
         try:
-            exe_item = self.tbl_tracked.item(row, 4)
-            if exe_item is not None:
-                exe_item.setText(file_path)
-            proc_item = self.tbl_tracked.item(row, 1)
-            if proc_item is not None and (not proc_item.text().strip() or proc_item.text().strip() == "app.exe"):
+            meta = self._get_row_meta(row)
+            meta["exe_path"] = file_path
+            self._set_row_meta(row, meta)
+            self.txt_detail_exe.setText(file_path)
+
+            proc_item = self.tbl_tracked.item(row, _COL_PROCESS)
+            if proc_item is not None and (
+                not proc_item.text().strip() or proc_item.text().strip() == "app.exe"
+            ):
                 proc_item.setText(Path(file_path).name)
-            name_item = self.tbl_tracked.item(row, 0)
-            if name_item is not None and (not name_item.text().strip() or name_item.text().strip() == "App"):
+            name_item = self.tbl_tracked.item(row, _COL_NAME)
+            if name_item is not None and (
+                not name_item.text().strip() or name_item.text().strip() == "App"
+            ):
                 name_item.setText(Path(file_path).stem)
+            self._rebuild_pinned_app_checkboxes()
+            self._update_app_icon_preview(meta.get("icon_path"), file_path)
         finally:
             self._is_loading = False
         self._mark_dirty()
@@ -395,10 +806,11 @@ class DuckMainSettingsTab(BaseSettingsTab):
         normalized_path = to_relative_resource_path(file_path) or file_path
         self._is_loading = True
         try:
-            name_item = self.tbl_tracked.item(row, 0)
-            if name_item is not None:
-                name_item.setData(Qt.UserRole, normalized_path)
-                name_item.setToolTip(normalized_path)
+            meta = self._get_row_meta(row)
+            meta["icon_path"] = normalized_path
+            self._set_row_meta(row, meta)
+            self.txt_detail_icon.setText(normalized_path)
+            self._update_app_icon_preview(normalized_path, meta.get("exe_path"))
         finally:
             self._is_loading = False
         self._mark_dirty()
@@ -419,6 +831,7 @@ class DuckMainSettingsTab(BaseSettingsTab):
                 if row_items[c] is not None:
                     self.tbl_tracked.setItem(target, c, row_items[c])
             self.tbl_tracked.selectRow(target)
+            self._sync_details_from_selected_row()
         finally:
             self._is_loading = False
         self._mark_dirty()
@@ -436,6 +849,7 @@ class DuckMainSettingsTab(BaseSettingsTab):
         self._is_loading = True
         try:
             self.txt_wallpaper.setText(file_path)
+            self._update_wallpaper_preview()
         finally:
             self._is_loading = False
         self._mark_dirty()
@@ -446,11 +860,28 @@ class DuckMainSettingsTab(BaseSettingsTab):
         self._is_loading = True
         try:
             self.txt_wallpaper.clear()
+            self._update_wallpaper_preview()
         finally:
             self._is_loading = False
         self._mark_dirty()
 
-    def _on_tracked_item_changed(self, _item: QTableWidgetItem) -> None:
+    def _on_tracked_item_changed(self, item: QTableWidgetItem) -> None:
+        if self._is_loading:
+            return
+        col = item.column()
+        row = item.row()
+        if col in (_COL_NAME, _COL_PROCESS):
+            self._is_loading = True
+            try:
+                self._rebuild_pinned_app_checkboxes()
+            finally:
+                self._is_loading = False
+        elif col == _COL_AUTO_TILE and row == self.tbl_tracked.currentRow():
+            self._is_loading = True
+            try:
+                self.chk_detail_auto_tile.setChecked(item.checkState() == Qt.Checked)
+            finally:
+                self._is_loading = False
         self._mark_dirty()
 
     def _set_dirty(self, dirty: bool) -> None:
@@ -471,31 +902,26 @@ class DuckMainSettingsTab(BaseSettingsTab):
         tracked: List[TrackedAppConfig] = []
 
         for row in range(self.tbl_tracked.rowCount()):
-            name_item = self.tbl_tracked.item(row, 0)
-            proc_item = self.tbl_tracked.item(row, 1)
-            tab_item = self.tbl_tracked.item(row, 2)
-            tile_item = self.tbl_tracked.item(row, 3)
-            exe_item = self.tbl_tracked.item(row, 4)
-            home_item = self.tbl_tracked.item(row, 5)
-            pin_item = self.tbl_tracked.item(row, 6)
-            launch_item = self.tbl_tracked.item(row, 7)
+            name_item = self.tbl_tracked.item(row, _COL_NAME)
+            proc_item = self.tbl_tracked.item(row, _COL_PROCESS)
+            tile_item = self.tbl_tracked.item(row, _COL_AUTO_TILE)
+            pin_item = self.tbl_tracked.item(row, _COL_PIN_TO_DOCK)
 
             name = name_item.text().strip() if name_item else ""
             proc = proc_item.text().strip() if proc_item else ""
             if not proc:
                 continue
-            try:
-                tab_idx = int(tab_item.text().strip()) if tab_item else 0
-            except ValueError:
-                tab_idx = 0
 
+            meta = self._get_row_meta(row)
+            tab_idx = int(meta.get("tab_index") or 0)
             auto_tile = tile_item.checkState() == Qt.Checked if tile_item else True
-            exe_raw = exe_item.text().strip() if exe_item else ""
-            exe_path = exe_raw or None
-            show_on_home = home_item.checkState() == Qt.Checked if home_item else True
             pin_to_dock = pin_item.checkState() == Qt.Checked if pin_item else False
-            launch_on_click = launch_item.checkState() == Qt.Checked if launch_item else True
-            icon_path = name_item.data(Qt.UserRole) if name_item else None
+            exe_raw = str(meta.get("exe_path") or "").strip()
+            exe_path = exe_raw or None
+            icon_raw = str(meta.get("icon_path") or "").strip()
+            icon_path = icon_raw or None
+            show_on_home = bool(meta.get("show_on_home", True))
+            launch_on_click = bool(meta.get("launch_on_click", True))
 
             tracked.append(
                 TrackedAppConfig(
@@ -518,7 +944,13 @@ class DuckMainSettingsTab(BaseSettingsTab):
             update={"sidebar_width": sidebar_w, "workspace_width": workspace_w}
         )
 
-        pinned_raw = [p.strip() for p in self.txt_pinned_apps.text().split(",") if p.strip()]
+        pinned_selected = [
+            aid for aid, chk in self._pinned_app_checks.items() if chk.isChecked()
+        ]
+        for extra in self._extra_pinned_apps:
+            if extra not in pinned_selected:
+                pinned_selected.append(extra)
+
         hidden_home_modules = [
             desc.module_id
             for desc in HOME_MODULES
@@ -529,7 +961,7 @@ class DuckMainSettingsTab(BaseSettingsTab):
             update={
                 "dock_size_preset": dock_size_preset,
                 "default_start_view": self.cmb_start_view.currentData() or "home",
-                "pinned_dock_apps": pinned_raw,
+                "pinned_dock_apps": pinned_selected,
                 "auto_hide_inactive_windows": self.chk_auto_hide_inactive.isChecked(),
                 "strip_window_decorations": self.chk_strip_decorations.isChecked(),
                 "hidden_home_modules": hidden_home_modules,
@@ -540,8 +972,8 @@ class DuckMainSettingsTab(BaseSettingsTab):
 
         return base.model_copy(
             update={
-                "ui_shell_mode": self.cmb_shell_mode.currentData() or "classic",
-                "ui_theme": self.cmb_ui_theme.currentData() or "obsidian",
+                "ui_shell_mode": base.ui_shell_mode,
+                "ui_theme": base.ui_theme,
                 "layout": new_layout,
                 "tracked_apps": tracked,
                 "duckmain": duckmain_cfg,
@@ -550,9 +982,6 @@ class DuckMainSettingsTab(BaseSettingsTab):
 
     def apply_changes(self) -> bool:
         """Перечитать актуальный config.json, применить секцию DuckMain и опубликовать события."""
-        prev_shell_mode = self._config.ui_shell_mode
-        prev_theme = self._config.ui_theme
-
         if self._pending_wallpaper_source is not None:
             src_path = self._pending_wallpaper_source
             try:
@@ -578,28 +1007,20 @@ class DuckMainSettingsTab(BaseSettingsTab):
         self._is_loading = True
         try:
             self.txt_wallpaper.setText(self._wallpaper_path or "")
+            self._update_wallpaper_preview()
         finally:
             self._is_loading = False
         self._set_dirty(False)
 
         bus.app_config_updated.emit(new_cfg.model_dump())
-        if new_cfg.ui_shell_mode != prev_shell_mode:
-            bus.shell_mode_changed.emit(new_cfg.ui_shell_mode)
-        if new_cfg.ui_theme != prev_theme:
-            bus.theme_changed.emit(new_cfg.ui_theme)
         return True
 
     def discard_changes(self) -> None:
+        self._config = load_config(self._config_path)
         self._load_from_config(self._config)
 
     def retranslate_ui(self) -> None:
         self.grp_shell.setTitle(t("settings.center.duckmain.shell_section"))
-        self.lbl_shell_mode.setText(t("settings.center.general.shell_mode"))
-        self.cmb_shell_mode.setItemText(0, t("settings.center.general.shell_mode_classic"))
-        self.cmb_shell_mode.setItemText(1, t("settings.center.general.shell_mode_duckmain"))
-        self.lbl_ui_theme.setText(t("settings.center.general.ui_theme"))
-        self.cmb_ui_theme.setItemText(0, t("settings.center.general.ui_theme_obsidian"))
-        self.cmb_ui_theme.setItemText(1, t("settings.center.general.ui_theme_duckmain"))
 
         self.lbl_home_icon_size.setText(t("settings.center.duckmain.home_icon_size"))
         self.cmb_home_icon_size.setItemText(0, t("settings.center.duckmain.home_icon_size_compact"))
@@ -615,7 +1036,10 @@ class DuckMainSettingsTab(BaseSettingsTab):
         self.cmb_start_view.setItemText(1, t("settings.center.duckmain.start_view_dashboard"))
 
         self.lbl_pinned_apps.setText(t("settings.center.duckmain.pinned_apps"))
-        self.txt_pinned_apps.setPlaceholderText(t("settings.center.duckmain.pinned_apps_placeholder"))
+        for desc in HOME_MODULES:
+            chk = self._pinned_app_checks.get(desc.module_id)
+            if chk is not None:
+                chk.setText(t(desc.sidebar_title_key))
 
         self.grp_windows.setTitle(t("settings.center.duckmain.windows_section"))
         self.chk_auto_hide_inactive.setText(t("settings.center.duckmain.auto_hide_inactive"))
@@ -632,24 +1056,29 @@ class DuckMainSettingsTab(BaseSettingsTab):
         self.txt_wallpaper.setPlaceholderText(t("settings.center.duckmain.wallpaper_placeholder"))
         self.btn_browse_wallpaper.setText(t("settings.center.duckmain.browse_wallpaper"))
         self.btn_reset_wallpaper.setText(t("settings.center.duckmain.reset_wallpaper"))
+        self._update_wallpaper_preview()
 
         self.grp_tracked.setTitle(t("settings.center.general.tracked_apps_title"))
         self.tbl_tracked.setHorizontalHeaderLabels([
             t("settings.center.general.col_name"),
             t("settings.center.general.col_process"),
-            t("settings.center.general.col_tab"),
             t("settings.center.general.col_auto_tile"),
-            t("settings.center.general.col_exe_path"),
-            t("settings.center.general.col_show_on_home"),
             t("settings.center.duckmain.col_pin_to_dock"),
-            t("settings.center.duckmain.col_launch_on_click"),
         ])
         self.btn_add_app.setText(t("settings.center.general.add_app"))
+        self.btn_pick_window.setText(t("settings.center.duckmain.pick_window"))
         self.btn_remove_app.setText(t("settings.center.general.remove_app"))
-        self.btn_browse_exe.setText(t("settings.center.duckmain.browse_exe"))
-        self.btn_browse_icon.setText(t("settings.center.duckmain.browse_icon"))
         self.btn_move_up.setToolTip(t("settings.center.duckmain.move_up"))
         self.btn_move_down.setToolTip(t("settings.center.duckmain.move_down"))
+
+        self.lbl_detail_exe.setText(t("settings.center.general.col_exe_path"))
+        self.btn_browse_exe.setText(t("settings.center.duckmain.browse_exe"))
+        self.lbl_detail_icon.setText(t("settings.center.duckmain.detail_icon"))
+        self.btn_browse_icon.setText(t("settings.center.duckmain.browse_icon"))
+        self.lbl_detail_tab.setText(t("settings.center.general.col_tab"))
+        self.chk_detail_auto_tile.setText(t("settings.center.general.col_auto_tile"))
+        self.chk_detail_show_on_home.setText(t("settings.center.general.col_show_on_home"))
+        self.chk_detail_launch_on_click.setText(t("settings.center.duckmain.col_launch_on_click"))
 
 
 __all__ = ["DuckMainSettingsTab"]

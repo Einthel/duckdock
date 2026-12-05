@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.4] - 2026-12-05
+
+### Added
+
+- **Модернизация вкладки «Общие» Единого центра настроек (`GeneralSettingsTab`, `.md/setting2_fix.md`)**:
+  - **Конфигурация, рантайм и ядро (`core/config_schema.py`, `core/event_bus.py`, `core/dpi.py`, `ui/main_window.py`)**:
+    - В `StealthConfig` добавлено поле `mouse_barrier_enabled: bool = Field(default=True)` с привязкой `MouseBarrier.enable()` / `disable()` при старте и в `MainWindow._on_app_config_updated()`; в `core/config_schema.py` экспортирован `resolve_config_path`.
+    - В `EventBus` добавлен управляющий сигнал `dimmer_preview_requested = Signal(float)`, подключённый к `MainWindow.dimmer.set_dimmer_level(level, animated=True)` с гарантированной отпиской в `_cleanup()`.
+    - В `core/dpi.py` добавлена функция диагностики `get_dpi_awareness_status() -> str`.
+  - **Интерактивная топология мониторов (`modules/settings/widgets/display_topology.py`)**:
+    - Реализован виджет `_DisplayTopologyPreview` для `QGuiApplication.screens()` с поддержкой 1 и 2+ экранов, отрицательных координат, пустого списка экранов, выбором экрана кликом (синхронизация с `cmb_screen_index`) и отпиской от `screenAdded`/`screenRemoved` в `cleanup()`.
+  - **Быстрые пресеты, тест диммера и блок диагностики (`modules/settings/center/general_tab.py`, `styles.py`)**:
+    - Добавлены пресеты Stealth Focus («Игры / IDE (Stealth)» и «Ввод текста») с автоподсветкой `[active="true"]`, бейджи `⟳ Перезапуск` и helper-тексты под Stealth-опциями.
+    - Добавлена кнопка «Тест затемнения (2с)» через `bus.dimmer_preview_requested` с одноразовым `QTimer(2000)` и гарантированным сбросом в `cleanup()`.
+    - Добавлена карточка «Конфигурация и диагностика» (`grp_diagnostics`): версия (`importlib.metadata` → `pyproject.toml` → `"dev"`), статус `DPI V2`, `iGPU / CASO`, активный `QScreen` и `DPR`, путь к `config.json`, кнопка «Открыть папку» и «Сбросить настройки» через `_confirm_reset_defaults()`.
+    - В `locales/ru.json` и `locales/en.json` добавлены RU/EN ключи `settings.center.general.*` со 100% паритетом.
+  - **Тестирование**: актуализированы и расширены `tests/ui/test_general_settings_tab.py`, `tests/ui/test_duckmain_settings_tab.py`, `tests/integration/test_i18n_hot_reload.py`, `tests/integration/test_phase2_prod_integrity.py` и `tests/modules/settings/test_settings_language.py` (**711 passed**, `ruff check .` = 0, `test_i18n_linter.py` = 6/6).
+
+### Changed
+
+- **Двухколоночная приборная панель `GeneralSettingsTab` (`modules/settings/center/general_tab.py`, `duckmain_tab.py`)**:
+  - Верхний ряд `1:1` (`grp_system` + `grp_dimmer`) и средний ряд `1:1` (`grp_display` + `grp_stealth`): редактирование `ui_shell_mode` и `ui_theme` перенесено из `DuckMainSettingsTab` в `GeneralSettingsTab` (без гонок сохранения в `build_config()`).
+  - Слайдеры диммера переведены на процентную шкалу `0%–95%` с шагом в `%` и конвертацией `% <-> float`; к спинбоксам добавлены суффиксы `px` / `мс` (`ms`).
+  - `fallback_geometry` (`X/Y/W/H`) скрыт в сворачиваемый спойлер `btn_fallback_spoiler` рядом с кнопкой `btn_fill_from_screen`, кнопка `btn_test_screen` вынесена в строку `cmb_screen_index`, удалён мёртвый контрол `spn_target_fps` (поле `DisplayConfig.target_fps` сохранено в схеме для обратной совместимости), а `chk_autostart` синхронизирован с `is_windows_autostart_enabled()`.
+
 ## [0.7.3] - 2026-12-04
 
 ### Added

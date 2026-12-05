@@ -197,11 +197,11 @@ HOME_MODULES: Tuple[ModuleDescriptor, ...] = tuple(
 )
 
 SETTINGS_TAB_ORDER: Tuple[str, ...] = (
+    "general",
     "media",
     "telemetry",
     "deck",
     "audio",
-    "general",
     "peripherals",
     "duckmain",
 )

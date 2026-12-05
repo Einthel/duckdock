@@ -115,7 +115,7 @@ def test_i18n_hot_reload_end_to_end(qapp, monkeypatch):
 
         # Вкладка общих настроек
         general_tab.retranslate_ui()
-        assert general_tab.grp_language.title() == t("settings.center.general.general_section")
+        assert general_tab.grp_language.title() == t("settings.center.general.system_section")
 
         # =====================================================================
         # 3. Горячая смена языка обратно: EN -> RU
@@ -132,7 +132,7 @@ def test_i18n_hot_reload_end_to_end(qapp, monkeypatch):
         assert win.page_yt.btn_login.text() == "🔑 Войти"
         assert win.page_showcase.card_dpi_head.text() == "ПАРАМЕТРЫ ДИСПЛЕЯ"
         general_tab.retranslate_ui()
-        assert general_tab.grp_language.title() == t("settings.center.general.general_section")
+        assert general_tab.grp_language.title() == t("settings.center.general.system_section")
 
         # =====================================================================
         # 4. Проверка инварианта Stealth Focus во всех модулях

@@ -90,7 +90,13 @@ class MainWindow(QMainWindow):
         self._connect_signals()
         SettingsCenterManager.register_tab_factory("media", lambda: MediaSettingsTab())
         SettingsCenterManager.register_tab_factory("telemetry", lambda: TelemetrySettingsTab())
-        SettingsCenterManager.register_tab_factory("deck", lambda: DeckSettingsTab())
+        SettingsCenterManager.register_tab_factory(
+            "deck",
+            lambda: DeckSettingsTab(
+                audio_manager=getattr(getattr(self, "page_audio", None), "audio_manager", None),
+                audio_devices_provider=self._deck_audio_devices_provider,
+            ),
+        )
         SettingsCenterManager.register_tab_factory("audio", lambda: AudioSettingsTab())
         SettingsCenterManager.register_tab_factory("peripherals", lambda: PeripheralsSettingsTab())
         SettingsCenterManager.register_tab_factory("duckmain", lambda: DuckMainSettingsTab())
@@ -137,8 +143,11 @@ class MainWindow(QMainWindow):
         self._barrier_timer.timeout.connect(self._on_barrier_tick)
         self._barrier_timer.start()
 
-        # Активация аппаратного барьера мыши
-        self.mouse_barrier.enable()
+        # Активация аппаратного барьера мыши согласно конфигурации
+        if self.config.stealth.mouse_barrier_enabled:
+            self.mouse_barrier.enable()
+        else:
+            self.mouse_barrier.disable()
 
         # 4. Подписка на сигналы изменения состава мониторов
         qapp = QApplication.instance()
@@ -148,6 +157,17 @@ class MainWindow(QMainWindow):
 
         # Применение WS_EX_NOACTIVATE после инициализации WinID
         QTimer.singleShot(100, self._apply_stealth_winapi)
+
+    def _deck_audio_devices_provider(self) -> list[tuple[str, str]]:
+        """Возвращает список (id, name) аудиоустройств вывода без импорта modules.audio в modules.deck."""
+        page = getattr(self, "page_audio", None)
+        mgr = getattr(page, "audio_manager", None) if page is not None else None
+        if mgr is None or not hasattr(mgr, "get_playback_devices"):
+            return []
+        try:
+            return [(getattr(d, "id", ""), getattr(d, "name", "")) for d in mgr.get_playback_devices()]
+        except Exception:
+            return []
 
     def _init_window_flags(self):
         self.setObjectName("duckdock_root")
@@ -305,6 +325,7 @@ class MainWindow(QMainWindow):
     def _connect_signals(self):
         bus.tab_changed.connect(self._on_tab_changed)
         bus.dimmer_toggle_requested.connect(self._on_dimmer_toggle)
+        bus.dimmer_preview_requested.connect(self._on_dimmer_preview)
         bus.input_lock_toggled.connect(self._on_input_lock_toggled)
         bus.language_changed.connect(self._on_language_changed)
         bus.app_config_updated.connect(self._on_app_config_updated)
@@ -415,6 +436,11 @@ class MainWindow(QMainWindow):
             self.dimmer.toggle(self.config.dimmer.night_mode_opacity)
             self.dimmer.raise_()
 
+    def _on_dimmer_preview(self, level: float):
+        if hasattr(self, "dimmer"):
+            self.dimmer.set_dimmer_level(level, animated=True)
+            self.dimmer.raise_()
+
     def _on_input_lock_toggled(self, locked: bool):
         self.focus_guardian.input_lock_mode = locked
 
@@ -432,6 +458,12 @@ class MainWindow(QMainWindow):
         self.focus_guardian.restore_delay_ms = new_cfg.stealth.focus_restore_delay_ms
         self.focus_guardian.cursor_restore_delay_ms = new_cfg.stealth.cursor_restore_delay_ms
         self.focus_guardian.input_lock_mode = new_cfg.stealth.lock_input_mode
+
+        if hasattr(self, "mouse_barrier"):
+            if new_cfg.stealth.mouse_barrier_enabled:
+                self.mouse_barrier.enable()
+            else:
+                self.mouse_barrier.disable()
 
         if hasattr(self, "dimmer"):
             if self.dimmer.opacity > 0.05:
@@ -795,6 +827,10 @@ class MainWindow(QMainWindow):
                 pass
             try:
                 bus.dimmer_toggle_requested.disconnect(self._on_dimmer_toggle)
+            except Exception:
+                pass
+            try:
+                bus.dimmer_preview_requested.disconnect(self._on_dimmer_preview)
             except Exception:
                 pass
             try:

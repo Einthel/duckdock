@@ -8,7 +8,8 @@
       "refresh": "Refresh",
       "reload": "Reload",
       "apply": "Apply",
-      "close": "Close"
+      "close": "Close",
+      "select": "Select"
     },
     "status": {
       "loading": "Loading...",
@@ -841,18 +842,35 @@
         "peripherals": "Wireless Peripherals",
         "duckmain": "DuckMain (Shell & Apps)"
       },
+      "nav_short": {
+        "media": "Media",
+        "telemetry": "Sensors",
+        "deck": "DuckDeck",
+        "audio": "Audio",
+        "general": "General",
+        "peripherals": "Devices",
+        "duckmain": "DuckMain"
+      },
       "actions": {
         "apply": "Apply",
         "reset": "Reset",
-        "unsaved_warning": "You have unsaved changes. Close without saving?",
-        "open_full_settings": "Open Full Settings Center"
+        "unsaved_warning": "You have unsaved changes. Save before closing?",
+        "open_full_settings": "Open Full Settings Center",
+        "export_profile": "Export .zip",
+        "import_profile": "Import .zip"
       },
       "status": {
         "saved": "All changes saved",
         "unsaved": "Unsaved changes"
       },
       "dialogs": {
-        "unsaved_title": "Unsaved Changes"
+        "unsaved_title": "Unsaved Changes",
+        "export_title": "Export Profile",
+        "export_success": "Profile exported successfully.",
+        "export_error": "Failed to export profile.",
+        "import_title": "Import Profile",
+        "import_success": "Profile imported and applied successfully.",
+        "import_error": "Failed to import profile. Please check the archive format."
       },
       "placeholder": {
         "wip_hint": "This section will be connected in the next development stage."
@@ -882,11 +900,47 @@
         "shell_mode_duckmain": "DuckMain Shell",
         "ui_theme": "UI Theme:",
         "ui_theme_obsidian": "Dark Obsidian v2",
-        "ui_theme_duckmain": "DuckMain Style"
+        "ui_theme_duckmain": "DuckMain Style",
+        "dimmer_section": "Screen Dimmer",
+        "fill_from_screen": "Fill from screen",
+        "test_screen": "Test Screen",
+        "screen_test_badge": "DuckDock Target Screen",
+        "system_section": "System & Appearance",
+        "target_display_section": "Target Display",
+        "stealth_section": "Stealth Focus & Input Protection",
+        "fallback_spoiler": "Advanced (Fallback Geometry)",
+        "mouse_barrier": "Mouse Barrier (ClipCursor)",
+        "mouse_barrier_hint": "Keeps the mouse cursor on the primary screen (hold Alt to cross)",
+        "stealth_focus_hint": "Prevents DuckDock from stealing focus from games and IDEs (WS_EX_NOACTIVATE)",
+        "anti_warp_hint": "Restores the system cursor to the primary screen after touching the panel",
+        "lock_input_hint": "Temporarily disables Stealth Focus to allow typing into panel inputs",
+        "restart_badge": "⟳ Restart",
+        "preset_label": "Quick presets:",
+        "preset_stealth": "Games / IDE (Stealth)",
+        "preset_typing": "Text Input",
+        "test_dimmer": "Test Dimmer (2s)",
+        "test_dimmer_running": "Testing...",
+        "diagnostics_section": "Configuration & Diagnostics",
+        "diag_version": "Version:",
+        "diag_dpi": "DPI Awareness:",
+        "diag_igpu": "iGPU / CASO:",
+        "diag_igpu_active": "Active (iGPU flags set)",
+        "diag_igpu_unset": "Not set (default profile)",
+        "diag_screen": "Active Screen:",
+        "diag_screen_unavailable": "Screen not detected",
+        "diag_config_path": "Config File:",
+        "open_config_folder": "Open Folder",
+        "reset_defaults": "Reset Defaults",
+        "reset_confirm_title": "Reset Settings",
+        "reset_confirm_body": "Reset all general settings to default values? Unsaved changes will be replaced.",
+        "topology_empty": "No screens detected",
+        "topology_primary": "Primary",
+        "topology_target": "DuckDock"
       },
       "audio": {
         "output_section": "Output Devices (eRender)",
         "default_output": "Default Output:",
+        "refresh_devices": "Refresh devices",
         "col_device": "Device",
         "col_quick_toggle": "Quick Toggle",
         "col_hidden": "Hidden",
@@ -896,7 +950,11 @@
         "mic_mute": "Mute Mic",
         "mic_unmute": "Unmute Mic",
         "filter_section": "Mixer Process Filter",
-        "process_placeholder": "Process name (e.g. Discord.exe)"
+        "process_placeholder": "Process name (e.g. Discord.exe)",
+        "add_from_session": "Add from session",
+        "no_active_sessions": "No active audio sessions",
+        "test_panel_sound": "Test",
+        "panel_sound_editor_todo": "Edit & upload UI click sounds (coming soon)"
       },
       "media": {
         "oauth_dialog_title": "Media Service Sign-In",
@@ -928,6 +986,8 @@
         "cookies_cleared": "Cookies cleared",
         "grp_browser": "Browser Settings (7\" Display)",
         "default_url": "Default URL:",
+        "select_service_url": "Select from services...",
+        "invalid_url": "Invalid URL '{url}'. Please use http:// or https://.",
         "user_agent": "User-Agent Mode:",
         "zoom_factor": "Page Zoom:",
         "adblock_enabled": "Enable Ad Blocker (AdBlockInterceptor)",
@@ -938,6 +998,8 @@
         "col_enabled": "Enabled",
         "add_service": "+ Add Service",
         "remove_service": "Remove Selected",
+        "move_up": "↑ Move Up",
+        "move_down": "↓ Move Down",
         "grp_yandex_music": "Yandex Music Integration (Desktop SMTC)",
         "yandex_token_label": "New OAuth Token:",
         "yandex_token_placeholder": "Paste a new token to save or replace",
@@ -962,7 +1024,16 @@
         "col_crit": "Crit Temp",
         "col_accent": "Accent (HEX)",
         "move_up": "↑ Move Up",
-        "move_down": "↓ Move Down"
+        "move_down": "↓ Move Down",
+        "card_cpu": "Processor (CPU)",
+        "card_gpu": "Graphics (GPU)",
+        "card_ram": "Memory (RAM)",
+        "card_network": "Network",
+        "card_nvme": "Storage (NVMe)",
+        "card_chassis": "Chassis & Fans",
+        "color_default": "Default",
+        "pick_color": "Select accent color",
+        "invalid_temp_range": "For card '{card}', warning threshold must be less than critical threshold."
       },
       "duckmain": {
         "shell_section": "Shell & Left Dock",
@@ -995,7 +1066,16 @@
         "home_icon_size": "Home Icon Size:",
         "home_icon_size_compact": "Compact (96 px / 52 px)",
         "home_icon_size_medium": "Medium (96 px / 68 px)",
-        "home_icon_size_large": "Large (124 px / 84 px)"
+        "home_icon_size_large": "Large (124 px / 84 px)",
+        "pick_window": "Pick from Running Windows…",
+        "pick_window_title": "Select Running Window",
+        "pick_window_hint": "Select a running application to add to TrackedApps:",
+        "no_running_windows": "No suitable running windows found.",
+        "no_wallpaper_preview": "No wallpaper",
+        "detail_icon": "Icon"
+      },
+      "search": {
+        "placeholder": "Search settings…"
       }
     }
   },
@@ -1080,9 +1160,12 @@
       "low_threshold": "Low battery alert threshold (%):",
       "alert_sound": "Play sound on low battery",
       "col_device": "Device",
+      "col_battery": "Battery",
+      "col_connection": "Type",
       "col_alias": "Alias",
       "col_category": "Category",
       "col_hide": "Hide",
+      "status_offline": "Offline",
       "no_devices": "No devices detected yet. Click Refresh."
     }
   },

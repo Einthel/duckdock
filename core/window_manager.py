@@ -2,7 +2,9 @@
 Менеджер окон для бесшовного тайлинга сторонних приложений (happ, AIDA64) в рабочую область.
 Включает фоновый ProcessWatcher для автоматического обнаружения, снятия рамок и тайлинга.
 """
+import os
 import sys
+from dataclasses import dataclass
 from typing import Optional, Tuple, List, Dict
 import psutil
 
@@ -15,6 +17,16 @@ try:
     HAS_WIN32 = True
 except ImportError:
     HAS_WIN32 = False
+
+
+@dataclass(frozen=True)
+class VisibleWindowInfo:
+    """Информация о видимом пользовательском окне Windows."""
+
+    hwnd: int
+    title: str
+    process_name: str
+    exe_path: Optional[str] = None
 
 
 class WindowManager:
@@ -193,6 +205,75 @@ class WindowManager:
             return True
         except Exception:
             return False
+
+    def list_visible_windows(self) -> List[VisibleWindowInfo]:
+        """Перечислить видимые пользовательские окна (HWND, title, process_name, exe_path)."""
+        if not HAS_WIN32:
+            return []
+
+        current_pid = os.getpid()
+        proc_cache: Dict[int, Tuple[str, Optional[str]]] = {}
+        results: List[VisibleWindowInfo] = []
+
+        def _resolve_proc(pid: int) -> Tuple[str, Optional[str]]:
+            if pid in proc_cache:
+                return proc_cache[pid]
+            proc_name = ""
+            exe_path: Optional[str] = None
+            try:
+                proc = psutil.Process(pid)
+                proc_name = proc.name() or ""
+                try:
+                    exe_path = proc.exe() or None
+                except (psutil.AccessDenied, psutil.NoSuchProcess, psutil.ZombieProcess):
+                    exe_path = None
+            except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
+                pass
+            proc_cache[pid] = (proc_name, exe_path)
+            return proc_name, exe_path
+
+        def _enum_cb(hwnd: int, _lparam: object) -> bool:
+            try:
+                if not win32gui.IsWindowVisible(hwnd):
+                    return True
+                title = (win32gui.GetWindowText(hwnd) or "").strip()
+                if not title:
+                    return True
+                if win32gui.GetWindow(hwnd, win32con.GW_OWNER):
+                    return True
+                ex_style = win32gui.GetWindowLong(hwnd, win32con.GWL_EXSTYLE)
+                if ex_style & win32con.WS_EX_TOOLWINDOW:
+                    return True
+                rect = win32gui.GetWindowRect(hwnd)
+                if (rect[2] - rect[0]) <= 80 or (rect[3] - rect[1]) <= 80:
+                    return True
+
+                _, pid = win32process.GetWindowThreadProcessId(hwnd)
+                if not pid or pid == current_pid:
+                    return True
+
+                proc_name, exe_path = _resolve_proc(pid)
+                if not proc_name:
+                    return True
+                results.append(
+                    VisibleWindowInfo(
+                        hwnd=hwnd,
+                        title=title,
+                        process_name=proc_name,
+                        exe_path=exe_path,
+                    )
+                )
+            except Exception:
+                pass
+            return True
+
+        try:
+            win32gui.EnumWindows(_enum_cb, None)
+        except Exception:
+            return []
+
+        results.sort(key=lambda item: (item.process_name.lower(), item.title.lower()))
+        return results
 
 
 class ProcessWatcher(QObject):

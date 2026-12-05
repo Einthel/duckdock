@@ -126,10 +126,10 @@ def test_prod_branch_no_lost_update_across_all_tabs(qapp, monkeypatch, tmp_path:
         telemetry_tab.spn_interval.setValue(2000)
         assert telemetry_tab.apply_changes() is True
 
-        general_tab.spn_default_opacity.setValue(0.65)
-        general_tab.sld_panel_sound_volume.setValue(55)
+        general_tab.sld_default_opacity.setValue(65)
         assert general_tab.apply_changes() is True
 
+        audio_tab.sld_panel_sound_volume.setValue(55)
         audio_tab.lst_hidden_processes.addItem("discord.exe")
         assert audio_tab.apply_changes() is True
 
@@ -165,7 +165,7 @@ def test_settings_center_apply_all_preserves_all_sections(qapp, monkeypatch, tmp
     try:
         win._tabs[0].sld_zoom.setValue(110)
         win._tabs[1].spn_interval.setValue(1500)
-        win._tabs[4].spn_night_opacity.setValue(0.85)
+        win._tabs[4].sld_night_opacity.setValue(85)
         win._tabs[5].spin_poll_interval.setValue(90)
 
         assert win.apply_all() is True

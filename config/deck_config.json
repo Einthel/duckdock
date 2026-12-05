@@ -335,6 +335,114 @@
           "toggle_action": null,
           "status_source": null,
           "sound_override": null
+        },
+        {
+          "id": "btn_slot_1",
+          "slot_index": 1,
+          "name": "Громкость приложения (+5%)",
+          "title": "Громкость приложения (+5%)",
+          "category": "system",
+          "icon": "🔊+",
+          "icon_path": null,
+          "icon_size": 48,
+          "font_size": 11,
+          "font_color": "#d4d4d8",
+          "text_alignment": "bottom",
+          "hide_title": false,
+          "color_accent": "#10b981",
+          "background_color": "#161b26",
+          "action": {
+            "action_type": "audio",
+            "params": {
+              "target": "master",
+              "command": "volume_up",
+              "step_percent": 5,
+              "mode": "toggle"
+            }
+          },
+          "toggle_action": null,
+          "status_source": null,
+          "sound_override": null
+        },
+        {
+          "id": "btn_slot_5",
+          "slot_index": 5,
+          "name": "Предыдущая страница",
+          "title": "Предыдущая страница",
+          "category": "navigation",
+          "icon": "◀",
+          "icon_path": null,
+          "icon_size": 48,
+          "font_size": 11,
+          "font_color": "#d4d4d8",
+          "text_alignment": "bottom",
+          "hide_title": false,
+          "color_accent": "#71717a",
+          "background_color": "#161b26",
+          "action": {
+            "action_type": "deck_nav",
+            "params": {
+              "target": "prev_page",
+              "page_id": null
+            }
+          },
+          "toggle_action": null,
+          "status_source": null,
+          "sound_override": null
+        },
+        {
+          "id": "btn_slot_6",
+          "slot_index": 6,
+          "name": "Громкость приложения (-5%)",
+          "title": "Громкость приложения (-5%)",
+          "category": "system",
+          "icon": "🔉-",
+          "icon_path": null,
+          "icon_size": 48,
+          "font_size": 11,
+          "font_color": "#d4d4d8",
+          "text_alignment": "bottom",
+          "hide_title": false,
+          "color_accent": "#10b981",
+          "background_color": "#161b26",
+          "action": {
+            "action_type": "audio",
+            "params": {
+              "target": "master",
+              "command": "volume_down",
+              "step_percent": 5,
+              "mode": "toggle"
+            }
+          },
+          "toggle_action": null,
+          "status_source": null,
+          "sound_override": null
+        },
+        {
+          "id": "btn_slot_9",
+          "slot_index": 9,
+          "name": "Следующая страница",
+          "title": "Следующая страница",
+          "category": "navigation",
+          "icon": "▶",
+          "icon_path": null,
+          "icon_size": 48,
+          "font_size": 11,
+          "font_color": "#d4d4d8",
+          "text_alignment": "bottom",
+          "hide_title": false,
+          "color_accent": "#71717a",
+          "background_color": "#161b26",
+          "action": {
+            "action_type": "deck_nav",
+            "params": {
+              "target": "next_page",
+              "page_id": null
+            }
+          },
+          "toggle_action": null,
+          "status_source": null,
+          "sound_override": null
         }
       ]
     }

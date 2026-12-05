@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Optional, Union
+from typing import Any, Callable, Optional, Union
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QKeySequence, QShortcut, QUndoStack
@@ -79,6 +79,7 @@ class DeckEditorWidget(QSplitter):
         audio_manager: Optional[Any] = None,
         audio_devices: Optional[list[tuple[str, str]]] = None,
         custom_library_path: Optional[str] = None,
+        audio_devices_provider: Optional[Callable[[], list[tuple[str, str]]]] = None,
     ) -> None:
         super().__init__(Qt.Horizontal, parent)
         self.setObjectName("editorCentralWidget")
@@ -87,18 +88,12 @@ class DeckEditorWidget(QSplitter):
         self.config_path: str = config_path if config_path else "config/deck_config.json"
         self.custom_library: CustomLibraryStorage = CustomLibraryStorage(custom_library_path)
         self._audio_manager: Optional[Any] = audio_manager
-        if audio_devices is not None:
-            self._audio_devices: list[tuple[str, str]] = list(audio_devices)
-        elif audio_manager is not None and hasattr(audio_manager, "list_playback_devices"):
-            try:
-                self._audio_devices = [
-                    (getattr(d, "id", ""), getattr(d, "name", ""))
-                    for d in audio_manager.list_playback_devices()
-                ]
-            except Exception:
-                self._audio_devices = []
-        else:
-            self._audio_devices = []
+        self._audio_devices_provider = audio_devices_provider
+        self._audio_devices: list[tuple[str, str]] = self._resolve_audio_devices(
+            audio_devices=audio_devices,
+            audio_manager=audio_manager,
+            audio_devices_provider=audio_devices_provider,
+        )
         self.active_page_id: str | int = "default"
         self._button_slots: dict[int, ButtonSlotDTO] = {
             i: ButtonSlotDTO(slot_index=i) for i in range(10)
@@ -149,6 +144,33 @@ class DeckEditorWidget(QSplitter):
         bus.language_changed.connect(self._handle_language_changed)
         bus.deck_page_changed.connect(self._on_bus_deck_page_changed)
         self.load_configuration()
+
+    @staticmethod
+    def _resolve_audio_devices(
+        audio_devices: Optional[list[tuple[str, str]]] = None,
+        audio_manager: Optional[Any] = None,
+        audio_devices_provider: Optional[Callable[[], list[tuple[str, str]]]] = None,
+    ) -> list[tuple[str, str]]:
+        if audio_devices is not None:
+            return list(audio_devices)
+        if audio_devices_provider is not None:
+            try:
+                return list(audio_devices_provider() or [])
+            except Exception:
+                return []
+        if audio_manager is not None:
+            getter = getattr(audio_manager, "get_playback_devices", None) or getattr(
+                audio_manager, "list_playback_devices", None
+            )
+            if callable(getter):
+                try:
+                    return [
+                        (getattr(d, "id", ""), getattr(d, "name", ""))
+                        for d in getter()
+                    ]
+                except Exception:
+                    return []
+        return []
 
     def _init_ui(self) -> None:
         """Инициализация компоновки виджета, контейнеров и слотов-плейсхолдеров."""

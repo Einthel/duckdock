@@ -25,6 +25,7 @@ class EventBus(QObject):
     # Управление яркостью (Dimmer)
     dimmer_opacity_changed = Signal(float)  # 0.0 - 0.95
     dimmer_toggle_requested = Signal()
+    dimmer_preview_requested = Signal(float)  # временный предпросмотр яркости (0.0 - 0.95)
 
     # Режим ввода текста / Stealth Focus
     input_lock_toggled = Signal(bool)  # True = lock input (disable stealth), False = stealth on

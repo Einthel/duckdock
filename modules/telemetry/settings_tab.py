@@ -8,13 +8,16 @@ from pathlib import Path
 from typing import List, Optional
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QIcon, QPixmap
 from PySide6.QtWidgets import (
+    QColorDialog,
     QComboBox,
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QMessageBox,
     QPushButton,
     QScrollArea,
     QSpinBox,
@@ -116,7 +119,8 @@ class TelemetrySettingsTab(BaseSettingsTab):
         self.tbl_cards.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeToContents)
         self.tbl_cards.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeToContents)
         self.tbl_cards.horizontalHeader().setSectionResizeMode(4, QHeaderView.ResizeToContents)
-        self.tbl_cards.setMinimumHeight(200)
+        self.tbl_cards.verticalHeader().setDefaultSectionSize(38)
+        self.tbl_cards.setMinimumHeight(230)
         self.tbl_cards.itemChanged.connect(self._on_card_item_changed)
         cards_vbox.addWidget(self.tbl_cards)
 
@@ -159,26 +163,140 @@ class TelemetrySettingsTab(BaseSettingsTab):
             self._is_loading = False
         self._set_dirty(False)
 
+    @staticmethod
+    def _localized_card_name(card_id: str) -> str:
+        known_keys = {
+            "cpu": "settings.center.telemetry.card_cpu",
+            "gpu": "settings.center.telemetry.card_gpu",
+            "ram": "settings.center.telemetry.card_ram",
+            "network": "settings.center.telemetry.card_network",
+            "nvme": "settings.center.telemetry.card_nvme",
+            "chassis": "settings.center.telemetry.card_chassis",
+        }
+        key = known_keys.get(card_id)
+        return t(key) if key else card_id
+
+    @staticmethod
+    def _make_color_icon(color_hex: Optional[str]) -> QIcon:
+        if not color_hex:
+            return QIcon()
+        color = QColor(color_hex)
+        if not color.isValid():
+            return QIcon()
+        pm = QPixmap(14, 14)
+        pm.fill(color)
+        return QIcon(pm)
+
+    def _create_temp_spinbox(self, value: Optional[int]) -> QSpinBox:
+        spn = QSpinBox(self.tbl_cards)
+        spn.setRange(0, 250)
+        spn.setSpecialValueText("—")
+        spn.setSuffix("°")
+        spn.setMinimumWidth(78)
+        spn.setValue(int(value) if value is not None and value > 0 else 0)
+        spn.valueChanged.connect(self._mark_dirty)
+        disable_wheel_on_inputs(spn)
+        return spn
+
+    def _create_color_cell(self, color_hex: Optional[str]) -> QWidget:
+        wrapper = QWidget(self.tbl_cards)
+        hbox = QHBoxLayout(wrapper)
+        hbox.setContentsMargins(4, 2, 4, 2)
+        hbox.setSpacing(4)
+
+        btn_pick = QPushButton(wrapper)
+        btn_pick.setProperty("class", "center-action-btn")
+        btn_pick.setCursor(Qt.PointingHandCursor)
+        btn_pick.setMinimumWidth(96)
+
+        btn_reset = QPushButton("✕", wrapper)
+        btn_reset.setProperty("class", "center-icon-btn")
+        btn_reset.setCursor(Qt.PointingHandCursor)
+        btn_reset.setFixedWidth(26)
+
+        wrapper._color_value = color_hex if color_hex else None
+        wrapper._btn_pick = btn_pick
+        wrapper._btn_reset = btn_reset
+
+        def _sync_btn() -> None:
+            val = wrapper._color_value
+            if val:
+                btn_pick.setText(val)
+                btn_pick.setIcon(self._make_color_icon(val))
+                btn_reset.setEnabled(True)
+            else:
+                btn_pick.setText(t("settings.center.telemetry.color_default"))
+                btn_pick.setIcon(QIcon())
+                btn_reset.setEnabled(False)
+
+        def _on_pick() -> None:
+            initial = QColor(wrapper._color_value) if wrapper._color_value else QColor("#3B82F6")
+            chosen = QColorDialog.getColor(initial, self, t("settings.center.telemetry.pick_color"))
+            if chosen.isValid():
+                wrapper._color_value = chosen.name().upper()
+                _sync_btn()
+                self._mark_dirty()
+
+        def _on_reset() -> None:
+            if wrapper._color_value is not None:
+                wrapper._color_value = None
+                _sync_btn()
+                self._mark_dirty()
+
+        wrapper._sync_btn = _sync_btn
+        btn_pick.clicked.connect(_on_pick)
+        btn_reset.clicked.connect(_on_reset)
+        _sync_btn()
+
+        hbox.addWidget(btn_pick, 1)
+        hbox.addWidget(btn_reset)
+        return wrapper
+
     def _append_card_row(self, card: TelemetryCardConfig) -> None:
         row = self.tbl_cards.rowCount()
         self.tbl_cards.insertRow(row)
+        self._populate_card_row(row, card)
 
-        id_item = QTableWidgetItem(card.id)
+    def _populate_card_row(self, row: int, card: TelemetryCardConfig) -> None:
+        id_item = QTableWidgetItem(self._localized_card_name(card.id))
         id_item.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
+        id_item.setData(Qt.UserRole, card.id)
 
         vis_item = QTableWidgetItem()
         vis_item.setFlags(Qt.ItemIsUserCheckable | Qt.ItemIsEnabled | Qt.ItemIsSelectable)
         vis_item.setCheckState(Qt.Checked if card.visible else Qt.Unchecked)
 
-        warn_item = QTableWidgetItem("" if card.warn_temp is None else str(card.warn_temp))
-        crit_item = QTableWidgetItem("" if card.crit_temp is None else str(card.crit_temp))
-        accent_item = QTableWidgetItem(card.accent_color or "")
-
         self.tbl_cards.setItem(row, 0, id_item)
         self.tbl_cards.setItem(row, 1, vis_item)
-        self.tbl_cards.setItem(row, 2, warn_item)
-        self.tbl_cards.setItem(row, 3, crit_item)
-        self.tbl_cards.setItem(row, 4, accent_item)
+        self.tbl_cards.setCellWidget(row, 2, self._create_temp_spinbox(card.warn_temp))
+        self.tbl_cards.setCellWidget(row, 3, self._create_temp_spinbox(card.crit_temp))
+        self.tbl_cards.setCellWidget(row, 4, self._create_color_cell(card.accent_color))
+
+    def _read_card_from_row(self, row: int) -> TelemetryCardConfig:
+        id_item = self.tbl_cards.item(row, 0)
+        card_id = str(id_item.data(Qt.UserRole) or id_item.text()).strip() if id_item else ""
+        vis_item = self.tbl_cards.item(row, 1)
+        visible = vis_item.checkState() == Qt.Checked if vis_item else True
+
+        spn_warn = self.tbl_cards.cellWidget(row, 2)
+        warn_val = spn_warn.value() if isinstance(spn_warn, QSpinBox) else 0
+        warn_temp = warn_val if warn_val > 0 else None
+
+        spn_crit = self.tbl_cards.cellWidget(row, 3)
+        crit_val = spn_crit.value() if isinstance(spn_crit, QSpinBox) else 0
+        crit_temp = crit_val if crit_val > 0 else None
+
+        color_widget = self.tbl_cards.cellWidget(row, 4)
+        accent = getattr(color_widget, "_color_value", None) if color_widget is not None else None
+
+        return TelemetryCardConfig(
+            id=card_id,
+            visible=visible,
+            order=row,
+            warn_temp=warn_temp,
+            crit_temp=crit_temp,
+            accent_color=accent,
+        )
 
     def _move_selected_row(self, delta: int) -> None:
         row = self.tbl_cards.currentRow()
@@ -188,57 +306,17 @@ class TelemetrySettingsTab(BaseSettingsTab):
 
         self._is_loading = True
         try:
-            row_data = []
-            for col in range(self.tbl_cards.columnCount()):
-                item = self.tbl_cards.item(row, col)
-                row_data.append((item.text() if item else "", item.checkState() if item else Qt.Unchecked))
-            target_data = []
-            for col in range(self.tbl_cards.columnCount()):
-                item = self.tbl_cards.item(target, col)
-                target_data.append((item.text() if item else "", item.checkState() if item else Qt.Unchecked))
-
-            for col in range(self.tbl_cards.columnCount()):
-                self.tbl_cards.item(row, col).setText(target_data[col][0])
-                self.tbl_cards.item(target, col).setText(row_data[col][0])
-                if col == 1:
-                    self.tbl_cards.item(row, col).setCheckState(target_data[col][1])
-                    self.tbl_cards.item(target, col).setCheckState(row_data[col][1])
-
+            card_a = self._read_card_from_row(row)
+            card_b = self._read_card_from_row(target)
+            self._populate_card_row(row, card_b)
+            self._populate_card_row(target, card_a)
             self.tbl_cards.setCurrentCell(target, 0)
         finally:
             self._is_loading = False
         self._mark_dirty()
 
-    @staticmethod
-    def _parse_optional_int(raw: str) -> Optional[int]:
-        text = raw.strip()
-        if not text:
-            return None
-        try:
-            return int(text)
-        except ValueError:
-            return None
-
     def _collect_cards(self) -> List[TelemetryCardConfig]:
-        cards: List[TelemetryCardConfig] = []
-        for row in range(self.tbl_cards.rowCount()):
-            card_id = self.tbl_cards.item(row, 0).text().strip()
-            vis_item = self.tbl_cards.item(row, 1)
-            visible = vis_item.checkState() == Qt.Checked if vis_item else True
-            warn_temp = self._parse_optional_int(self.tbl_cards.item(row, 2).text())
-            crit_temp = self._parse_optional_int(self.tbl_cards.item(row, 3).text())
-            accent = self.tbl_cards.item(row, 4).text().strip() or None
-            cards.append(
-                TelemetryCardConfig(
-                    id=card_id,
-                    visible=visible,
-                    order=row,
-                    warn_temp=warn_temp,
-                    crit_temp=crit_temp,
-                    accent_color=accent,
-                )
-            )
-        return cards
+        return [self._read_card_from_row(row) for row in range(self.tbl_cards.rowCount())]
 
     def _on_card_item_changed(self, _item: QTableWidgetItem) -> None:
         self._mark_dirty()
@@ -256,6 +334,20 @@ class TelemetrySettingsTab(BaseSettingsTab):
         return self._dirty
 
     def apply_changes(self) -> bool:
+        cards = self._collect_cards()
+        for card in cards:
+            if (
+                card.warn_temp is not None
+                and card.crit_temp is not None
+                and card.warn_temp >= card.crit_temp
+            ):
+                QMessageBox.warning(
+                    self,
+                    t("settings.center.telemetry.grp_cards"),
+                    t("settings.center.telemetry.invalid_temp_range", card=self._localized_card_name(card.id)),
+                )
+                return False
+
         cfg = load_config(self._config_path)
         preset = str(self.cmb_preset.currentData() or "noc_2_4")
         temp_unit = str(self.cmb_temp_unit.currentData() or "C")
@@ -266,7 +358,7 @@ class TelemetrySettingsTab(BaseSettingsTab):
             poll_interval_ms=self.spn_interval.value(),
             temp_unit="F" if temp_unit == "F" else "C",
             source_priority="aida64" if source_priority == "aida64" else "lhm",
-            cards=self._collect_cards() or cfg.telemetry.cards,
+            cards=cards or cfg.telemetry.cards,
         )
         if not save_config(cfg, self._config_path):
             return False
@@ -300,6 +392,15 @@ class TelemetrySettingsTab(BaseSettingsTab):
         ])
         self.btn_move_up.setText(t("settings.center.telemetry.move_up"))
         self.btn_move_down.setText(t("settings.center.telemetry.move_down"))
+
+        for row in range(self.tbl_cards.rowCount()):
+            id_item = self.tbl_cards.item(row, 0)
+            if id_item is not None:
+                card_id = str(id_item.data(Qt.UserRole) or id_item.text())
+                id_item.setText(self._localized_card_name(card_id))
+            color_widget = self.tbl_cards.cellWidget(row, 4)
+            if color_widget is not None and hasattr(color_widget, "_sync_btn"):
+                color_widget._sync_btn()
 
 
 __all__ = ["TelemetrySettingsTab"]

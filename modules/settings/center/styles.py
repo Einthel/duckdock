@@ -8,9 +8,14 @@ from typing import Any
 from core.theme import (
     BORDER_FOCUS_BASE,
     BORDER_FOCUS_NEON,
+    BORDER_HOVER,
     BORDER_SURFACE_1,
     BORDER_SURFACE_2,
+    FONT_FAMILY_MONO,
     FONT_FAMILY_UI,
+    STATUS_DANGER,
+    STATUS_DANGER_DARK,
+    STATUS_WARNING_ALT,
     SURFACE_0_CANVAS,
     SURFACE_1_PANEL,
     SURFACE_2_CARD,
@@ -22,8 +27,8 @@ from core.theme import (
 from core.window_theme import apply_immersive_dark_titlebar
 
 WINDOW_DEFAULT_SIZE = (1120, 800)
-WINDOW_MIN_SIZE = WINDOW_DEFAULT_SIZE
-NAV_WIDTH = 80
+WINDOW_MIN_SIZE = (1040, 720)
+NAV_WIDTH = 96
 
 SETTINGS_CENTER_QSS = f"""
 QMainWindow#settings_center_window,
@@ -38,20 +43,31 @@ QFrame#settings_center_nav {{
     border-right: 1px solid {BORDER_SURFACE_1};
 }}
 
-QLabel#settings_center_nav_title {{
-    color: {TEXT_PRIMARY_HIGH};
-    font-size: 15px;
-    font-weight: 700;
-    padding: 8px 6px 12px 6px;
-}}
-
 QPushButton.center-nav-btn {{
     background-color: #1a1e28;
     color: #8b9bb4;
     border: 1px solid #282f40;
     border-radius: 12px;
-    font-size: 20px;
+    padding: 0px;
+}}
+
+QLabel#settings_nav_icon {{
+    color: #8b9bb4;
+    font-size: 18px;
     font-weight: bold;
+    background: transparent;
+}}
+
+QLabel#settings_nav_label {{
+    color: #8b9bb4;
+    font-size: 10px;
+    font-weight: 600;
+    background: transparent;
+}}
+
+QLabel#settings_nav_dirty_dot {{
+    background-color: #fbbf24;
+    border-radius: 4px;
 }}
 
 QPushButton.center-nav-btn:hover {{
@@ -60,16 +76,30 @@ QPushButton.center-nav-btn:hover {{
     border-color: #3b82f6;
 }}
 
+QPushButton.center-nav-btn:hover QLabel#settings_nav_icon,
+QPushButton.center-nav-btn:hover QLabel#settings_nav_label {{
+    color: {TEXT_PRIMARY_HIGH};
+}}
+
 QPushButton.center-nav-btn:pressed {{
     background-color: #1e3a8a;
     color: #ffffff;
     border-color: #3b82f6;
 }}
 
+QPushButton.center-nav-btn[dirty="true"] {{
+    border-color: #fbbf24;
+}}
+
 QPushButton.center-nav-btn[active="true"] {{
     background-color: #2563eb;
     color: #ffffff;
     border-color: #60a5fa;
+}}
+
+QPushButton.center-nav-btn[active="true"] QLabel#settings_nav_icon,
+QPushButton.center-nav-btn[active="true"] QLabel#settings_nav_label {{
+    color: #ffffff;
 }}
 
 QStackedWidget#settings_center_stack {{
@@ -81,6 +111,47 @@ QFrame#settings_center_footer {{
     border-top: 1px solid {BORDER_SURFACE_1};
 }}
 
+QFrame#settings_center_topbar {{
+    background-color: {SURFACE_1_PANEL};
+    border-bottom: 1px solid {BORDER_SURFACE_1};
+}}
+
+QLineEdit#settings_center_search {{
+    background-color: {SURFACE_0_CANVAS};
+    border: 1px solid {BORDER_SURFACE_2};
+    border-radius: 8px;
+    padding: 5px 12px;
+    color: {TEXT_PRIMARY_HIGH};
+    font-size: 13px;
+}}
+
+QLineEdit#settings_center_search:focus {{
+    border: 1.5px solid {BORDER_FOCUS_NEON};
+}}
+
+QPushButton.center-nav-btn[search_match="true"] {{
+    border-color: {BORDER_FOCUS_NEON};
+}}
+
+QGroupBox[search_match="true"] {{
+    border: 1.5px solid {BORDER_FOCUS_NEON};
+}}
+
+QFrame#duckmain_tracked_details_card {{
+    background-color: {SURFACE_2_CARD};
+    border: 1px solid {BORDER_SURFACE_2};
+    border-radius: 10px;
+}}
+
+QLabel#duckmain_wallpaper_preview,
+QLabel#duckmain_app_icon_preview {{
+    background-color: {SURFACE_0_CANVAS};
+    border: 1px solid {BORDER_SURFACE_1};
+    border-radius: 8px;
+    color: {TEXT_MUTED_SUBTLE};
+    font-size: 11px;
+}}
+
 QLabel#settings_center_dirty_label {{
     color: {TEXT_SECONDARY_MED};
     font-size: 12px;
@@ -89,6 +160,15 @@ QLabel#settings_center_dirty_label {{
 
 QLabel#settings_center_dirty_label[dirty="true"] {{
     color: #fbbf24;
+}}
+
+QLabel#settings_status_label[state="ok"] {{
+    color: #4ade80;
+    font-weight: bold;
+}}
+
+QLabel#settings_status_label[state="muted"] {{
+    color: {TEXT_SECONDARY_MED};
 }}
 
 QPushButton.center-action-btn {{
@@ -121,6 +201,24 @@ QPushButton.center-action-btn:disabled {{
     background-color: {SURFACE_1_PANEL};
     color: {TEXT_MUTED_SUBTLE};
     border-color: {BORDER_SURFACE_1};
+}}
+
+QPushButton.center-icon-btn {{
+    background-color: {SURFACE_2_CARD};
+    color: {TEXT_PRIMARY_HIGH};
+    border: 1px solid {BORDER_SURFACE_2};
+    border-radius: 8px;
+    padding: 0px;
+    font-size: 16px;
+    min-width: 36px;
+    max-width: 36px;
+    min-height: 34px;
+    max-height: 34px;
+}}
+
+QPushButton.center-icon-btn:hover {{
+    background-color: {SURFACE_3_HOVER};
+    border-color: {BORDER_FOCUS_NEON};
 }}
 
 QFrame#settings_placeholder_card {{
@@ -431,6 +529,105 @@ QTableCornerButton::section {{
     background-color: {SURFACE_2_CARD};
     border: none;
     border-bottom: 1px solid {BORDER_SURFACE_1};
+}}
+
+/* ==========================================================================
+ * Компоненты вкладки GeneralSettingsTab (Вариант A)
+ * ========================================================================== */
+QToolButton.center-spoiler-btn {{
+    background-color: {SURFACE_0_CANVAS};
+    color: {TEXT_SECONDARY_MED};
+    border: 1px solid {BORDER_SURFACE_1};
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: left;
+}}
+
+QToolButton.center-spoiler-btn:hover {{
+    background-color: {SURFACE_2_CARD};
+    color: {TEXT_PRIMARY_HIGH};
+    border-color: {BORDER_HOVER};
+}}
+
+QToolButton.center-spoiler-btn:checked {{
+    color: {BORDER_FOCUS_NEON};
+    border-color: {BORDER_FOCUS_BASE};
+}}
+
+QFrame.center-spoiler-body {{
+    background-color: {SURFACE_0_CANVAS};
+    border: 1px solid {BORDER_SURFACE_1};
+    border-radius: 8px;
+}}
+
+QLabel.center-helper-text {{
+    color: {TEXT_MUTED_SUBTLE};
+    font-size: 11px;
+    font-weight: 400;
+    background: transparent;
+    padding-left: 24px;
+}}
+
+QLabel.center-restart-badge {{
+    color: {STATUS_WARNING_ALT};
+    background-color: {SURFACE_2_CARD};
+    border: 1px solid {STATUS_WARNING_ALT};
+    border-radius: 6px;
+    padding: 1px 7px;
+    font-size: 11px;
+    font-weight: 600;
+}}
+
+QPushButton.center-preset-btn {{
+    background-color: {SURFACE_2_CARD};
+    color: {TEXT_SECONDARY_MED};
+    border: 1px solid {BORDER_SURFACE_2};
+    border-radius: 8px;
+    padding: 4px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    min-height: 24px;
+}}
+
+QPushButton.center-preset-btn:hover {{
+    background-color: {SURFACE_3_HOVER};
+    color: {TEXT_PRIMARY_HIGH};
+    border-color: {BORDER_HOVER};
+}}
+
+QPushButton.center-preset-btn[active="true"] {{
+    background-color: {SURFACE_3_HOVER};
+    color: {BORDER_FOCUS_NEON};
+    border: 1.5px solid {BORDER_FOCUS_NEON};
+}}
+
+QLabel.center-value-badge {{
+    color: {BORDER_FOCUS_NEON};
+    font-family: {FONT_FAMILY_MONO};
+    font-size: 12px;
+    font-weight: 700;
+    min-width: 40px;
+    background: transparent;
+}}
+
+QLabel.center-diag-value {{
+    color: {TEXT_PRIMARY_HIGH};
+    font-family: {FONT_FAMILY_MONO};
+    font-size: 12px;
+    background: transparent;
+}}
+
+QPushButton.center-action-btn[danger="true"] {{
+    color: {STATUS_DANGER};
+    border-color: {STATUS_DANGER_DARK};
+}}
+
+QPushButton.center-action-btn[danger="true"]:hover {{
+    background-color: {SURFACE_3_HOVER};
+    color: {TEXT_PRIMARY_HIGH};
+    border-color: {STATUS_DANGER};
 }}
 """
 

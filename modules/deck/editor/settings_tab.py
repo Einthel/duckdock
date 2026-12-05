@@ -3,7 +3,7 @@
 """
 from __future__ import annotations
 
-from typing import Optional
+from typing import Any, Callable, Optional
 
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
@@ -20,6 +20,9 @@ class DeckSettingsTab(BaseSettingsTab):
         self,
         config_path: Optional[str] = None,
         parent: Optional[QWidget] = None,
+        audio_manager: Optional[Any] = None,
+        audio_devices: Optional[list[tuple[str, str]]] = None,
+        audio_devices_provider: Optional[Callable[[], list[tuple[str, str]]]] = None,
     ) -> None:
         super().__init__(parent)
         layout = QVBoxLayout(self)
@@ -27,7 +30,13 @@ class DeckSettingsTab(BaseSettingsTab):
         layout.setSpacing(0)
 
         self._is_cleaned_up = False
-        self.editor_widget = DeckEditorWidget(parent=self, config_path=config_path)
+        self.editor_widget = DeckEditorWidget(
+            parent=self,
+            config_path=config_path,
+            audio_manager=audio_manager,
+            audio_devices=audio_devices,
+            audio_devices_provider=audio_devices_provider,
+        )
         self.editor_widget.dirty_changed.connect(self.dirty_changed.emit)
         layout.addWidget(self.editor_widget)
 

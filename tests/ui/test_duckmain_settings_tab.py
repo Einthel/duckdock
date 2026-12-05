@@ -78,19 +78,24 @@ def test_duckmain_settings_tab_load_edit_file_dialogs_and_anti_lost_update(qapp,
 
     try:
         assert dock_tab.is_dirty() is False
-        assert dock_tab.tbl_tracked.columnCount() == 8
+        assert dock_tab.tbl_tracked.columnCount() == 4
         assert dock_tab.tbl_tracked.rowCount() == 1
+        assert dock_tab.txt_detail_exe.text() == r"C:\Apps\Spotify.exe"
+        assert dock_tab.txt_detail_icon.text() == r"C:\Apps\spotify.ico"
 
         # Изменение в GeneralSettingsTab на диске (Anti Lost-Update)
         gen_tab.spn_focus_delay.setValue(135)
+        gen_tab.cmb_shell_mode.setCurrentIndex(gen_tab.cmb_shell_mode.findData("duckmain"))
+        gen_tab.cmb_ui_theme.setCurrentIndex(gen_tab.cmb_ui_theme.findData("duckmain"))
         assert gen_tab.apply_changes() is True
 
         # Редактирование в DuckMainSettingsTab
-        dock_tab.cmb_shell_mode.setCurrentIndex(dock_tab.cmb_shell_mode.findData("duckmain"))
-        dock_tab.cmb_ui_theme.setCurrentIndex(dock_tab.cmb_ui_theme.findData("duckmain"))
+        assert not hasattr(dock_tab, "cmb_shell_mode")
+        assert not hasattr(dock_tab, "cmb_ui_theme")
         dock_tab.cmb_dock_size.setCurrentIndex(dock_tab.cmb_dock_size.findData("compact"))
         dock_tab.cmb_start_view.setCurrentIndex(dock_tab.cmb_start_view.findData("dashboard"))
-        dock_tab.txt_pinned_apps.setText("media, deck")
+        dock_tab._pinned_app_checks["music"].setChecked(True)
+        dock_tab._pinned_app_checks["deck"].setChecked(True)
         dock_tab.chk_auto_hide_inactive.setChecked(False)
         dock_tab.chk_strip_decorations.setChecked(False)
 
@@ -101,8 +106,8 @@ def test_duckmain_settings_tab_load_edit_file_dialogs_and_anti_lost_update(qapp,
         with patch("PySide6.QtWidgets.QFileDialog.getOpenFileName", return_value=(r"D:\Tools\happ.png", "")):
             dock_tab._browse_icon_for_selected_row()
 
-        dock_tab.tbl_tracked.item(1, 6).setCheckState(Qt.Checked)
-        dock_tab.tbl_tracked.item(1, 7).setCheckState(Qt.Unchecked)
+        dock_tab.tbl_tracked.item(1, 3).setCheckState(Qt.Checked)
+        dock_tab.chk_detail_launch_on_click.setChecked(False)
         assert dock_tab.is_dirty() is True
         assert dock_tab.apply_changes() is True
         assert dock_tab.is_dirty() is False
@@ -119,7 +124,7 @@ def test_duckmain_settings_tab_load_edit_file_dialogs_and_anti_lost_update(qapp,
         assert saved.layout.workspace_width == 944
         assert saved.duckmain.dock_size_preset == "compact"
         assert saved.duckmain.default_start_view == "dashboard"
-        assert saved.duckmain.pinned_dock_apps == ["media", "deck"]
+        assert saved.duckmain.pinned_dock_apps == ["deck", "music"]
         assert saved.duckmain.auto_hide_inactive_windows is False
         assert saved.duckmain.strip_window_decorations is False
         assert len(saved.tracked_apps) == 2
@@ -306,6 +311,39 @@ def test_duckmain_settings_tab_wallpaper_deferred_copy_samefile_and_reset(qapp, 
         assert tab.apply_changes() is True
         assert tab.txt_wallpaper.text() == ""
         assert load_config(cfg_path).duckmain.wallpaper_path is None
+    finally:
+        tab.cleanup()
+        tab.close()
+
+
+@pytest.mark.gui
+def test_duckmain_settings_tab_pick_running_window_and_preview(qapp, tmp_path):
+    from PySide6.QtWidgets import QDialog
+    from core.window_manager import VisibleWindowInfo
+
+    cfg_path = tmp_path / "config.json"
+    tab = DuckMainSettingsTab(config=AppConfig(), config_path=cfg_path)
+    fake_win = VisibleWindowInfo(
+        hwnd=4242,
+        title="Code Editor",
+        process_name="Code.exe",
+        exe_path=r"C:\Apps\Code.exe",
+    )
+    try:
+        assert tab.lbl_wallpaper_preview.text() == "Нет обоев"
+        with patch("core.window_manager.WindowManager.list_visible_windows", return_value=[fake_win]), \
+             patch("modules.settings.center.duckmain_tab._RunningWindowsPickerDialog") as mock_dlg_cls:
+            mock_dlg = mock_dlg_cls.return_value
+            mock_dlg.exec.return_value = QDialog.Accepted
+            mock_dlg.selected_window = fake_win
+            tab._pick_from_running_windows()
+
+        assert tab.tbl_tracked.rowCount() == 1
+        assert tab.tbl_tracked.item(0, 0).text() == "Code"
+        assert tab.tbl_tracked.item(0, 1).text() == "Code.exe"
+        assert tab.txt_detail_exe.text() == r"C:\Apps\Code.exe"
+        assert "app:Code.exe" in tab._pinned_app_checks
+        assert tab.is_dirty() is True
     finally:
         tab.cleanup()
         tab.close()

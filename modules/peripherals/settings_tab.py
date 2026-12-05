@@ -72,7 +72,7 @@ class PeripheralsSettingsTab(BaseSettingsTab):
         scroll.setWidget(container)
 
         root = QVBoxLayout(container)
-        root.setContentsMargins(16, 16, 16, 16)
+        root.setContentsMargins(20, 20, 20, 20)
         root.setSpacing(14)
 
         # Группа 1: Основные параметры
@@ -118,14 +118,17 @@ class PeripheralsSettingsTab(BaseSettingsTab):
         dev_layout.addLayout(top_row)
 
         self.lbl_no_devices = QLabel(self.grp_devices)
-        self.lbl_no_devices.setStyleSheet("color: #94a3b8;")
+        self.lbl_no_devices.setObjectName("settings_status_label")
+        self.lbl_no_devices.setProperty("state", "muted")
         dev_layout.addWidget(self.lbl_no_devices)
 
-        self.tbl_devices = QTableWidget(0, 4, self.grp_devices)
+        self.tbl_devices = QTableWidget(0, 6, self.grp_devices)
         self.tbl_devices.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
-        self.tbl_devices.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
+        self.tbl_devices.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeToContents)
         self.tbl_devices.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeToContents)
-        self.tbl_devices.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeToContents)
+        self.tbl_devices.horizontalHeader().setSectionResizeMode(3, QHeaderView.Stretch)
+        self.tbl_devices.horizontalHeader().setSectionResizeMode(4, QHeaderView.ResizeToContents)
+        self.tbl_devices.horizontalHeader().setSectionResizeMode(5, QHeaderView.ResizeToContents)
         self.tbl_devices.verticalHeader().setVisible(False)
         self.tbl_devices.setMinimumHeight(180)
         dev_layout.addWidget(self.tbl_devices)
@@ -154,11 +157,39 @@ class PeripheralsSettingsTab(BaseSettingsTab):
         self._devices = list(devices)
         self._rebuild_devices_table()
 
+    @staticmethod
+    def _format_source(source: str) -> str:
+        mapping = {
+            "gatt": "BLE",
+            "hid": "HID",
+            "xinput": "XInput",
+            "pnp": "PnP",
+        }
+        return mapping.get((source or "").lower(), source.upper() if source else "—")
+
+    @staticmethod
+    def _format_battery(dev: PeripheralBatteryInfo) -> str:
+        if not dev.is_connected:
+            return t("peripherals.settings.status_offline")
+        if dev.battery_percent is None:
+            return "—"
+        return f"{dev.battery_percent}% ⚡" if dev.is_charging else f"{dev.battery_percent}%"
+
     def _rebuild_devices_table(self) -> None:
         self._row_controls.clear()
         self.tbl_devices.setRowCount(0)
 
-        if not self._devices:
+        online_ids = {dev.device_id for dev in self._devices}
+        offline_ids = sorted(
+            (
+                set(self._saved_cfg.aliases.keys())
+                | set(self._saved_cfg.categories.keys())
+                | set(self._saved_cfg.hidden_devices)
+            )
+            - online_ids
+        )
+
+        if not self._devices and not offline_ids:
             self.lbl_no_devices.setVisible(True)
             self.tbl_devices.setVisible(False)
             return
@@ -167,33 +198,78 @@ class PeripheralsSettingsTab(BaseSettingsTab):
         self.tbl_devices.setVisible(True)
 
         hidden_set = set(self._saved_cfg.hidden_devices)
-        for row, dev in enumerate(self._devices):
-            self.tbl_devices.insertRow(row)
-            name_item = QTableWidgetItem(dev.name)
-            name_item.setFlags(name_item.flags() & ~Qt.ItemIsEditable)
-            self.tbl_devices.setItem(row, 0, name_item)
+        for dev in self._devices:
+            self._append_device_row(
+                device_id=dev.device_id,
+                display_name=dev.name,
+                battery_text=self._format_battery(dev),
+                source_text=self._format_source(dev.source),
+                default_category=dev.category,
+                hidden_set=hidden_set,
+                is_offline=not dev.is_connected,
+            )
 
-            alias_edit = QLineEdit(self._saved_cfg.aliases.get(dev.device_id, ""), self.tbl_devices)
-            alias_edit.textChanged.connect(self._mark_dirty)
-            self.tbl_devices.setCellWidget(row, 1, alias_edit)
+        for dev_id in offline_ids:
+            self._append_device_row(
+                device_id=dev_id,
+                display_name=self._saved_cfg.aliases.get(dev_id) or dev_id,
+                battery_text=t("peripherals.settings.status_offline"),
+                source_text="—",
+                default_category="other",
+                hidden_set=hidden_set,
+                is_offline=True,
+            )
 
-            cat_combo = QComboBox(self.tbl_devices)
-            for cat in DEVICE_CATEGORIES:
-                cat_combo.addItem(t(f"peripherals.category.{cat}"), cat)
-            current_cat = self._saved_cfg.categories.get(dev.device_id, dev.category)
-            idx = cat_combo.findData(current_cat)
-            if idx >= 0:
-                cat_combo.setCurrentIndex(idx)
-            cat_combo.currentIndexChanged.connect(self._mark_dirty)
-            self.tbl_devices.setCellWidget(row, 2, cat_combo)
+    def _append_device_row(
+        self,
+        device_id: str,
+        display_name: str,
+        battery_text: str,
+        source_text: str,
+        default_category: str,
+        hidden_set: set[str],
+        is_offline: bool = False,
+    ) -> None:
+        row = self.tbl_devices.rowCount()
+        self.tbl_devices.insertRow(row)
 
-            hide_chk = QCheckBox(self.tbl_devices)
-            hide_chk.setFocusPolicy(Qt.NoFocus)
-            hide_chk.setChecked(dev.device_id in hidden_set)
-            hide_chk.toggled.connect(self._mark_dirty)
-            self.tbl_devices.setCellWidget(row, 3, hide_chk)
+        name_item = QTableWidgetItem(display_name)
+        name_item.setFlags(name_item.flags() & ~Qt.ItemIsEditable)
+        name_item.setData(Qt.UserRole, device_id)
+        name_item.setData(Qt.UserRole + 1, is_offline)
+        self.tbl_devices.setItem(row, 0, name_item)
 
-            self._row_controls[dev.device_id] = (alias_edit, cat_combo, hide_chk)
+        bat_item = QTableWidgetItem(battery_text)
+        bat_item.setFlags(bat_item.flags() & ~Qt.ItemIsEditable)
+        bat_item.setTextAlignment(Qt.AlignCenter)
+        self.tbl_devices.setItem(row, 1, bat_item)
+
+        src_item = QTableWidgetItem(source_text)
+        src_item.setFlags(src_item.flags() & ~Qt.ItemIsEditable)
+        src_item.setTextAlignment(Qt.AlignCenter)
+        self.tbl_devices.setItem(row, 2, src_item)
+
+        alias_edit = QLineEdit(self._saved_cfg.aliases.get(device_id, ""), self.tbl_devices)
+        alias_edit.textChanged.connect(self._mark_dirty)
+        self.tbl_devices.setCellWidget(row, 3, alias_edit)
+
+        cat_combo = QComboBox(self.tbl_devices)
+        for cat in DEVICE_CATEGORIES:
+            cat_combo.addItem(t(f"peripherals.category.{cat}"), cat)
+        current_cat = self._saved_cfg.categories.get(device_id, default_category)
+        idx = cat_combo.findData(current_cat)
+        if idx >= 0:
+            cat_combo.setCurrentIndex(idx)
+        cat_combo.currentIndexChanged.connect(self._mark_dirty)
+        self.tbl_devices.setCellWidget(row, 4, cat_combo)
+
+        hide_chk = QCheckBox(self.tbl_devices)
+        hide_chk.setFocusPolicy(Qt.NoFocus)
+        hide_chk.setChecked(device_id in hidden_set)
+        hide_chk.toggled.connect(self._mark_dirty)
+        self.tbl_devices.setCellWidget(row, 5, hide_chk)
+
+        self._row_controls[device_id] = (alias_edit, cat_combo, hide_chk)
 
     def _collect_config(self) -> PeripheralsConfig:
         aliases = dict(self._saved_cfg.aliases)
@@ -268,11 +344,18 @@ class PeripheralsSettingsTab(BaseSettingsTab):
         self.tbl_devices.setHorizontalHeaderLabels(
             [
                 t("peripherals.settings.col_device"),
+                t("peripherals.settings.col_battery"),
+                t("peripherals.settings.col_connection"),
                 t("peripherals.settings.col_alias"),
                 t("peripherals.settings.col_category"),
                 t("peripherals.settings.col_hide"),
             ]
         )
+        for row in range(self.tbl_devices.rowCount()):
+            name_item = self.tbl_devices.item(row, 0)
+            bat_item = self.tbl_devices.item(row, 1)
+            if name_item is not None and bat_item is not None and bool(name_item.data(Qt.UserRole + 1)):
+                bat_item.setText(t("peripherals.settings.status_offline"))
         for _dev_id, (_alias, cat_combo, _hide) in self._row_controls.items():
             cat_combo.blockSignals(True)
             try:

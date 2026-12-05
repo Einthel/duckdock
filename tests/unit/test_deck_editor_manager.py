@@ -121,13 +121,15 @@ def test_interactive_panel_settings_button_triggers_editor_and_notification(qapp
         panel.right_section.btn_settings.click()
         qapp.processEvents()
 
-        # Window opened on tab 2 (DeckSettingsTab)
+        # Window opened on DeckSettingsTab
+        from core.module_registry import get_settings_index
+
         opened_win = SettingsCenterManager.get_instance()
         assert opened_win is not None
-        assert opened_win.active_tab_index() == 2
+        assert opened_win.active_tab_index() == get_settings_index("deck")
 
         # Page forwarded (index 1 -> page_1 -> 2nd page)
-        assert opened_win._tabs[2].editor_widget.pagination_bar.get_current_page() == 2
+        assert opened_win.get_tab("deck").editor_widget.pagination_bar.get_current_page() == 2
 
         # Ticker updated with opening message
         assert panel.right_section.lbl_ticker.text() == t("deck.interactive.opening_editor")

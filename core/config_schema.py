@@ -30,6 +30,7 @@ class LayoutConfig(BaseModel):
 class StealthConfig(BaseModel):
     enable_stealth_focus: bool = Field(default=True, description="Флаг WS_EX_NOACTIVATE")
     anti_cursor_warp: bool = Field(default=True, description="Автовозврат курсора на основной экран")
+    mouse_barrier_enabled: bool = Field(default=True, description="Аппаратный барьер курсора мыши (ClipCursor)")
     focus_restore_delay_ms: int = Field(default=80, description="Задержка возврата фокуса (мс)")
     cursor_restore_delay_ms: int = Field(default=25, description="Задержка возврата курсора (мс)")
     lock_input_mode: bool = Field(default=False, description="Режим набора текста (отключает stealth)")
@@ -253,6 +254,9 @@ def resolve_config_dir(config_path: Path | str | None = None) -> Path:
     return _resolve_config_path(config_path).parent
 
 
+resolve_config_path = _resolve_config_path
+
+
 def resolve_wallpaper_path(
     wallpaper_path: Optional[str],
     config_path: Path | str | None = None,
@@ -321,6 +325,7 @@ __all__ = [
     "AppConfig",
     "load_config",
     "save_config",
+    "resolve_config_path",
     "resolve_config_dir",
     "resolve_wallpaper_path",
 ]

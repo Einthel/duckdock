@@ -47,3 +47,51 @@ def init_dpi_awareness() -> bool:
         print(f"[!] Предупреждение SetProcessDPIAware: {e}")
 
     return False
+
+
+def get_dpi_awareness_status() -> str:
+    """
+    Вернуть текущий статус Per-Monitor DPI Awareness без побочных эффектов.
+    Безопасно на не-Windows системах.
+    """
+    if sys.platform != "win32":
+        return "Non-Windows"
+
+    try:
+        user32 = ctypes.windll.user32
+        if hasattr(user32, "GetThreadDpiAwarenessContext") and hasattr(
+            user32, "AreDpiAwarenessContextsEqual"
+        ):
+            user32.GetThreadDpiAwarenessContext.restype = ctypes.c_void_p
+            user32.AreDpiAwarenessContextsEqual.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+            user32.AreDpiAwarenessContextsEqual.restype = ctypes.c_bool
+            ctx = user32.GetThreadDpiAwarenessContext()
+            if ctx:
+                contexts = (
+                    (-4, "Per-Monitor V2"),
+                    (-3, "Per-Monitor Aware"),
+                    (-2, "System Aware"),
+                    (-1, "Unaware"),
+                    (-5, "Unaware (GDI Scaled)"),
+                )
+                for val, label in contexts:
+                    if user32.AreDpiAwarenessContextsEqual(ctx, ctypes.c_void_p(val)):
+                        return label
+    except Exception:
+        pass
+
+    try:
+        shcore = ctypes.windll.shcore
+        if hasattr(shcore, "GetProcessDpiAwareness"):
+            awareness = ctypes.c_int(0)
+            hr = shcore.GetProcessDpiAwareness(0, ctypes.byref(awareness))
+            if hr == 0:
+                return {
+                    0: "Unaware",
+                    1: "System Aware",
+                    2: "Per-Monitor Aware",
+                }.get(awareness.value, f"Unknown ({awareness.value})")
+    except Exception:
+        pass
+
+    return "Unknown"

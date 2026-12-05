@@ -1,6 +1,7 @@
 """
 Unit-тесты для TelemetrySettingsTab, TelemetryWorker.set_interval и SensorsView.apply_telemetry_config (Этап 5).
 """
+from PySide6.QtCore import Qt
 import pytest
 
 from core.event_bus import bus
@@ -90,7 +91,7 @@ def test_telemetry_settings_tab_apply_discard_and_reorder(qapp, tmp_path):
         # Перемещаем 2-ю строку (gpu) вверх
         tab.tbl_cards.setCurrentCell(1, 0)
         tab.btn_move_up.click()
-        assert tab.tbl_cards.item(0, 0).text() == "gpu"
+        assert tab.tbl_cards.item(0, 0).data(Qt.UserRole) == "gpu"
         assert tab.is_dirty() is True
 
         tab.spn_interval.setValue(500)

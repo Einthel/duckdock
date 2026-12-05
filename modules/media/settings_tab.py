@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import List, Optional
+from urllib.parse import urlparse
 
 from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtGui import QColor
@@ -19,6 +20,7 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QLabel,
     QLineEdit,
+    QMessageBox,
     QPushButton,
     QScrollArea,
     QSlider,
@@ -297,9 +299,16 @@ class MediaSettingsTab(BaseSettingsTab):
         browser_form = QFormLayout(self.grp_browser)
 
         self.lbl_default_url = QLabel(self.grp_browser)
+        default_url_row = QHBoxLayout()
+        default_url_row.setSpacing(8)
+        self.cmb_default_service = QComboBox(self.grp_browser)
+        self.cmb_default_service.setMinimumWidth(160)
+        self.cmb_default_service.currentIndexChanged.connect(self._on_default_service_selected)
         self.edt_default_url = QLineEdit(self.grp_browser)
         self.edt_default_url.textChanged.connect(self._mark_dirty)
-        browser_form.addRow(self.lbl_default_url, self.edt_default_url)
+        default_url_row.addWidget(self.cmb_default_service)
+        default_url_row.addWidget(self.edt_default_url, 1)
+        browser_form.addRow(self.lbl_default_url, default_url_row)
 
         self.lbl_user_agent = QLabel(self.grp_browser)
         self.cmb_user_agent = QComboBox(self.grp_browser)
@@ -346,8 +355,18 @@ class MediaSettingsTab(BaseSettingsTab):
         self.btn_remove_service.setProperty("class", "center-action-btn")
         self.btn_remove_service.clicked.connect(self._on_remove_service)
 
+        self.btn_move_service_up = QPushButton(self.grp_services)
+        self.btn_move_service_up.setProperty("class", "center-action-btn")
+        self.btn_move_service_up.clicked.connect(lambda: self._move_service_row(-1))
+
+        self.btn_move_service_down = QPushButton(self.grp_services)
+        self.btn_move_service_down.setProperty("class", "center-action-btn")
+        self.btn_move_service_down.clicked.connect(lambda: self._move_service_row(1))
+
         svc_ctrl_row.addWidget(self.btn_add_service)
         svc_ctrl_row.addWidget(self.btn_remove_service)
+        svc_ctrl_row.addWidget(self.btn_move_service_up)
+        svc_ctrl_row.addWidget(self.btn_move_service_down)
         svc_ctrl_row.addStretch(1)
         svc_vbox.addLayout(svc_ctrl_row)
         main_layout.addWidget(self.grp_services)
@@ -358,6 +377,7 @@ class MediaSettingsTab(BaseSettingsTab):
 
         ym_status_row = QHBoxLayout()
         self.lbl_yandex_status = QLabel(self.grp_yandex)
+        self.lbl_yandex_status.setObjectName("settings_status_label")
         self.btn_delete_yandex_token = QPushButton(self.grp_yandex)
         self.btn_delete_yandex_token.setProperty("class", "center-action-btn")
         self.btn_delete_yandex_token.clicked.connect(self._on_delete_yandex_token)
@@ -401,6 +421,7 @@ class MediaSettingsTab(BaseSettingsTab):
             self.tbl_services.setRowCount(0)
             for svc in cfg.services:
                 self._append_service_row(svc)
+            self._refresh_default_service_combo()
         finally:
             self._is_loading = False
         self._set_dirty(False)
@@ -510,10 +531,12 @@ class MediaSettingsTab(BaseSettingsTab):
         is_set = has_secret(YANDEX_MUSIC_TOKEN_KEY, secrets_path=self._secrets_path)
         if is_set:
             self.lbl_yandex_status.setText(t("settings.center.media.yandex_token_status_set"))
-            self.lbl_yandex_status.setStyleSheet("color: #4ade80; font-weight: bold;")
+            self.lbl_yandex_status.setProperty("state", "ok")
         else:
             self.lbl_yandex_status.setText(t("settings.center.media.yandex_token_status_empty"))
-            self.lbl_yandex_status.setStyleSheet("color: #94a3b8;")
+            self.lbl_yandex_status.setProperty("state", "muted")
+        self.lbl_yandex_status.style().unpolish(self.lbl_yandex_status)
+        self.lbl_yandex_status.style().polish(self.lbl_yandex_status)
         self.btn_delete_yandex_token.setEnabled(is_set)
 
     def _on_delete_yandex_token(self) -> None:
@@ -531,6 +554,61 @@ class MediaSettingsTab(BaseSettingsTab):
         self._mark_dirty()
 
     def _on_service_item_changed(self, _item: QTableWidgetItem) -> None:
+        if not self._is_loading:
+            self._refresh_default_service_combo()
+        self._mark_dirty()
+
+    def _refresh_default_service_combo(self) -> None:
+        self.cmb_default_service.blockSignals(True)
+        try:
+            self.cmb_default_service.clear()
+            self.cmb_default_service.addItem(t("settings.center.media.select_service_url"), "")
+            for svc in self._collect_services():
+                if svc.enabled and self._is_valid_http_url(svc.url):
+                    self.cmb_default_service.addItem(svc.label, svc.url)
+        finally:
+            self.cmb_default_service.blockSignals(False)
+
+    def _on_default_service_selected(self, index: int) -> None:
+        if self._is_loading or index <= 0:
+            return
+        url = self.cmb_default_service.itemData(index)
+        if url:
+            self.edt_default_url.setText(str(url))
+
+    @staticmethod
+    def _is_valid_http_url(url: str) -> bool:
+        raw = (url or "").strip()
+        if not raw:
+            return False
+        parsed = urlparse(raw)
+        return parsed.scheme.lower() in ("http", "https") and bool(parsed.netloc)
+
+    def _move_service_row(self, delta: int) -> None:
+        row = self.tbl_services.currentRow()
+        target = row + delta
+        if row < 0 or target < 0 or target >= self.tbl_services.rowCount():
+            return
+
+        self._is_loading = True
+        try:
+            row_vals = []
+            target_vals = []
+            for col in range(self.tbl_services.columnCount()):
+                item_a = self.tbl_services.item(row, col)
+                item_b = self.tbl_services.item(target, col)
+                row_vals.append((item_a.text() if item_a else "", item_a.checkState() if item_a else Qt.Unchecked))
+                target_vals.append((item_b.text() if item_b else "", item_b.checkState() if item_b else Qt.Unchecked))
+            for col in range(self.tbl_services.columnCount()):
+                self.tbl_services.item(row, col).setText(target_vals[col][0])
+                self.tbl_services.item(target, col).setText(row_vals[col][0])
+                if col == 3:
+                    self.tbl_services.item(row, col).setCheckState(target_vals[col][1])
+                    self.tbl_services.item(target, col).setCheckState(row_vals[col][1])
+            self.tbl_services.setCurrentCell(target, 0)
+            self._refresh_default_service_combo()
+        finally:
+            self._is_loading = False
         self._mark_dirty()
 
     def _on_add_service(self) -> None:
@@ -545,6 +623,7 @@ class MediaSettingsTab(BaseSettingsTab):
                     enabled=True,
                 )
             )
+            self._refresh_default_service_combo()
         finally:
             self._is_loading = False
         self._mark_dirty()
@@ -553,6 +632,7 @@ class MediaSettingsTab(BaseSettingsTab):
         row = self.tbl_services.currentRow()
         if row >= 0:
             self.tbl_services.removeRow(row)
+            self._refresh_default_service_combo()
             self._mark_dirty()
 
     def _mark_dirty(self, *_args) -> None:
@@ -568,13 +648,30 @@ class MediaSettingsTab(BaseSettingsTab):
         return self._dirty
 
     def apply_changes(self) -> bool:
-        cfg = load_config(self._config_path)
         default_url = self.edt_default_url.text().strip() or "https://music.youtube.com"
+        if not self._is_valid_http_url(default_url):
+            QMessageBox.warning(
+                self,
+                t("settings.center.media.grp_browser"),
+                t("settings.center.media.invalid_url", url=default_url),
+            )
+            return False
+
+        services = self._collect_services()
+        for svc in services:
+            if not self._is_valid_http_url(svc.url):
+                QMessageBox.warning(
+                    self,
+                    t("settings.center.media.grp_services"),
+                    t("settings.center.media.invalid_url", url=svc.url),
+                )
+                return False
+
+        cfg = load_config(self._config_path)
         ua_mode = str(self.cmb_user_agent.currentData() or "chrome")
         zoom_factor = round(self.sld_zoom.value() / 100.0, 2)
         adblock_enabled = self.chk_adblock.isChecked()
         new_yandex_token = self.edt_yandex_token.text().strip()
-        services = self._collect_services()
 
         cfg.media = MediaConfig(
             default_url=default_url,
@@ -631,6 +728,8 @@ class MediaSettingsTab(BaseSettingsTab):
 
         self.grp_browser.setTitle(t("settings.center.media.grp_browser"))
         self.lbl_default_url.setText(t("settings.center.media.default_url"))
+        if self.cmb_default_service.count() > 0:
+            self.cmb_default_service.setItemText(0, t("settings.center.media.select_service_url"))
         self.lbl_user_agent.setText(t("settings.center.media.user_agent"))
         self.lbl_zoom.setText(t("settings.center.media.zoom_factor"))
         self.chk_adblock.setText(t("settings.center.media.adblock_enabled"))
@@ -644,6 +743,8 @@ class MediaSettingsTab(BaseSettingsTab):
         ])
         self.btn_add_service.setText(t("settings.center.media.add_service"))
         self.btn_remove_service.setText(t("settings.center.media.remove_service"))
+        self.btn_move_service_up.setText(t("settings.center.media.move_up"))
+        self.btn_move_service_down.setText(t("settings.center.media.move_down"))
 
         self.grp_yandex.setTitle(t("settings.center.media.grp_yandex_music"))
         self.lbl_yandex_token.setText(t("settings.center.media.yandex_token_label"))

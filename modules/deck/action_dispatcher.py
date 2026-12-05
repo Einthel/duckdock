@@ -310,7 +310,7 @@ class DeckActionDispatcher(QObject):
                     ok, msg = False, t("deck.notify.generic_error", error=str(exc))
                 self.action_finished.emit(button_id_str, ok, msg)
 
-            QTimer.singleShot(0, _run_on_gui)
+            QTimer.singleShot(0, self, _run_on_gui)
             return True
 
         # Боевой режим

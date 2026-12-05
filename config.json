@@ -25,12 +25,13 @@
   "stealth": {
     "enable_stealth_focus": true,
     "anti_cursor_warp": true,
+    "mouse_barrier_enabled": true,
     "focus_restore_delay_ms": 80,
     "cursor_restore_delay_ms": 25,
     "lock_input_mode": false
   },
   "dimmer": {
-    "default_opacity": 0.0,
+    "default_opacity": 0.79,
     "night_mode_opacity": 0.5,
     "step": 0.05
   },
@@ -95,16 +96,16 @@
         "id": "cpu",
         "visible": true,
         "order": 0,
-        "warn_temp": null,
-        "crit_temp": null,
+        "warn_temp": 60,
+        "crit_temp": 90,
         "accent_color": null
       },
       {
         "id": "gpu",
         "visible": true,
         "order": 1,
-        "warn_temp": null,
-        "crit_temp": null,
+        "warn_temp": 75,
+        "crit_temp": 100,
         "accent_color": null
       },
       {
@@ -150,9 +151,11 @@
       "{0.0.0.00000000}.{8a6dd649-87cc-4525-ae45-b0b97a785c0f}"
     ],
     "preferred_mic_id": "{0.0.1.00000000}.{7f501de0-375f-418c-bf93-428223244747}",
-    "hidden_process_names": [],
+    "hidden_process_names": [
+      "mstsc.exe"
+    ],
     "panel_sound_device_id": "{0.0.0.00000000}.{ad4ac1f1-7ec6-47de-8ad2-5f07bafe2042}",
-    "panel_sound_volume": 17
+    "panel_sound_volume": 22
   },
   "peripherals": {
     "enabled": true,

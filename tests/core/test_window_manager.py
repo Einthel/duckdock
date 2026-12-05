@@ -94,3 +94,36 @@ def test_tile_window_uses_topmost_zorder():
         assert args[0] == 12345
         assert args[1] == win32con.HWND_TOPMOST
         assert args[2:6] == (80, 0, 944, 600)
+
+
+@pytest.mark.unit
+def test_list_visible_windows_filters_and_resolves():
+    import win32con
+    from core.window_manager import VisibleWindowInfo
+
+    wm = WindowManager()
+    fake_proc = MagicMock()
+    fake_proc.name.return_value = "notepad.exe"
+    fake_proc.exe.return_value = r"C:\Windows\System32\notepad.exe"
+
+    def fake_enum(cb, _lparam):
+        for hwnd in (101, 102, 103):
+            cb(hwnd, None)
+
+    with patch("core.window_manager.win32gui.EnumWindows", side_effect=fake_enum), \
+         patch("core.window_manager.win32gui.IsWindowVisible", side_effect=lambda h: h != 102), \
+         patch("core.window_manager.win32gui.GetWindowText", return_value="Untitled - Notepad"), \
+         patch("core.window_manager.win32gui.GetWindow", return_value=0), \
+         patch("core.window_manager.win32gui.GetWindowLong", side_effect=lambda h, _: win32con.WS_EX_TOOLWINDOW if h == 103 else 0), \
+         patch("core.window_manager.win32gui.GetWindowRect", return_value=(0, 0, 800, 600)), \
+         patch("core.window_manager.win32process.GetWindowThreadProcessId", return_value=(1, 99999)), \
+         patch("core.window_manager.psutil.Process", return_value=fake_proc):
+        windows = wm.list_visible_windows()
+
+    assert len(windows) == 1
+    assert windows[0] == VisibleWindowInfo(
+        hwnd=101,
+        title="Untitled - Notepad",
+        process_name="notepad.exe",
+        exe_path=r"C:\Windows\System32\notepad.exe",
+    )

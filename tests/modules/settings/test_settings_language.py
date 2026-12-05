@@ -70,12 +70,12 @@ def test_general_tab_retranslate_ui_updates_labels(qapp):
     tab = GeneralSettingsTab(config=AppConfig(language="ru"))
     try:
         ru_group_title = tab.grp_language.title()
-        assert ru_group_title == t("settings.center.general.general_section")
+        assert ru_group_title == t("settings.center.general.system_section")
 
         I18nManager().set_language("en", emit_signal=True)
         tab.retranslate_ui()
         en_group_title = tab.grp_language.title()
-        assert en_group_title == t("settings.center.general.general_section")
+        assert en_group_title == t("settings.center.general.system_section")
         assert en_group_title != ru_group_title
     finally:
         tab.cleanup()
