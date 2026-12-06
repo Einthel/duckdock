@@ -24,10 +24,22 @@ from PySide6.QtWidgets import QApplication, QWidget
 @pytest.fixture(scope="session")
 def qapp():
     """Создает сессионный экземпляр QApplication для тестов виджетов."""
+    import gc
+
     app = QApplication.instance()
     if app is None:
         app = QApplication([])
     yield app
+    for w in list(app.topLevelWidgets()):
+        try:
+            w.close()
+            w.deleteLater()
+        except Exception:
+            pass
+    app.processEvents()
+    gc.collect()
+    app.processEvents()
+    app.shutdown()
 
 
 class SignalBlocker:

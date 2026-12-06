@@ -861,6 +861,7 @@ class AudioMixerView(TouchModuleView):
                 except Exception:
                     pass
             self._eventbus_connected = False
+        super().cleanup()
 
     def closeEvent(self, event) -> None:
         self.cleanup()

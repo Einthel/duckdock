@@ -26,6 +26,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Удаление legacy-шимов из `core/` (Релиз 4 `.md/module_fix.md`)**:
   - Удалены 18 переходных шимов (`core/audio_manager.py`, `core/hardware_monitor.py`, `core/aida_reader.py`, `core/telemetry_*.py`, `core/web_*.py`, `core/deck/*`); правило зависимостей `ui -> modules -> core` соблюдается на 100%.
 
+### Fixed
+
+- **Стабилизация `cleanup()` и изоляции тестов**:
+  - Добавлен вызов `super().cleanup()` в `AudioMixerView.cleanup()` и `SensorsView.cleanup()`.
+  - Добавлено корректное завершение виджетов верхнего уровня и `app.shutdown()` в сессионной фикстуре `qapp` (`tests/conftest.py`).
+  - Тест `test_winrt_import_does_not_require_windows_media_package` переведён на изолированную загрузку модуля без `importlib.reload(smtc_bridge)`.
+
 ## [0.7.8] - 2026-12-06
 
 ### Added

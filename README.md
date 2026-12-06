@@ -1,10 +1,10 @@
 # DuckDock / TouchWM
 
-[![Version](https://img.shields.io/badge/version-0.7.7-38bdf8.svg)](.md/changelog.md)
+[![Version](https://img.shields.io/badge/version-0.7.9-38bdf8.svg)](.md/changelog.md)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/)
 [![PySide6](https://img.shields.io/badge/GUI-PySide6%20Qt6-green.svg)](https://wiki.qt.io/Qt_for_Python)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-lightgrey.svg)](https://microsoft.com/windows)
-[![Tests](https://img.shields.io/badge/tests-739%20passed-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/tests-744%20passed-brightgreen.svg)]()
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 Легковесный сенсорный оконный менеджер и панель управления (**Touch Dashboard & Macro Deck**) для вспомогательного 7-дюймового IPS-дисплея (1024×600 JRP7813S) под управлением Windows 10/11 x64.
@@ -148,13 +148,13 @@
 2. **Sibling Isolation**: Модули независимы друг от друга; взаимодействие осуществляется исключительно через шину `core.event_bus.bus` и DTO.
 3. **Decoupled Audio & Deck**: COM-драйверы и модели конечных точек изолированы в подсистеме аудио.
 4. **Stealth Focus Invariant**: Все экранные модули наследуются от `core.ui_base.TouchModuleView` с `Qt.NoFocus`.
-5. **Re-export Shims**: Прозрачные фасады обратной совместимости в `core/` и `ui/modules/` гарантируют работу существующих интеграций.
+5. **Clean Core & ModuleHost**: Все legacy-шимы из `core/` удалены; жизненный цикл модулей, ленивое монтирование и Dev Hot-Reload управляются через `core.module_host.ModuleHost`.
 
 ```text
 duckdock/
 ├── main.py                     # Точка входа: DPI Awareness V2, Chromium Flags, запуск
 ├── config.json                 # Пользовательские настройки (дисплей, тайминги, DuckMain)
-├── pyproject.toml              # Метаданные проекта (v0.7.7), зависимости, pytest и ruff
+├── pyproject.toml              # Метаданные проекта (v0.7.9), зависимости, pytest и ruff
 ├── DuckDock.spec               # Конфигурация PyInstaller (--onedir, QtSvg, WinRT, locales)
 ├── requirements.txt            # Зафиксированные версии библиотек
 │
@@ -165,7 +165,8 @@ duckdock/
 │   ├── module_registry.py      # Единый реестр модулей, HOME_MODULES, resolve_resource_path()
 │   ├── secret_store.py         # Защищённое хранилище токенов (Windows DPAPI)
 │   ├── theme.py                # Dual-Theme (Dark Obsidian v2 / DuckMain), токены и QSS
-│   ├── event_bus.py            # Централизованная шина сигналов PySide6
+│   ├── event_bus.py            # Централизованная шина сигналов (10 доменов + трекер подписок)
+│   ├── module_host.py          # Контейнер жизненного цикла модулей и Dev Hot-Reload
 │   ├── window_manager.py       # Поиск HWND, удаление рамок, тайлинг окон
 │   ├── focus_guardian.py       # WS_EX_NOACTIVATE и хуки возврата фокуса/курсора
 │   ├── mouse_barrier.py        # Блокировка вылета курсора мыши (ClipCursor)
@@ -176,6 +177,7 @@ duckdock/
 │   └── widgets/                # SparklineWidget, TouchSlider, MarqueeLabel
 │
 ├── modules/                    # Автономные функциональные подсистемы (Feature-First)
+│   ├── bootstrap.py            # Регистрация встроенных модулей в ModuleHost
 │   ├── audio/                  # Сенсорный микшер, PyCaw, COM IPolicyConfigClient
 │   ├── telemetry/              # Аппаратный мониторинг Ring 0 и NOC-дашборд
 │   ├── media/                  # Раздельные Web-модули (WebAppView), MediaService, SMTC, YandexMusicService
@@ -189,8 +191,8 @@ duckdock/
 │   ├── duckmain_dock.py        # Сенсорный док DuckMainDock 104×600 (Status + MRU + Home)
 │   ├── control_popover.py      # Шторка быстрых действий (Диммер, Input Lock, Настройки)
 │   ├── home_view.py            # Рабочий стол 4×2 (SVG-сквирклы, обои, Page Dots)
-│   ├── dashboard_view.py       # Split View дашборд 55% / 45% и NowPlayingCard
-│   ├── music_view.py           # Изолированный экран «Музыка» (SMTC Now Playing)
+│   ├── dashboard_view.py       # Split View дашборд 55% / 45% (карточки в ui/dashboard/)
+│   ├── music_view.py           # Re-export shim (реализация в modules/media/music_view.py)
 │   ├── dimmer_overlay.py       # Сквозной слой плавного затемнения
 │   ├── dev_module_runner.py    # Изолированный dev-раннер (--module <id>)
 │   └── showcase_view.py        # Витрина подсистем, язык и Dev Hot-Reload
@@ -198,7 +200,7 @@ duckdock/
 ├── locales/                    # Словари локализации (ru.json, en.json — 100% паритет)
 ├── resources/icons/apple/      # Векторный набор SVG-иконок для DuckMain
 │
-└── tests/                      # Набор тестов (739 тестов: core, modules, ui, unit, integration)
+└── tests/                      # Набор тестов (744 теста: core, modules, ui, unit, integration)
     ├── core/                   # Тесты фундамента и AST-линтер локализации
     ├── modules/                # Тесты функциональных модулей
     ├── ui/                     # Тесты оболочки, виджетов и DuckMain
@@ -259,7 +261,7 @@ build.bat
 
 ## 🧪 Тестирование и линтинг
 
-Полный набор автоматических тестов включает **739** модульных, компонентных и интеграционных теста:
+Полный набор автоматических тестов включает **744** модульных, компонентных и интеграционных теста:
 
 ```powershell
 pytest tests/

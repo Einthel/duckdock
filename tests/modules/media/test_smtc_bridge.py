@@ -519,18 +519,22 @@ def test_smtc_bridge_timeline_playback_info_seek_shuffle_repeat(qapp):
 @pytest.mark.unit
 def test_winrt_import_does_not_require_windows_media_package():
     """Отсутствие winrt.windows.media (MediaPlaybackAutoRepeatMode) не должно сбрасывать HAS_WINRT."""
-    import importlib
+    import importlib.util
     import sys
 
     orig_media = sys.modules.get("winrt.windows.media")
     sys.modules["winrt.windows.media"] = None  # type: ignore[assignment]
     try:
-        reloaded = importlib.reload(smtc_bridge)
-        assert reloaded.MediaPlaybackAutoRepeatMode is None
-        assert reloaded.HAS_WINRT is True
+        # Загружаем во временный модуль без importlib.reload(smtc_bridge), чтобы не
+        # подменять класс SmtcBridge и не ломать patch("...SmtcBridge.start") в других тестах.
+        spec = importlib.util.spec_from_file_location("_smtc_bridge_isolated_test", smtc_bridge.__file__)
+        assert spec is not None and spec.loader is not None
+        isolated_mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(isolated_mod)
+        assert isolated_mod.MediaPlaybackAutoRepeatMode is None
+        assert isolated_mod.HAS_WINRT is True
     finally:
         if orig_media is None:
             sys.modules.pop("winrt.windows.media", None)
         else:
             sys.modules["winrt.windows.media"] = orig_media
-        importlib.reload(smtc_bridge)

@@ -566,6 +566,7 @@ class SensorsView(TouchModuleView):
             except Exception:
                 pass
             self._worker = None
+        super().cleanup()
 
     def close(self):
         self.cleanup()
